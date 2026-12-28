@@ -1,4 +1,4 @@
-import * as cheerio from 'cheerio';
+import { loadHtml } from '../html';
 import { parseIndianDateTime } from '@tf/domain';
 import type { PoliteClient, RawPage } from '../http';
 import type {
@@ -67,7 +67,7 @@ export class NicHomeSource implements TenderSource {
 
   checkHealth(page: RawPage): HealthResult {
     const html = page.body.toString('utf8');
-    const $ = cheerio.load(html);
+    const $ = loadHtml(html);
     // The home page itself links to the captcha-protected list; only a captcha form means we were blocked.
     if (
       $('form#captchaForm, input[name="captchaText"]').length ||
@@ -88,7 +88,7 @@ export class NicHomeSource implements TenderSource {
   }
 
   parsePage(page: RawPage): ParseResult {
-    const $ = cheerio.load(page.body.toString('utf8'));
+    const $ = loadHtml(page.body.toString('utf8'));
     const rejectedRows: ParseResult['rejectedRows'] = [];
     const byId = new Map<string, ListedTender>();
 
@@ -171,7 +171,7 @@ export class NicHomeSource implements TenderSource {
 
   parseDetail(page: RawPage): TenderDetail {
     if (page.status === 404) return { sourceRef: null, portalStatus: 'unknown', closingAt: null };
-    const $ = cheerio.load(page.body.toString('utf8'));
+    const $ = loadHtml(page.body.toString('utf8'));
     const status = $(NIC_SELECTORS.status).text().trim().toLowerCase();
     const end = parseIndianDateTime($(NIC_SELECTORS.closing).text().trim());
     return {

@@ -52,7 +52,7 @@ export async function ocrPdfPages(bytes: Uint8Array, pageNumbers: number[]): Pro
     for (const n of pageNumbers) {
       // A fresh copy per page: pdf.js takes ownership of the buffer it is given.
       const image = await renderPageAsImage(new Uint8Array(bytes), n, {
-        canvas: () => import('@napi-rs/canvas') as never,
+        canvasImport: () => import('@napi-rs/canvas'),
         scale: 2.8,
       });
       const { data } = await worker.recognize(Buffer.from(image));

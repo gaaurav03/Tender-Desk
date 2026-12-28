@@ -8,7 +8,7 @@
     "apps/*"
   ],
   "engines": {
-    "node": ">=20.11"
+    "node": ">=22.12"
   },
   "scripts": {
     "build": "tsc -b packages/config packages/domain packages/db packages/connectors packages/documents packages/messaging packages/core apps/api apps/worker apps/fake-gem",

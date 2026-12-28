@@ -1,5 +1,5 @@
-# Dependency and code scanning. The audit reports without failing until the phase 2 upgrades land
-# (docs/plan/DECISIONS.md, D-018); then `continue-on-error` is removed and a high or critical issue blocks.
+# Dependency and code scanning. A high or critical issue in a production dependency fails the audit, and with it the
+# pull request (D-018). The weekly run catches advisories published after a merge.
 name: Security
 
 on:
@@ -22,7 +22,8 @@ jobs:
         with:
           node-version: 22
       - name: npm audit (production dependencies)
-        continue-on-error: true
+        # shell: bash adds pipefail, so the audit's exit code is kept through tee.
+        shell: bash
         run: |
           npm audit --omit=dev --audit-level=high | tee audit.txt
       - name: Summary

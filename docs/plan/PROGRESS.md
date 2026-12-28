@@ -4,6 +4,41 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 29 Dec 2026: Phase 2a, dependency upgrades (S-11)
+
+Branch `phase-2/dependencies`. Phase 2 is split in two pull requests so the upgrades can be reviewed apart from the
+new checks.
+
+**Done**
+- `npm audit --omit=dev`: 25 issues (1 critical, 16 high, 8 moderate) down to 2 moderate.
+- One commit per upgrade:
+  - zod 4;
+  - unpdf 3 (drops the old canvas and tar);
+  - cheerio replaced by `packages/connectors/src/html.ts` on the patched parsers;
+  - NestJS 11.2.15 (Express 5, multer 2);
+  - Next.js 16.
+- D-019 records why NestJS 11 rather than 12, and why cheerio went.
+- The CI audit blocks on a high or critical issue. It never could have failed before: `| tee` hid its exit code.
+- The 2 moderate issues left are pg-boss's cron parser. The cron strings it parses are constants in the worker, so the
+  attack needs code access. pg-boss 11 changes the queue tables, so it moves to phase 3, which reworks the worker.
+
+**Checked**
+- After each upgrade: build, unit tests (116), integration tests (73).
+- For the reader: 5 new unit tests, and all three connectors reading the stand-in portal's live pages (every row
+  read, totals match).
+- The scanned-document OCR drill passes on unpdf 3.
+- The dashboard on Next 16: production build, sign-in redirect, an upload through the proxy, and the home and
+  tenders pages in a browser.
+
+**Found for later**
+- No integration test uploads a file. S-04 (phase 2b) adds them.
+- `newToday=false` in the tender list reads as true (`z.coerce.boolean`). For phase 4.
+- The sidebar background stops partway down long pages. For phase 7.
+
+**Next:** phase 2b, the hardening checks (S-04, S-06 to S-10, S-12).
+
+---
+
 ## 29 Dec 2026: Phase 1 follow-up, editing people
 
 Branch `phase-1/edit-people`. Found once real Google sign-in was live: the owner's admin account had no number and

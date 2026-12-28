@@ -7,3 +7,6 @@ var/
 coverage
 .jev/
 .next-*
+
+# Written by `next dev` for coding assistants; regenerated on every run
+apps/web/AGENTS.md

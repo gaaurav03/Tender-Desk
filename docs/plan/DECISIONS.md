@@ -124,3 +124,13 @@ Format: **context** (what forced a choice), **decision**, **consequences** (what
 - **Decision:** in phase 0 the CI audit runs and reports without failing the build; phase 2 upgrades the dependencies
   and makes the audit blocking.
 - **Consequences:** for phases 0 and 1, CI is green while known issues remain. They are listed in S-11.
+
+### D-019: NestJS 11, not 12; cheerio replaced by a small reader
+- **Context:** S-11 upgrades. NestJS 12 and the fixed HTML parsers are ES modules only; the apps build to CommonJS.
+- **Decision:** NestJS 11.2.15 already ships the fixed multer, Express 5, body-parser 2 and file-type, so it is used
+  instead of 12. cheerio's newest release still pins the vulnerable parsers, and forcing newer ones under it broke it,
+  so `packages/connectors/src/html.ts` joins the fixed parsers directly with the same interface. Only that package
+  loads ES modules through `require()` (TypeScript `module: node20`), which needs Node 22.12 or later.
+- **Consequences:** Express 5 reads query strings without nested objects (`a[b]=1` stays a plain key); the dashboard
+  sends filters as comma lists, so nothing changes for it. Moving to NestJS 12 later means moving the apps to ES
+  modules, a separate piece of work.

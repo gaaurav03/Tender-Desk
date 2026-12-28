@@ -1,4 +1,4 @@
-import * as cheerio from 'cheerio';
+import { loadHtml } from '../html';
 import { parseIndianAmount, parseIndianDateTime } from '@tf/domain';
 import type { PoliteClient, RawPage } from '../http';
 import type {
@@ -65,7 +65,7 @@ export class NprocureSource implements TenderSource {
   }
 
   checkHealth(page: RawPage): HealthResult {
-    const $ = cheerio.load(page.body.toString('utf8'));
+    const $ = loadHtml(page.body.toString('utf8'));
     if ($('form#captchaForm, input[name="captchaText"]').length)
       return { ok: false, problem: 'captcha', message: 'The portal returned a captcha page' };
     if ($('input[type="password"]').length)
@@ -81,7 +81,7 @@ export class NprocureSource implements TenderSource {
   }
 
   parsePage(page: RawPage, request: PageRequest): ParseResult {
-    const $ = cheerio.load(page.body.toString('utf8'));
+    const $ = loadHtml(page.body.toString('utf8'));
     const tenders: ListedTender[] = [];
     const rejectedRows: ParseResult['rejectedRows'] = [];
     const seen = new Set<string>();
@@ -124,8 +124,7 @@ export class NprocureSource implements TenderSource {
         documentUrl: doc ? new URL(doc, this.baseUrl).toString() : null,
         changeNoticeUrls: r
           .find(NPROCURE_SELECTORS.corrigendum)
-          .map((__, a) => new URL($(a).attr('href')!, this.baseUrl).toString())
-          .get(),
+          .map((__, a) => new URL($(a).attr('href')!, this.baseUrl).toString()),
         listedValue: amount?.ok ? { paise: amount.paise, text: valueText } : null,
       });
     });
@@ -140,7 +139,7 @@ export class NprocureSource implements TenderSource {
 
   parseDetail(page: RawPage): TenderDetail {
     if (page.status === 404) return { sourceRef: null, portalStatus: 'unknown', closingAt: null };
-    const $ = cheerio.load(page.body.toString('utf8'));
+    const $ = loadHtml(page.body.toString('utf8'));
     const status = $(NPROCURE_SELECTORS.status).text().trim().toLowerCase();
     const end = parseIndianDateTime($(NPROCURE_SELECTORS.closing).text().trim());
     return {
