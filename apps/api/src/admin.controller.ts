@@ -318,7 +318,10 @@ export class AdminController {
   async saveSetting(@Param('key') key: string, @Body() body: unknown, @CurrentUser() user: SessionUser) {
     const keys = ['ai', 'whatsapp', 'schedules', 'health', 'alerts'] as const;
     const k = parse(z.enum(keys), key) as keyof Settings;
-    const v = parse(z.record(z.union([z.number().finite().nonnegative(), z.boolean(), z.record(z.number())])), body);
+    const v = parse(
+      z.record(z.string(), z.union([z.number().finite().nonnegative(), z.boolean(), z.record(z.string(), z.number())])),
+      body,
+    );
     await tx(async (c) => {
       const before = (await getSettings(c))[k];
       await setSetting(c, k, v, user.id);
@@ -442,7 +445,7 @@ export class AdminController {
 }
 
 function validRules(body: unknown): RulesConfig {
-  const pts = z.record(z.number().int().min(0).max(100));
+  const pts = z.record(z.string(), z.number().int().min(0).max(100));
   const r = parse(
     z
       .object({
