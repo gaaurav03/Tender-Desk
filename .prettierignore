@@ -1,0 +1,11 @@
+dist
+.next
+node_modules
+var
+package-lock.json
+packages/connectors/fixtures
+*.md
+.next-*
+docs/screenshots
+apps/web/public
+.claude

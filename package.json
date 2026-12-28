@@ -32,7 +32,9 @@
     "journey": "node scripts/journey.mjs",
     "demo:reset": "node scripts/demo-reset.mjs",
     "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
