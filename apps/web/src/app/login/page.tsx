@@ -5,7 +5,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { Avatar, Badge, ErrorState, Skeleton, Spinner } from '@/components/ui';
 import { api, ApiError, useApi } from '@/lib/api';
-import type { UserLite } from '@/lib/types';
+import type { PickerUser } from '@/lib/types';
 
 const ROLE_COPY = {
   admin: 'Sources, profile, scoring, users. Only role that can approve a bid.',
@@ -14,7 +14,7 @@ const ROLE_COPY = {
 } as const;
 
 function LoginInner() {
-  const users = useApi<UserLite[]>('/auth/users');
+  const users = useApi<PickerUser[]>('/auth/users');
   const router = useRouter();
   const sp = useSearchParams();
   const next = sp.get('next') || '/';

@@ -982,6 +982,7 @@ function AlertsTab() {
 // ---------- users ----------
 
 interface FullUser extends UserLite {
+  email: string;
   phone: string | null;
   quiet_start: string;
   quiet_end: string;

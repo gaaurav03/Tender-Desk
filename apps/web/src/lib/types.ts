@@ -208,11 +208,16 @@ export interface ChecklistItem {
   due_at: string | null;
 }
 
+/** What every signed-in person may see about a colleague: enough to assign work. */
 export interface UserLite {
   id: string;
   name: string;
-  email: string;
   role: Role;
+  /** Admins also get inactive people; everyone else gets only active ones, without this field. */
   active?: boolean;
-  phone?: string | null;
+}
+
+/** The development person picker's list (only while demo sign-in is on). */
+export interface PickerUser extends UserLite {
+  email: string;
 }

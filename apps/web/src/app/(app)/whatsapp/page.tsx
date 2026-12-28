@@ -109,6 +109,8 @@ export default function WhatsAppPage() {
   const { busy, run } = useAction();
   const scroller = useRef<HTMLDivElement>(null);
   const person = threads.data?.users.find((u) => u.id === userId);
+  // You reply only as yourself. Admins can open other people's threads to check them, read-only.
+  const own = !!userId && userId === me?.user.id;
 
   const timeline = useMemo(() => {
     const out = (msgs.data?.outgoing ?? [])
@@ -124,13 +126,13 @@ export default function WhatsAppPage() {
   }, [timeline.length, userId]);
 
   const reply = async (payload: { buttonId?: string; text?: string; contextMessageId?: string }) => {
-    if (!userId) return;
+    if (!own) return;
     await run(
       'reply',
       () =>
         api<{ accepted: number; duplicateAccepted: number | null }>('/simulator/reply', {
           method: 'POST',
-          json: { userId, ...payload, duplicate: dupe },
+          json: { ...payload, duplicate: dupe },
         }),
       (r) => (r.duplicateAccepted === 0 ? 'Sent twice; the duplicate was ignored' : 'Reply delivered to the webhook'),
     ).catch(() => undefined);
@@ -278,7 +280,9 @@ export default function WhatsAppPage() {
                         {x.m.body.buttons.map((b) => (
                           <button
                             key={b.id}
-                            disabled={busy === 'reply' || !['delivered', 'read', 'accepted'].includes(x.m.state)}
+                            disabled={
+                              !own || busy === 'reply' || !['delivered', 'read', 'accepted'].includes(x.m.state)
+                            }
                             onClick={() => reply({ buttonId: b.id, contextMessageId: x.m.id })}
                             className="rounded-lg bg-white py-2 text-center text-[13.5px] font-medium text-[#027eb5] shadow-[0_1px_0.5px_rgb(11_20_26/0.13)] hover:bg-[#f7f8fa] disabled:opacity-50"
                           >
@@ -301,7 +305,13 @@ export default function WhatsAppPage() {
                 ),
               )}
             </div>
+            {!own && person && (
+              <p className="bg-[#f0f2f5] px-4 py-3 text-center text-[12.5px] text-[#54656f]">
+                Viewing {person.name}&apos;s messages, read-only. Only {person.name.split(' ')[0]} can reply.
+              </p>
+            )}
             <form
+              hidden={!own}
               onSubmit={(e) => {
                 e.preventDefault();
                 if (text.trim()) void reply({ text: text.trim() });
@@ -325,7 +335,7 @@ export default function WhatsAppPage() {
               </button>
             </form>
           </div>
-          <div className="mt-3 flex justify-center">
+          <div className={cx('mt-3 flex justify-center', !own && 'hidden')}>
             <Checkbox
               checked={dupe}
               onChange={setDupe}

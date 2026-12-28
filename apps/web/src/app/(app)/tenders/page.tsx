@@ -707,7 +707,7 @@ function BulkDialog({
           <Select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
             <option value="">Unassigned</option>
             {users.data
-              ?.filter((u) => u.active)
+              ?.filter((u) => u.active !== false)
               .map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.name} ({u.role})

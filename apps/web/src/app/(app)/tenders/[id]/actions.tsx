@@ -172,7 +172,7 @@ export function DecisionPanel({ d, onChanged }: { d: TenderDetail; onChanged: ()
             >
               <option value="">Unassigned</option>
               {users.data
-                ?.filter((u) => u.active || u.id === t.assignee_id)
+                ?.filter((u) => u.active !== false || u.id === t.assignee_id)
                 .map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.name}
