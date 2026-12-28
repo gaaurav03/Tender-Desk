@@ -6,7 +6,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { SKIP_REASON_LABEL, SKIP_REASONS, TEAM_STATUS_LABEL, TEAM_STATUSES, WORK_TYPE_LABEL, WORK_TYPES, type SkipReason } from '@tf/domain';
 import { Icon } from '@/components/icons';
 import { useCan } from '@/components/session';
-import { AlertBadge, Closing, EligibilityBadge, Money, ScoreRing, SourceTag, TeamStatusBadge, WorkTypeTag } from '@/components/tender-bits';
+import { Closing, EligibilityBadge, Money, ScoreRing, SourceTag, TeamStatusBadge, WorkTypeTag } from '@/components/tender-bits';
 import { Badge, Button, Card, Checkbox, cx, Dialog, EmptyState, ErrorState, Field, Input, LoadingRows, PageHeader, Segmented, Select, Spinner, Textarea, useAction } from '@/components/ui';
 import { api, qs, useApi } from '@/lib/api';
 import type { TenderListItem, UserLite } from '@/lib/types';

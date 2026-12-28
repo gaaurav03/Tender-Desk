@@ -4,7 +4,6 @@ import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { makeDocx, makeScannedPdf, makeXlsx, makeZip } from '../../../apps/fake-gem/src/attachments';
 import { extractDocument } from './extract';
-import { readGemFields } from './gem-fields';
 import { readDocx, readXlsx } from './office';
 
 describe('EC-27 Word, Excel and ZIP attachments', () => {

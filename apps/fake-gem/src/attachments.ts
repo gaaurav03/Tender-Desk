@@ -73,7 +73,10 @@ export async function makeScannedPdf(source: Uint8Array, rotate: 0 | 90 = 0): Pr
         while (measure.measureText(rest.slice(0, cut)).width > W - 160 && cut > 10) cut = rest.lastIndexOf(' ', cut - 1) > 0 ? rest.lastIndexOf(' ', cut - 1) : cut - 1;
         sheet.push(rest.slice(0, cut));
         rest = rest.slice(cut).trim();
-        if (sheet.length >= 46) (sheets.push(sheet), (sheet = []));
+        if (sheet.length >= 46) {
+          sheets.push(sheet);
+          sheet = [];
+        }
       }
     }
     if (sheet.length) sheets.push(sheet);

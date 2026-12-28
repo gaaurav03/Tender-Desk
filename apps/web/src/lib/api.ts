@@ -33,7 +33,7 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
     location.href = `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
   }
   const text = await res.text();
-  let body: unknown = null;
+  let body: unknown;
   try {
     body = text ? JSON.parse(text) : null;
   } catch {

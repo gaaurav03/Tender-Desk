@@ -5,10 +5,12 @@
  * in a container started with --network none; this guard is the in-process layer.
  */
 // `import x = require()` binds the real module objects, which can be patched; namespace imports cannot.
+/* eslint-disable @typescript-eslint/no-require-imports -- see the line above */
 import dns = require('node:dns');
 import http = require('node:http');
 import https = require('node:https');
 import net = require('node:net');
+/* eslint-enable @typescript-eslint/no-require-imports */
 // extract.ts loads pdf.js and Tesseract lazily, inside its functions, so they load after the guard below.
 import { extractDocument } from './extract';
 

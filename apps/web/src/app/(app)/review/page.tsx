@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatIST, SCORABLE_WORK_TYPES, WORK_TYPE_LABEL, type WorkType } from '@tf/domain';
-import { Icon } from '@/components/icons';
 import { useCan } from '@/components/session';
 import { Closing, Money } from '@/components/tender-bits';
 import { Badge, Button, ButtonLink, Card, CardHeader, cx, EmptyState, ErrorState, Kbd, LoadingRows, Notice, PageHeader, Select, useAction, type Tone } from '@/components/ui';

@@ -205,7 +205,8 @@ async function whatsappDrill() {
   if (!admin) throw new Error('No active admin');
   const slot = new Date().toISOString();
   await setSetting(pool, 'whatsapp', { simulateOutage: true }, null);
-  let alertId = '', reminderWa = '';
+  let alertId: string;
+  let reminderWa: string;
   try {
     alertId = (await queueMessage(pool, { recipient: admin, tenderId: null, type: 'drill_alert', text: '*Failure drill*\nWhatsApp outage test alert', version: 0, slot, urgent: true }))[0] ?? '';
     const reminderIds = await queueMessage(pool, { recipient: admin, tenderId: null, type: 'drill_reminder', text: '*Failure drill*\nClosing reminder test', version: 0, slot, urgent: true, channels: ['whatsapp', 'email'] });

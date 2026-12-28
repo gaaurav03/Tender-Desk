@@ -25,6 +25,8 @@ export interface Translation {
 export function glossaryTranslate(text: string, glossary: Record<string, string>): Translation | null {
   if (!hasIndicScript(text)) return null;
   // Text in brackets that is already English is the portal's own translation: prefer it.
+  // A code-point range of the Indian scripts; it starts at a combining mark, which the rule misreads.
+  // eslint-disable-next-line no-misleading-character-class
   const bracketed = text.match(/\(([^()\u0900-\u0D7F]{8,})\)/);
   if (bracketed) return { text: bracketed[1]!.trim(), complete: true, untranslated: [] };
 

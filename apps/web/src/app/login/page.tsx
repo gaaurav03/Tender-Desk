@@ -39,7 +39,7 @@ function LoginInner() {
   // Demo convenience: /login?as=<email>&next=/path signs in directly (the API refuses this in production).
   useEffect(() => {
     if (as) void signIn(as);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Runs once per ?as= value; signIn is stable for this page.
   }, [as]);
 
   return (

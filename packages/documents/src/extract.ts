@@ -58,6 +58,8 @@ export async function extractPdfPages(bytes: Uint8Array): Promise<ExtractResult>
   }
   const { totalPages, text } = await extractText(pdf, { mergePages: false });
   const pages = (text as string[]).map((t, i) => {
+    // PDF text can contain NUL bytes, which PostgreSQL text columns refuse.
+    // eslint-disable-next-line no-control-regex
     const clean = t.replace(/\u0000/g, '');
     const readable = readableChars(clean);
     const broken = (clean.match(/[\uFFFD?]/g) ?? []).length;

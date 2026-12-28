@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { formatIST, WORK_TYPE_LABEL, type TeamStatus, type WorkType } from '@tf/domain';
 import { Icon } from '@/components/icons';
 import { useSession } from '@/components/session';
-import { Closing, EligibilityBadge, Money, ScoreRing, TeamStatusBadge } from '@/components/tender-bits';
+import { Closing, Money, ScoreRing, TeamStatusBadge } from '@/components/tender-bits';
 import { Badge, ButtonLink, Card, CardHeader, cx, EmptyState, ErrorState, LoadingRows, PageHeader, Skeleton, Stat } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import type { AlertLevel, Eligibility } from '@/lib/types';
