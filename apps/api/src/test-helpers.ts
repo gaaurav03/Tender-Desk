@@ -1,6 +1,9 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type TestAgent from 'supertest/lib/agent';
+import { DEFAULT_LIMITS, type RateLimits } from './rate-limit';
+
+export { DEFAULT_LIMITS };
 
 /**
  * Helpers for the API integration tests (*.itest.ts). The app is the compiled one in dist/, because Nest's
@@ -15,10 +18,15 @@ export const USERS = {
   member: 'neha@northwind.example',
 } as const;
 
-export async function startApi(): Promise<INestApplication> {
+/** Tests sign in many times a minute from one address, so limits are high unless a test passes its own. */
+const RELAXED = { max: 10_000, windowMs: 60_000 };
+export async function startApi(rateLimits?: RateLimits): Promise<INestApplication> {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { createApp } = require('../dist/app.js') as typeof import('./app');
-  const app = await createApp({ logger: false });
+  const app = await createApp({
+    logger: false,
+    rateLimits: rateLimits ?? { signIn: RELAXED, upload: RELAXED, webhook: RELAXED, general: RELAXED },
+  });
   await app.init();
   return app;
 }

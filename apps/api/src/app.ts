@@ -6,6 +6,7 @@ import cookieParser from 'cookie-parser';
 import { db } from '@tf/db';
 import { AdminController, AuthController } from './admin.controller';
 import { AuthGuard, ErrorFilter, requestId } from './http';
+import { DEFAULT_LIMITS, rateLimiter, type RateLimits } from './rate-limit';
 import { DemoController } from './demo.controller';
 import { TendersController } from './tenders.controller';
 import { SimulatorController, WebhookController } from './whatsapp.controller';
@@ -27,13 +28,16 @@ import { SimulatorController, WebhookController } from './whatsapp.controller';
 class ApiModule {}
 
 /** Builds the API with all its middleware, without listening. main.ts listens; the API tests call it directly. */
-export async function createApp(opts: { logger?: LogLevel[] | false } = {}) {
+export async function createApp(opts: { logger?: LogLevel[] | false; rateLimits?: RateLimits } = {}) {
   // rawBody keeps the exact bytes for the webhook signature check.
   const app = await NestFactory.create<NestExpressApplication>(ApiModule, {
     rawBody: true,
     logger: opts.logger ?? ['log', 'warn', 'error'],
   });
+  // Requests come through the dashboard's /api rewrite on loopback: trust only that hop (see rate-limit.ts).
+  app.set('trust proxy', 'loopback');
   app.use(requestId);
+  app.use(rateLimiter(opts.rateLimits ?? DEFAULT_LIMITS));
   app.use(cookieParser());
   app.disable('x-powered-by');
   app.useBodyParser('json', { limit: '2mb' });
