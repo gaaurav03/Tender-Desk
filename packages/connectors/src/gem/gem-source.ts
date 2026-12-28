@@ -1,4 +1,4 @@
-import * as cheerio from 'cheerio';
+import { loadHtml } from '../html';
 import { parseIndianDateTime } from '@tf/domain';
 import type { PoliteClient, RawPage } from '../http';
 import type {
@@ -80,7 +80,7 @@ export class GemSource implements TenderSource {
     if (/captcha/i.test(html)) return { ok: false, problem: 'captcha', message: 'The portal returned a captcha page' };
     // Read the page as HTML rather than scanning it with a regex: a pattern like `<input[^>]+type=` backtracks
     // badly on a long page with no closing `>` (ReDoS).
-    const $ = cheerio.load(html);
+    const $ = loadHtml(html);
     const hasPassword =
       $('input').filter((_, el) => ($(el).attr('type') ?? '').toLowerCase() === 'password').length > 0;
     if (hasPassword || $('[id^="loginForm"]').length)
@@ -96,7 +96,7 @@ export class GemSource implements TenderSource {
   }
 
   parsePage(page: RawPage, request: PageRequest): ParseResult {
-    const $ = cheerio.load(page.body.toString('utf8'));
+    const $ = loadHtml(page.body.toString('utf8'));
     const tenders: ListedTender[] = [];
     const rejectedRows: ParseResult['rejectedRows'] = [];
     const seen = new Set<string>();
@@ -144,8 +144,7 @@ export class GemSource implements TenderSource {
         documentUrl: docHref ? new URL(docHref, this.baseUrl).toString() : null,
         changeNoticeUrls: c
           .find(GEM_SELECTORS.corrigendum)
-          .map((__, a) => new URL($(a).attr('href')!, this.baseUrl).toString())
-          .get(),
+          .map((__, a) => new URL($(a).attr('href')!, this.baseUrl).toString()),
       });
     });
     const totalAttr = $(GEM_SELECTORS.total).attr('data-total');
@@ -160,7 +159,7 @@ export class GemSource implements TenderSource {
 
   parseDetail(page: RawPage): TenderDetail {
     if (page.status === 404) return { sourceRef: null, portalStatus: 'unknown', closingAt: null };
-    const $ = cheerio.load(page.body.toString('utf8'));
+    const $ = loadHtml(page.body.toString('utf8'));
     const status = $('.bid_status').text().trim().toLowerCase();
     const end = parseIndianDateTime($('.end_date').text().trim());
     return {
