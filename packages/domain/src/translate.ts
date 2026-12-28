@@ -41,7 +41,7 @@ export function glossaryTranslate(text: string, glossary: Record<string, string>
   const untranslated = [...new Set(out.match(INDIC_WORD) ?? [])];
   const cleaned = out
     .replace(/\s+/g, ' ')
-    .replace(/\s+([,.;:)])/g, '$1')
+    .replace(/ ([,.;:)])/g, '$1') // whitespace is already single spaces here
     .replace(/\(\s+/g, '(')
     .trim();
   return { text: cleaned, complete: untranslated.length === 0, untranslated };

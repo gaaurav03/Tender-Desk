@@ -61,12 +61,12 @@ export function parseIndianDateTime(text: string): DateParse {
     mo = +m[2]!;
     d = +m[3]!;
     rest = m[4] ?? '';
-  } else if ((m = raw.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:[ ,T]+(.*))?$/))) {
+  } else if ((m = raw.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:[ ,T](.*))?$/))) {
     d = +m[1]!;
     mo = +m[2]!;
     y = +m[3]!;
     rest = m[4] ?? '';
-  } else if ((m = raw.match(/^(\d{1,2})[- ]([A-Za-z]{3,9})[- ,]+(\d{4})(?:[ ,]+(.*))?$/))) {
+  } else if ((m = raw.match(/^(\d{1,2})[- ]([A-Za-z]{3,9})[- ,]{1,3}(\d{4})(?:[ ,](.*))?$/))) {
     d = +m[1]!;
     mo = MONTHS.indexOf(m[2]!.slice(0, 3).toLowerCase()) + 1;
     y = +m[3]!;
@@ -77,10 +77,12 @@ export function parseIndianDateTime(text: string): DateParse {
   }
   if (!validDay(y, mo, d)) return { ok: false, reason: 'invalid calendar date', text };
 
-  rest = rest.trim();
+  // Separators are matched once above and stripped here: repeated, overlapping patterns can be made to
+  // backtrack for a very long time on crafted input (ReDoS).
+  rest = rest.replace(/^[\s,T]+/, '').trim();
   if (!rest) return { ok: true, at: fromIST(y, mo, d), timeStated: false, flags: [], text };
 
-  const t = rest.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?(?:\s*(?:hrs?|ist))*\s*$/i);
+  const t = rest.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s{0,2}(am|pm|a\.m\.|p\.m\.)?(?:\s{0,2}(?:hrs?|ist)){0,2}$/i);
   if (!t) return { ok: false, reason: 'unrecognised time', text };
   let h = +t[1]!;
   const mi = +t[2]!;

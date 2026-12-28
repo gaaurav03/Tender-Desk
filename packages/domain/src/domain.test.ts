@@ -102,6 +102,33 @@ describe('dates', () => {
     expect(r.ok && r.timeStated).toBe(false);
     expect(formatIST(fromIST(2026, 8, 21), false)).toBe('21 Aug 2026 (time not stated)');
   });
+  it('accepts the separators and time suffixes the portals use', () => {
+    const at = (s: string) => {
+      const r = parseIndianDateTime(s);
+      return r.ok ? r.at.toISOString() : r.reason;
+    };
+    const want = '2026-08-20T11:00:00.000Z'; // 16:30 IST
+    expect(at('20-08-2026, 16:30')).toBe(want);
+    expect(at('20/08/2026 16:30 hrs')).toBe(want);
+    expect(at('20.08.2026 4:30 PM IST')).toBe(want);
+    expect(at('2026-08-20T16:30')).toBe(want);
+    expect(at('20 Aug 2026 16:30hrs')).toBe(want);
+    expect(at('20-Aug-2026, 04:30 p.m.')).toBe(want);
+  });
+  it('a crafted long date string is handled quickly (no ReDoS)', () => {
+    const inputs = [
+      // On their own, the patterns before the fix took 1.8 s on the first string (48 s at five times the size).
+      // The parser collapses whitespace first, which hid the problem; this guards both layers.
+      `20-08-2026${' ,'.repeat(10_000)}\n`,
+      `20 Aug 2026${' ,'.repeat(10_000)}\n`,
+      `20-08-2026 16:30${' '.repeat(10_000)}x`,
+    ];
+    for (const s of inputs) {
+      const started = performance.now();
+      parseIndianDateTime(s);
+      expect(performance.now() - started).toBeLessThan(100);
+    }
+  });
   it('rejects impossible dates', () => {
     expect(parseIndianDateTime('31-02-2026').ok).toBe(false);
     expect(parseIndianDateTime('tomorrow').ok).toBe(false);
