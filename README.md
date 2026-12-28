@@ -1,6 +1,6 @@
 # Tender Desk: software tender finder
 
-**Live demo: [tender-finder-xrgj.onrender.com](https://tender-finder-xrgj.onrender.com)**  ·  Source: [github.com/gaaurav03/software-tender-application](https://github.com/gaaurav03/software-tender-application)
+**Live demo: [tender-finder-xrgj.onrender.com](https://tender-finder-xrgj.onrender.com)**  ·  Source: [github.com/gaaurav03/Tender-Desk](https://github.com/gaaurav03/Tender-Desk)
 
 An internal tool for a software company that bids on government work. It watches Indian government tender portals (GeM, plus Maharashtra's NIC feed and Gujarat's nProcure) and picks out software engineering tenders. It reads each tender's documents and backs every fact with the page and sentence it came from, and scores the fit out of 100 with plain arithmetic in code. The team gets a WhatsApp alert with **Interested / Skip / Not relevant** buttons, and the tool tracks each tender until a person decides. It never submits a bid.
 

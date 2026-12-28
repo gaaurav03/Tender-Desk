@@ -28,6 +28,7 @@ Branch `phase-0/process-and-tooling`.
 
 **Found along the way**
 - `npm audit --omit=dev`: 25 known vulnerabilities (1 critical, 16 high). Logged as S-11, fixed in phase 2 (D-018).
-- The README's repository link matches the git remote. Asked the owner which link the reviewers used (T-06).
+- The repository had been renamed to `Tender-Desk` (seen when the pull request opened), so the README's link was out
+  of date (T-06). Fixed the link and the git remote.
 
 **Next:** phase 1, sign-in and access control.
