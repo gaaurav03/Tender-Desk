@@ -8,7 +8,6 @@ import {
   createRecallSample,
   currentProfile,
   currentRules,
-  deactivateUser,
   DomainError,
   feedbackReview,
   getSettings,
@@ -27,9 +26,8 @@ import {
   type Settings,
 } from '@tf/core';
 import { audit, db, one, q, tx } from '@tf/db';
-import type { CompanyProfileData, Role, RulesConfig } from '@tf/domain';
+import type { CompanyProfileData, RulesConfig } from '@tf/domain';
 import { AllowGuest, CurrentUser, CurrentViewer, MinRole, parse, type SessionUser, type Viewer } from './http';
-import { revokeUserSessions } from './sessions';
 import { sourceHealth } from './queries';
 
 const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2027-03-31');
@@ -334,117 +332,6 @@ export class AdminController {
       });
     });
     return getSettings();
-  }
-
-  // ---------- users ----------
-
-  @Post('users')
-  async addUser(@Body() body: unknown, @CurrentUser() user: SessionUser) {
-    const b = parse(
-      z.object({
-        name: z.string().trim().min(2, 'Enter a name'),
-        email: z.string().trim().email('Enter a valid email'),
-        phone: z
-          .string()
-          .trim()
-          .regex(/^\+[1-9]\d{7,14}$/, 'Use international format, for example +919812345678')
-          .nullable()
-          .optional()
-          .or(z.literal('')),
-        role: z.enum(['admin', 'reviewer', 'member']),
-      }),
-      body,
-    );
-    const row = await one(
-      db(),
-      'insert into users (name, email, phone, role) values ($1,lower($2),$3,$4) returning id',
-      [b.name, b.email, b.phone || null, b.role],
-    );
-    await audit(db(), {
-      userId: user.id,
-      action: 'user.invite',
-      recordType: 'user',
-      recordId: (row as { id: string }).id,
-      after: { name: b.name, role: b.role },
-    });
-    return row;
-  }
-
-  @Put('users/:id')
-  async updateUser(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() user: SessionUser) {
-    const b = parse(
-      z.object({
-        role: z.enum(['admin', 'reviewer', 'member']).optional(),
-        phone: z
-          .string()
-          .trim()
-          .regex(/^\+[1-9]\d{7,14}$/, 'Use international format')
-          .nullable()
-          .optional(),
-        quietStart: z
-          .string()
-          .regex(/^\d{2}:\d{2}$/)
-          .optional(),
-        quietEnd: z
-          .string()
-          .regex(/^\d{2}:\d{2}$/)
-          .optional(),
-        whatsappConsent: z.boolean().optional(),
-        active: z.boolean().optional(),
-      }),
-      body,
-    );
-    if (b.active === false) return deactivateUser(user, id);
-    if (id === user.id && b.role && b.role !== 'admin')
-      throw new DomainError('SELF', 'You cannot remove your own admin role', 422);
-    await tx(async (c) => {
-      const before = await one<{ role: Role }>(c, 'select role from users where id = $1 for update', [id]);
-      if (!before) throw new DomainError('NOT_FOUND', 'User not found', 404);
-      await c.query(
-        `update users set role = coalesce($2, role), phone = case when $3 then $4 else phone end, quiet_start = coalesce($5, quiet_start), quiet_end = coalesce($6, quiet_end),
-         whatsapp_consent = coalesce($7, whatsapp_consent), whatsapp_opted_out_at = case when $7 then null else whatsapp_opted_out_at end, active = coalesce($8, active) where id = $1`,
-        [
-          id,
-          b.role ?? null,
-          b.phone !== undefined,
-          b.phone ?? null,
-          b.quietStart ?? null,
-          b.quietEnd ?? null,
-          b.whatsappConsent ?? null,
-          b.active ?? null,
-        ],
-      );
-      // A new role takes effect at once: the person signs in again and gets it.
-      const ended = b.role && b.role !== before.role ? await revokeUserSessions(c, id, 'role_changed') : 0;
-      await audit(c, {
-        userId: user.id,
-        action: 'user.update',
-        recordType: 'user',
-        recordId: id,
-        before,
-        after: { ...b, sessionsEnded: ended },
-      });
-    });
-    return { ok: true };
-  }
-
-  /** Sign a person out everywhere, for example after a lost phone. */
-  @Post('users/:id/sign-out')
-  async signOutUser(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: SessionUser) {
-    const target = await one<{ id: string }>(db(), 'select id from users where id = $1', [id]);
-    if (!target) throw new DomainError('NOT_FOUND', 'User not found', 404);
-    const ended = await tx(async (c) => {
-      const n = await revokeUserSessions(c, id, 'signed_out_by_admin');
-      await audit(c, {
-        userId: user.id,
-        action: 'user.sign_out_everywhere',
-        recordType: 'user',
-        recordId: id,
-        after: { sessionsEnded: n },
-      });
-      return n;
-    });
-    return { sessionsEnded: ended };
   }
 
   // ---------- jobs ----------

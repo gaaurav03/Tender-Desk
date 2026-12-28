@@ -5,16 +5,7 @@ import { DomainError } from '@tf/core';
 import { demoSignIn, env } from '@tf/config';
 import { audit, db, one, q } from '@tf/db';
 import type { Role } from '@tf/domain';
-import {
-  AllowGuest,
-  CurrentUser,
-  CurrentViewer,
-  MaybeUser,
-  parse,
-  Public,
-  type SessionUser,
-  type Viewer,
-} from './http';
+import { AllowGuest, CurrentViewer, MaybeUser, parse, Public, type SessionUser, type Viewer } from './http';
 import { beginGoogleSignIn, finishGoogleSignIn, type GoogleIdentity, GoogleSignInError, googleEnabled } from './google';
 import { clearSessionCookies, findSession, revokeSession, startSession } from './sessions';
 import { sourceHealth } from './queries';
@@ -151,17 +142,5 @@ export class AuthController {
       `select value from settings where key = 'heartbeat'`,
     );
     return { user, badges: { review, failingSources: failing }, workerSeenAt: heartbeat?.value.worker ?? null };
-  }
-
-  /** Admins manage people and see every field. Everyone else needs names only, to assign work (S-02). */
-  @Get('users')
-  async users(@CurrentUser() user: SessionUser) {
-    if (user.role !== 'admin') {
-      return q(db(), `select id, name, role from users where active order by name`);
-    }
-    return q(
-      db(),
-      `select id, name, email, phone, role, active, quiet_start, quiet_end, whatsapp_consent, whatsapp_opted_out_at, alert_prefs from users order by active desc, name`,
-    );
   }
 }
