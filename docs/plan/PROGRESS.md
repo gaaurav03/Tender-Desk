@@ -22,7 +22,8 @@ Branch `phase-0/process-and-tooling`.
 - Pull request template with the review checklist.
 
 **Checked**
-- `npm run lint`: 0 errors (1 warning: a 501-line file, split in phase 4).
+- `npm run lint`: 0 errors. 16 warnings: files over 500 lines once formatted, split in phase 4.
+- `npm run format:check`: clean. A commit with the message `bad message` is refused by the hook.
 - `npm run typecheck`: clean. `npm test`: 96 passed.
 - CI results are recorded on the pull request.
 
