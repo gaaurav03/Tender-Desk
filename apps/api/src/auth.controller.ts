@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Logger, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { DomainError } from '@tf/core';
@@ -15,17 +15,68 @@ import {
   type SessionUser,
   type Viewer,
 } from './http';
+import { beginGoogleSignIn, finishGoogleSignIn, type GoogleIdentity, GoogleSignInError, googleEnabled } from './google';
 import { clearSessionCookies, findSession, revokeSession, startSession } from './sessions';
 import { sourceHealth } from './queries';
 
 @Controller()
 export class AuthController {
+  private readonly log = new Logger('Auth');
+
   /** What the sign-in page offers. Says nothing about any person. */
   @Public()
   @Get('auth/options')
   options() {
     const e = env();
-    return { google: Boolean(e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET), guest: e.GUEST_ACCESS, demo: demoSignIn() };
+    return { google: googleEnabled(), guest: e.GUEST_ACCESS, demo: demoSignIn() };
+  }
+
+  /** Sends the browser to Google. 404 when Google sign-in is not set up. */
+  @Public()
+  @Get('auth/google/start')
+  googleStart(@Res() res: Response) {
+    if (!googleEnabled()) throw new DomainError('NOT_FOUND', 'Google sign-in is not set up', 404);
+    res.redirect(302, beginGoogleSignIn(res));
+  }
+
+  /**
+   * Google sends the browser back here. A browser navigation, so every outcome is a redirect: home when signed
+   * in, the sign-in page with a short reason when not. Only invited, active people get a session.
+   */
+  @Public()
+  @Get('auth/google/callback')
+  async googleCallback(@Req() req: Request, @Res() res: Response) {
+    const back = (error?: string) =>
+      res.redirect(302, `${env().WEB_URL}/${error ? `login?error=${encodeURIComponent(error)}` : ''}`);
+    if (!googleEnabled()) return back('google_off');
+    let who: GoogleIdentity;
+    try {
+      who = await finishGoogleSignIn(req, res);
+    } catch (err) {
+      if (!(err instanceof GoogleSignInError)) throw err;
+      this.log.warn(
+        `Google sign-in refused (${err.code}): ${err.message} [${(req as Request & { id?: string }).id ?? '-'}]`,
+      );
+      return back(`google_${err.code}`);
+    }
+    const u = await one<{ id: string; role: Role }>(
+      db(),
+      'select id, role from users where lower(email) = lower($1) and active',
+      [who.email],
+    );
+    if (!u) {
+      this.log.warn(`Google sign-in refused: not invited (${who.email.split('@')[1] ?? '?'} domain)`);
+      return back('not_invited');
+    }
+    await startSession(res, req, { userId: u.id, role: u.role, method: 'google' });
+    await audit(db(), {
+      userId: u.id,
+      action: 'auth.sign_in',
+      recordType: 'user',
+      recordId: u.id,
+      after: { method: 'google' },
+    });
+    return back();
   }
 
   /** A read-only look around for visitors: no user row, no personal data, no actions (D-013). */

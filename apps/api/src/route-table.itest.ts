@@ -46,6 +46,8 @@ function routeTable(): Route[] {
 }
 
 const PUBLIC = [
+  'GET /auth/google/callback', // checks the signed state cookie, then Google's signed ID token
+  'GET /auth/google/start',
   'GET /auth/options',
   'GET /auth/users', // 404 unless demo sign-in is on, which production refuses
   'GET /files/:token', // the signed, expiring token is the permission

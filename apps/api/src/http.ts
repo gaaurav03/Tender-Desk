@@ -23,7 +23,9 @@ import type { Role } from '@tf/domain';
 // ---------- request id ----------
 
 export function requestId(req: Request, res: Response, next: NextFunction) {
-  const id = (req.headers['x-request-id'] as string | undefined)?.slice(0, 64) || randomUUID();
+  // Keep a caller's ID only if it is plain (letters, digits, dashes): it goes into logs and error messages.
+  const given = req.headers['x-request-id'];
+  const id = typeof given === 'string' && /^[\w-]{1,64}$/.test(given) ? given : randomUUID();
   (req as Request & { id: string }).id = id;
   res.setHeader('x-request-id', id);
   next();
