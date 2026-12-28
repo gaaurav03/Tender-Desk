@@ -91,6 +91,7 @@ const LIST_COLUMNS = `t.id, t.tender_number, t.title, t.buyer, t.state, t.value_
 
 export async function listTenders(f: ListQuery, user: Viewer) {
   const { where, params, p } = buildWhere(f, user);
+  const filterParams = [...params]; // the count uses the filters only, not the paging values added below
   const sort = SORTS[f.sort];
   let keyset = '';
   if (f.cursor) {
@@ -107,7 +108,7 @@ export async function listTenders(f: ListQuery, user: Viewer) {
   const rows = await q<Record<string, unknown> & { id: string; sort_key: number }>(
     db(),
     `select ${LIST_COLUMNS}, ${sort.expr}::float8 as sort_key from tenders t left join users u on u.id = t.assignee_id
-      where ${where}${keyset} order by ${sort.expr} ${sort.dir}, t.id ${sort.dir} limit ${limit + 1}`,
+      where ${where}${keyset} order by ${sort.expr} ${sort.dir}, t.id ${sort.dir} limit ${p(limit + 1)}`,
     params,
   );
   const more = rows.length > limit;
@@ -116,7 +117,7 @@ export async function listTenders(f: ListQuery, user: Viewer) {
   const nextCursor = more && last ? Buffer.from(JSON.stringify([last.sort_key, last.id])).toString('base64url') : null;
   const total = f.cursor
     ? null
-    : (await one<{ n: number }>(db(), `select count(*)::int as n from tenders t where ${where}`, params))!.n;
+    : (await one<{ n: number }>(db(), `select count(*)::int as n from tenders t where ${where}`, filterParams))!.n;
   return { items: items.map(({ sort_key: _s, ...r }) => r), nextCursor, total };
 }
 

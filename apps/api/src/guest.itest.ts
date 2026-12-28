@@ -71,6 +71,25 @@ describe('D-013 a guest looks around read-only', () => {
     expect(JSON.stringify(d.body)).not.toContain(memberName);
   });
 
+  it('C-08 the tender list pages with a cursor, and the first page carries the total', async () => {
+    const add = await member.agent.post('/tenders').set('origin', ORIGIN).set('x-csrf-token', member.csrf).send({
+      title: 'Paging test: school attendance app',
+      buyer: 'Zilla Parishad, Nashik',
+      closingAt: '2027-04-01 17:00',
+      sourceLabel: 'Newspaper notice',
+    });
+    expect(add.status).toBeLessThan(300);
+    const first = await member.agent.get('/tenders').query({ view: 'all', limit: 1 });
+    expect(first.status).toBe(200);
+    expect(first.body.items).toHaveLength(1);
+    expect(first.body.total).toBeGreaterThanOrEqual(2);
+    expect(first.body.nextCursor).toBeTruthy();
+    const second = await member.agent.get('/tenders').query({ view: 'all', limit: 1, cursor: first.body.nextCursor });
+    expect(second.status).toBe(200);
+    expect(second.body.items).toHaveLength(1);
+    expect(second.body.items[0].id).not.toBe(first.body.items[0].id);
+  });
+
   it('a guest sees report counts without the notes people wrote', async () => {
     const g = await enterAsGuest(app);
     const r = await g.agent.get('/reports');
