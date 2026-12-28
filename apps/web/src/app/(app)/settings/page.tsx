@@ -1153,17 +1153,16 @@ function SystemTab() {
     }[];
     queues: { name: string; waiting: number; active: number; oldest: string | null }[];
   }>('/jobs/failed', { refreshMs: 10_000 });
-  const auditLog =
-    useApi<
-      {
-        id: number;
-        action: string;
-        record_type: string;
-        record_id: string | null;
-        created_at: string;
-        user_name: string | null;
-      }[]
-    >('/audit');
+  const auditLog = useApi<
+    {
+      id: number;
+      action: string;
+      record_type: string;
+      record_id: string | null;
+      created_at: string;
+      user_name: string | null;
+    }[]
+  >('/audit');
   const { busy, run } = useAction();
   return (
     <div className="space-y-5">

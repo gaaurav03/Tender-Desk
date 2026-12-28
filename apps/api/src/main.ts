@@ -49,14 +49,12 @@ async function main() {
       );
       const age = r.rows[0]?.age ?? null; // null: a fresh install whose worker has not started yet
       const workerOk = age === null || age < 300;
-      reply
-        .status(workerOk ? 200 : 503)
-        .json({
-          ok: workerOk,
-          database: 'ok',
-          worker: age === null ? 'starting' : workerOk ? 'ok' : 'stale',
-          workerSecondsSinceCheckIn: age,
-        });
+      reply.status(workerOk ? 200 : 503).json({
+        ok: workerOk,
+        database: 'ok',
+        worker: age === null ? 'starting' : workerOk ? 'ok' : 'stale',
+        workerSecondsSinceCheckIn: age,
+      });
     } catch {
       reply.status(503).json({ ok: false, database: 'unreachable' });
     }
