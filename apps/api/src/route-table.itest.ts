@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll } from 'vitest';
 import { closeDb } from '@tf/db';
-import { enterAsGuest, setEnv, startApi } from './test-helpers';
+import request from 'supertest';
+import { enterAsGuest, setEnv, signIn, startApi, USERS } from './test-helpers';
 
 /**
  * Who may call each route, read from the decorators of the compiled controllers. A new route fails this test
@@ -103,7 +104,7 @@ describe('S-01 every route has a decided access level', () => {
   });
 });
 
-describe('S-01 a guest is refused on every other route', () => {
+describe('S-01 every closed route refuses the wrong caller', () => {
   let app: INestApplication;
   beforeAll(async () => {
     setEnv({ GUEST_ACCESS: 'true' });
@@ -128,6 +129,39 @@ describe('S-01 a guest is refused on every other route', () => {
         .set('x-csrf-token', g.csrf)
         .send({});
       expect({ route, status: r.status, code: r.body.code }).toEqual({ route, status: 403, code: 'GUEST' });
+    }
+  });
+
+  const uuid = '11111111-1111-4111-8111-111111111111';
+  const call = (agent: ReturnType<typeof request.agent> | ReturnType<typeof request>, route: string) => {
+    const [method, path] = route.split(' ') as [string, string];
+    const m = method.toLowerCase() as 'get' | 'post' | 'put' | 'delete' | 'patch';
+    return agent[m](path.replace(/:[a-zA-Z]+/g, uuid)).set('origin', 'http://localhost:3000');
+  };
+
+  it('gets 401 from each non-public route without a session', async () => {
+    const anyone = request(app.getHttpServer());
+    for (const { route } of routeTable().filter((r) => r.access !== 'public')) {
+      const r = await call(anyone, route).send({});
+      expect({ route, status: r.status }).toEqual({ route, status: 401 });
+    }
+  });
+
+  it('a member gets 403 from each reviewer and admin route', async () => {
+    const m = await signIn(app, USERS.member);
+    const higher = routeTable().filter((r) => /\b(reviewer|admin)\b/.test(r.access));
+    expect(higher.length).toBeGreaterThan(20);
+    for (const { route } of higher) {
+      const r = await call(m.agent, route).set('x-csrf-token', m.csrf).send({});
+      expect({ route, status: r.status, code: r.body.code }).toEqual({ route, status: 403, code: 'FORBIDDEN' });
+    }
+  });
+
+  it('a reviewer gets 403 from each admin route', async () => {
+    const rv = await signIn(app, USERS.reviewer);
+    for (const { route } of routeTable().filter((r) => /\badmin\b/.test(r.access))) {
+      const r = await call(rv.agent, route).set('x-csrf-token', rv.csrf).send({});
+      expect({ route, status: r.status, code: r.body.code }).toEqual({ route, status: 403, code: 'FORBIDDEN' });
     }
   });
 });
