@@ -26,7 +26,7 @@ Branch `phase-1/sign-in-and-access`. Spec: [phase-1-spec.md](phase-1-spec.md).
 
 **Checked**
 - `npm run lint` 0 errors, `format:check` clean, `typecheck` clean, `npm test` 111 passed,
-  `npm run test:integration` 61 passed. The route-table test calls every route as no one, a guest, a member and a
+  `npm run test:integration` 62 passed. The route-table test calls every route as no one, a guest, a member and a
   reviewer, and fails on any new route until its access is listed.
 - Mutation check: with the nonce check removed from the compiled code, the nonce test fails.
 - By hand with `scripts/browse.mjs`: guest Home, Tenders, a tender, Sources and Add at 1440 px; sign-in and guest Home
@@ -36,6 +36,9 @@ Branch `phase-1/sign-in-and-access`. Spec: [phase-1-spec.md](phase-1-spec.md).
 - Feedback notes and the "Entered by" quote on hand-added tenders would have shown names to guests. Both are
   covered now.
 - `tsc -b` does not re-emit a file whose content is unchanged, even after `touch`; delete the `.tsbuildinfo` to force it.
+- CodeQL on the pull request: the tender list's page size went into the SQL text (safe after zod, but now a bound
+  parameter), and the screenshot script built page code around a button's text (now an argument). Older alerts on
+  `main` (ReDoS and sanitising in `packages/documents`, file access in `infra.ts`) stay for phase 2, S-12.
 
 **Next:** set the hosted demo's settings (guest on, picker off), merge, check the live site. Then phase 2.
 
