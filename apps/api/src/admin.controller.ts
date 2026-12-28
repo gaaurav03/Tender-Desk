@@ -40,6 +40,8 @@ export class AuthController {
   @Public()
   @Get('auth/users')
   async signInUsers() {
+    // The person picker's list exists only while demo sign-in is on (local development and tests).
+    if (!demoSignIn()) throw new DomainError('NOT_FOUND', 'Not found', 404);
     return q(
       db(),
       `select id, name, email, role from users where active order by case role when 'admin' then 1 when 'reviewer' then 2 else 3 end, name`,
@@ -95,8 +97,12 @@ export class AuthController {
     return { user, badges: { review, failingSources: failing }, workerSeenAt: heartbeat?.value.worker ?? null };
   }
 
+  /** Admins manage people and see every field. Everyone else needs names only, to assign work (S-02). */
   @Get('users')
-  async users() {
+  async users(@CurrentUser() user: SessionUser) {
+    if (user.role !== 'admin') {
+      return q(db(), `select id, name, role from users where active order by name`);
+    }
     return q(
       db(),
       `select id, name, email, phone, role, active, quiet_start, quiet_end, whatsapp_consent, whatsapp_opted_out_at, alert_prefs from users order by active desc, name`,
