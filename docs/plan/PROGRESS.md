@@ -4,6 +4,27 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 29 Dec 2026: Phase 1 follow-up, editing people
+
+Branch `phase-1/edit-people`. Found once real Google sign-in was live: the owner's admin account had no number and
+no way to add one, so WhatsApp could not be tried without SQL.
+
+**Done**
+- An admin edits a person's name, number and quiet hours (Settings, Users, Edit).
+- Each person has My profile: number, WhatsApp consent, quiet hours, which alerts.
+- Only the person can give consent. A new number drops the old consent. Duplicate numbers and emails are refused
+  on their field. The audit says a number changed without storing it.
+- The "closing reminders" preference was stored but never read. Reminders stay compulsory, so it is no longer offered.
+
+**Checked**
+- `users.itest.ts`: 11 tests. All API tests 62 passed; lint, format, typecheck and 111 unit tests pass. The
+  route-table test now includes the new controller.
+- By hand: My profile as a member, and the Edit dialog as an admin, at 1440 px.
+
+**Next:** phase 2, hardening.
+
+---
+
 ## 28 Dec 2026: Phase 1, sign-in and access control
 
 Branch `phase-1/sign-in-and-access`. Spec: [phase-1-spec.md](phase-1-spec.md).
