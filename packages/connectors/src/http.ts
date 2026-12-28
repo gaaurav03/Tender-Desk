@@ -16,7 +16,10 @@ export interface RawPage {
 }
 
 export class PortalBlockedError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
     super(message);
   }
 }
@@ -49,10 +52,20 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function isPrivateAddress(ip: string): boolean {
   if (ip === '::1' || ip.startsWith('fe80:') || ip.startsWith('fc') || ip.startsWith('fd')) return true;
-  const m = ip.replace(/^::ffff:/, '').split('.').map(Number);
+  const m = ip
+    .replace(/^::ffff:/, '')
+    .split('.')
+    .map(Number);
   if (m.length !== 4) return false;
   const [a, b] = m as [number, number, number, number];
-  return a === 10 || a === 127 || a === 0 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
+  return (
+    a === 10 ||
+    a === 127 ||
+    a === 0 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 169 && b === 254)
+  );
 }
 
 /**
@@ -64,7 +77,12 @@ export class PoliteClient {
   private chains = new Map<string, Promise<unknown>>();
 
   constructor(
-    private opts: { userAgent: string; approvedHosts: string[]; allowPrivateHosts: boolean; policy?: Partial<HttpPolicy> },
+    private opts: {
+      userAgent: string;
+      approvedHosts: string[];
+      allowPrivateHosts: boolean;
+      policy?: Partial<HttpPolicy>;
+    },
   ) {}
 
   get policy(): HttpPolicy {
@@ -73,9 +91,11 @@ export class PoliteClient {
 
   async assertAllowed(raw: string): Promise<URL> {
     const url = new URL(raw);
-    if (!['http:', 'https:'].includes(url.protocol)) throw new DisallowedUrlError(`Scheme not allowed: ${url.protocol}`);
+    if (!['http:', 'https:'].includes(url.protocol))
+      throw new DisallowedUrlError(`Scheme not allowed: ${url.protocol}`);
     const host = url.hostname.toLowerCase();
-    if (!this.opts.approvedHosts.some((h) => host === h || host.endsWith(`.${h}`))) throw new DisallowedUrlError(`Host not approved: ${host}`);
+    if (!this.opts.approvedHosts.some((h) => host === h || host.endsWith(`.${h}`)))
+      throw new DisallowedUrlError(`Host not approved: ${host}`);
     if (!this.opts.allowPrivateHosts) {
       const addrs = isIP(host) ? [host] : (await lookup(host, { all: true })).map((a) => a.address);
       if (addrs.some(isPrivateAddress)) throw new DisallowedUrlError(`Private network address blocked: ${host}`);
@@ -86,16 +106,18 @@ export class PoliteClient {
   /** Serialises requests per host and enforces the gap. */
   private schedule<T>(host: string, fn: () => Promise<T>): Promise<T> {
     const prev = this.chains.get(host) ?? Promise.resolve();
-    const next = prev.catch(() => undefined).then(async () => {
-      const p = this.policy;
-      const wait = (this.last.get(host) ?? 0) + p.minGapMs + Math.random() * p.jitterMs - Date.now();
-      if (wait > 0) await sleep(wait);
-      try {
-        return await fn();
-      } finally {
-        this.last.set(host, Date.now());
-      }
-    });
+    const next = prev
+      .catch(() => undefined)
+      .then(async () => {
+        const p = this.policy;
+        const wait = (this.last.get(host) ?? 0) + p.minGapMs + Math.random() * p.jitterMs - Date.now();
+        if (wait > 0) await sleep(wait);
+        try {
+          return await fn();
+        } finally {
+          this.last.set(host, Date.now());
+        }
+      });
     this.chains.set(host, next);
     return next;
   }
@@ -107,8 +129,12 @@ export class PoliteClient {
       try {
         return await this.once(raw, kind);
       } catch (e) {
-        const retryable = !(e instanceof PortalBlockedError || e instanceof DisallowedUrlError || e instanceof RateLimitedError) &&
-          (e instanceof TransientError || (e as Error).name === 'TimeoutError' || (e as Error).name === 'AbortError' || /fetch failed|ECONNRESET|ECONNREFUSED/.test(String(e)));
+        const retryable =
+          !(e instanceof PortalBlockedError || e instanceof DisallowedUrlError || e instanceof RateLimitedError) &&
+          (e instanceof TransientError ||
+            (e as Error).name === 'TimeoutError' ||
+            (e as Error).name === 'AbortError' ||
+            /fetch failed|ECONNRESET|ECONNREFUSED/.test(String(e)));
         if (!retryable || attempt >= p.retryDelaysMs.length) throw e;
         await sleep(p.retryDelaysMs[attempt++]!);
       }
@@ -122,7 +148,10 @@ export class PoliteClient {
       const res = await this.schedule(url.host, () =>
         fetch(url, {
           redirect: 'manual',
-          headers: { 'user-agent': this.opts.userAgent, accept: kind === 'page' ? 'text/html,application/json' : '*/*' },
+          headers: {
+            'user-agent': this.opts.userAgent,
+            accept: kind === 'page' ? 'text/html,application/json' : '*/*',
+          },
           signal: AbortSignal.timeout(kind === 'page' ? p.pageTimeoutMs : p.documentTimeoutMs),
         }),
       );
@@ -134,13 +163,22 @@ export class PoliteClient {
         const ra = Number(res.headers.get('retry-after'));
         throw new RateLimitedError(Number.isFinite(ra) && ra > 0 ? ra * 1000 : 15 * 60_000);
       }
-      if (res.status === 403 || res.status === 401) throw new PortalBlockedError(`Portal refused access (${res.status})`, res.status);
+      if (res.status === 403 || res.status === 401)
+        throw new PortalBlockedError(`Portal refused access (${res.status})`, res.status);
       if (res.status >= 500) throw new TransientError(`Portal error ${res.status}`);
       const len = Number(res.headers.get('content-length') ?? 0);
       if (len > p.maxBytes) throw new Error(`File larger than ${p.maxBytes} bytes`);
       const body = Buffer.from(await res.arrayBuffer());
       if (body.length > p.maxBytes) throw new Error(`File larger than ${p.maxBytes} bytes`);
-      return { url: url.toString(), status: res.status, fetchedAt: new Date(), contentType: res.headers.get('content-type') ?? '', serverDate: parseHttpDate(res.headers.get('date')), body, hash: createHash('sha256').update(body).digest('hex') };
+      return {
+        url: url.toString(),
+        status: res.status,
+        fetchedAt: new Date(),
+        contentType: res.headers.get('content-type') ?? '',
+        serverDate: parseHttpDate(res.headers.get('date')),
+        body,
+        hash: createHash('sha256').update(body).digest('hex'),
+      };
     }
     throw new Error('Too many redirects');
   }

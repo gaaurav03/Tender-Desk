@@ -12,8 +12,18 @@ export function normalizeBuyer(b: string): string {
 
 /** Token Jaccard similarity of two titles, 0..1. */
 export function titleSimilarity(a: string, b: string): number {
-  const ta = new Set(normalizeText(a).trim().split(' ').filter((w) => w.length > 2));
-  const tb = new Set(normalizeText(b).trim().split(' ').filter((w) => w.length > 2));
+  const ta = new Set(
+    normalizeText(a)
+      .trim()
+      .split(' ')
+      .filter((w) => w.length > 2),
+  );
+  const tb = new Set(
+    normalizeText(b)
+      .trim()
+      .split(' ')
+      .filter((w) => w.length > 2),
+  );
   if (!ta.size || !tb.size) return 0;
   let inter = 0;
   for (const w of ta) if (tb.has(w)) inter++;
@@ -39,9 +49,12 @@ export function duplicateVerdict(a: DupCandidate, b: DupCandidate): 'same' | 'su
   if (normalizeTenderNumber(a.tenderNumber) === normalizeTenderNumber(b.tenderNumber)) {
     return a.sourceId !== b.sourceId ? 'same' : 'different';
   }
-  const datesClose = !!a.closingAt && !!b.closingAt && Math.abs(a.closingAt.getTime() - b.closingAt.getTime()) <= 3 * DAY;
+  const datesClose =
+    !!a.closingAt && !!b.closingAt && Math.abs(a.closingAt.getTime() - b.closingAt.getTime()) <= 3 * DAY;
   const valuesClose =
-    a.valuePaise !== null && b.valuePaise !== null && Math.abs(a.valuePaise - b.valuePaise) <= Math.max(a.valuePaise, b.valuePaise) * 0.02;
+    a.valuePaise !== null &&
+    b.valuePaise !== null &&
+    Math.abs(a.valuePaise - b.valuePaise) <= Math.max(a.valuePaise, b.valuePaise) * 0.02;
   if (titleSimilarity(a.title, b.title) >= 0.6 && datesClose && valuesClose) return 'suggest';
   return 'different';
 }

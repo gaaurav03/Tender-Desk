@@ -27,13 +27,24 @@ export function wrap(text: string, font: PDFFont, size: number, width: number): 
 export class Writer {
   page!: PDFPage;
   y = 0;
-  constructor(private doc: PDFDocument, private font: PDFFont, private bold: PDFFont, private header: string) {
+  constructor(
+    private doc: PDFDocument,
+    private font: PDFFont,
+    private bold: PDFFont,
+    private header: string,
+  ) {
     this.newPage();
   }
   newPage() {
     this.page = this.doc.addPage(A4);
     this.y = A4[1] - MARGIN;
-    this.page.drawText(winAnsi(this.header), { x: MARGIN, y: A4[1] - 30, size: 8, font: this.font, color: rgb(0.4, 0.4, 0.4) });
+    this.page.drawText(winAnsi(this.header), {
+      x: MARGIN,
+      y: A4[1] - 30,
+      size: 8,
+      font: this.font,
+      color: rgb(0.4, 0.4, 0.4),
+    });
   }
   ensure(h: number) {
     if (this.y - h < MARGIN) this.newPage();
@@ -61,4 +72,3 @@ export class Writer {
     this.y -= 6;
   }
 }
-

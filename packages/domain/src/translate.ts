@@ -25,6 +25,8 @@ export interface Translation {
 export function glossaryTranslate(text: string, glossary: Record<string, string>): Translation | null {
   if (!hasIndicScript(text)) return null;
   // Text in brackets that is already English is the portal's own translation: prefer it.
+  // A code-point range of the Indian scripts; it starts at a combining mark, which the rule misreads.
+  // eslint-disable-next-line no-misleading-character-class
   const bracketed = text.match(/\(([^()\u0900-\u0D7F]{8,})\)/);
   if (bracketed) return { text: bracketed[1]!.trim(), complete: true, untranslated: [] };
 
@@ -37,7 +39,11 @@ export function glossaryTranslate(text: string, glossary: Record<string, string>
     out = out.replace(re, (_m, pre: string) => `${pre} ${glossary[k]} `);
   }
   const untranslated = [...new Set(out.match(INDIC_WORD) ?? [])];
-  const cleaned = out.replace(/\s+/g, ' ').replace(/\s+([,.;:)])/g, '$1').replace(/\(\s+/g, '(').trim();
+  const cleaned = out
+    .replace(/\s+/g, ' ')
+    .replace(/ ([,.;:)])/g, '$1') // whitespace is already single spaces here
+    .replace(/\(\s+/g, '(')
+    .trim();
   return { text: cleaned, complete: untranslated.length === 0, untranslated };
 }
 

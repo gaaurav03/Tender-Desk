@@ -1,5 +1,13 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import { formatINR, formatIST, formatTimeLeft, REMINDER_LABEL, WORK_TYPE_LABEL, type ReminderType, type WorkType } from '@tf/domain';
+import {
+  formatINR,
+  formatIST,
+  formatTimeLeft,
+  REMINDER_LABEL,
+  WORK_TYPE_LABEL,
+  type ReminderType,
+  type WorkType,
+} from '@tf/domain';
 
 /**
  * Messaging through the official WhatsApp Business Cloud API, one person at a time (PRD §9).
@@ -7,7 +15,10 @@ import { formatINR, formatIST, formatTimeLeft, REMINDER_LABEL, WORK_TYPE_LABEL, 
  * it stores messages for the in-app phone preview and never pretends to reach a real phone.
  */
 
-export interface Button { id: string; title: string; }
+export interface Button {
+  id: string;
+  title: string;
+}
 export interface OutboundWhatsApp {
   to: string; // E.164
   text: string;
@@ -35,19 +46,53 @@ export class SimulatorWhatsApp implements WhatsAppProvider {
 
 export class CloudApiWhatsApp implements WhatsAppProvider {
   readonly mode = 'cloud' as const;
-  constructor(private token: string, private phoneNumberId: string, private apiVersion = 'v21.0') {}
+  constructor(
+    private token: string,
+    private phoneNumberId: string,
+    private apiVersion = 'v21.0',
+  ) {}
   async send(m: OutboundWhatsApp) {
     const body = m.template
       ? {
-          messaging_product: 'whatsapp', to: m.to.replace('+', ''), type: 'template',
-          template: { name: m.template.name, language: { code: m.template.language }, components: [{ type: 'body', parameters: m.template.params.map((text) => ({ type: 'text', text })) }] },
+          messaging_product: 'whatsapp',
+          to: m.to.replace('+', ''),
+          type: 'template',
+          template: {
+            name: m.template.name,
+            language: { code: m.template.language },
+            components: [{ type: 'body', parameters: m.template.params.map((text) => ({ type: 'text', text })) }],
+          },
         }
       : m.buttons?.length
         ? {
-            messaging_product: 'whatsapp', to: m.to.replace('+', ''), type: 'interactive',
-            interactive: m.buttons.length <= 3
-              ? { type: 'button', body: { text: m.text.slice(0, 1024) }, action: { buttons: m.buttons.map((b) => ({ type: 'reply', reply: { id: b.id, title: b.title.slice(0, 20) } })) } }
-              : { type: 'list', body: { text: m.text.slice(0, 1024) }, action: { button: 'Choose', sections: [{ title: 'Options', rows: m.buttons.slice(0, 10).map((b) => ({ id: b.id, title: b.title.slice(0, 24) })) }] } },
+            messaging_product: 'whatsapp',
+            to: m.to.replace('+', ''),
+            type: 'interactive',
+            interactive:
+              m.buttons.length <= 3
+                ? {
+                    type: 'button',
+                    body: { text: m.text.slice(0, 1024) },
+                    action: {
+                      buttons: m.buttons.map((b) => ({
+                        type: 'reply',
+                        reply: { id: b.id, title: b.title.slice(0, 20) },
+                      })),
+                    },
+                  }
+                : {
+                    type: 'list',
+                    body: { text: m.text.slice(0, 1024) },
+                    action: {
+                      button: 'Choose',
+                      sections: [
+                        {
+                          title: 'Options',
+                          rows: m.buttons.slice(0, 10).map((b) => ({ id: b.id, title: b.title.slice(0, 24) })),
+                        },
+                      ],
+                    },
+                  },
           }
         : { messaging_product: 'whatsapp', to: m.to.replace('+', ''), type: 'text', text: { body: m.text } };
     let res: Response;
@@ -65,12 +110,15 @@ export class CloudApiWhatsApp implements WhatsAppProvider {
     }
     if (res.status >= 500) throw new ProviderDownError(`WhatsApp API ${res.status}`);
     const json = (await res.json()) as { messages?: { id: string }[]; error?: { message: string } };
-    if (!res.ok || !json.messages?.[0]) throw new Error(`WhatsApp API rejected the message: ${json.error?.message ?? res.status}`);
+    if (!res.ok || !json.messages?.[0])
+      throw new Error(`WhatsApp API rejected the message: ${json.error?.message ?? res.status}`);
     return { providerId: json.messages[0].id };
   }
 }
 
-export interface EmailProvider { send(m: { to: string; subject: string; text: string }): Promise<{ providerId: string }>; }
+export interface EmailProvider {
+  send(m: { to: string; subject: string; text: string }): Promise<{ providerId: string }>;
+}
 /** Development outbox: email rows are stored and shown in the dashboard; no SMTP. */
 export class OutboxEmail implements EmailProvider {
   async send() {
@@ -93,14 +141,37 @@ export function verifyWebhookSignature(rawBody: Buffer, header: string | undefin
 }
 
 export type InboundEvent =
-  | { kind: 'message'; providerMessageId: string; from: string; at: Date; text: string | null; buttonId: string | null; contextId: string | null }
-  | { kind: 'status'; providerMessageId: string; status: 'sent' | 'delivered' | 'read' | 'failed'; at: Date; error: string | null };
+  | {
+      kind: 'message';
+      providerMessageId: string;
+      from: string;
+      at: Date;
+      text: string | null;
+      buttonId: string | null;
+      contextId: string | null;
+    }
+  | {
+      kind: 'status';
+      providerMessageId: string;
+      status: 'sent' | 'delivered' | 'read' | 'failed';
+      at: Date;
+      error: string | null;
+    };
 
 interface MetaPayload {
   entry?: {
     changes?: {
       value?: {
-        messages?: { from: string; id: string; timestamp: string; type: string; text?: { body: string }; interactive?: { button_reply?: { id: string }; list_reply?: { id: string } }; button?: { payload: string }; context?: { id: string } }[];
+        messages?: {
+          from: string;
+          id: string;
+          timestamp: string;
+          type: string;
+          text?: { body: string };
+          interactive?: { button_reply?: { id: string }; list_reply?: { id: string } };
+          button?: { payload: string };
+          context?: { id: string };
+        }[];
         statuses?: { id: string; status: string; timestamp: string; errors?: { title: string }[] }[];
       };
     }[];
@@ -116,7 +187,10 @@ export function parseWebhook(body: unknown): InboundEvent[] {
       for (const m of c.value?.messages ?? []) {
         if (!m?.id || !m.from) continue;
         out.push({
-          kind: 'message', providerMessageId: m.id, from: `+${m.from.replace(/^\+/, '')}`, at: new Date(Number(m.timestamp) * 1000 || Date.now()),
+          kind: 'message',
+          providerMessageId: m.id,
+          from: `+${m.from.replace(/^\+/, '')}`,
+          at: new Date(Number(m.timestamp) * 1000 || Date.now()),
           text: m.text?.body ?? null,
           buttonId: m.interactive?.button_reply?.id ?? m.interactive?.list_reply?.id ?? m.button?.payload ?? null,
           contextId: m.context?.id ?? null,
@@ -124,7 +198,13 @@ export function parseWebhook(body: unknown): InboundEvent[] {
       }
       for (const s of c.value?.statuses ?? []) {
         if (!s?.id || !['sent', 'delivered', 'read', 'failed'].includes(s.status)) continue;
-        out.push({ kind: 'status', providerMessageId: s.id, status: s.status as 'sent', at: new Date(Number(s.timestamp) * 1000 || Date.now()), error: s.errors?.[0]?.title ?? null });
+        out.push({
+          kind: 'status',
+          providerMessageId: s.id,
+          status: s.status as 'sent',
+          at: new Date(Number(s.timestamp) * 1000 || Date.now()),
+          error: s.errors?.[0]?.title ?? null,
+        });
       }
     }
   }
@@ -132,18 +212,35 @@ export function parseWebhook(body: unknown): InboundEvent[] {
 }
 
 /** Builds a Meta-shaped payload; used by the simulator so replies travel through the real webhook path. */
-export function buildWebhookPayload(e: { from: string; id: string; text?: string; buttonId?: string; contextId?: string } | { statusFor: string; status: string }) {
+export function buildWebhookPayload(
+  e:
+    | { from: string; id: string; text?: string; buttonId?: string; contextId?: string }
+    | { statusFor: string; status: string },
+) {
   const ts = String(Math.floor(Date.now() / 1000));
-  const value = 'statusFor' in e
-    ? { statuses: [{ id: e.statusFor, status: e.status, timestamp: ts }] }
-    : {
-        messages: [{
-          from: e.from.replace('+', ''), id: e.id, timestamp: ts,
-          ...(e.buttonId ? { type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: e.buttonId, title: '' } } } : { type: 'text', text: { body: e.text ?? '' } }),
-          ...(e.contextId ? { context: { id: e.contextId } } : {}),
-        }],
-      };
-  return { object: 'whatsapp_business_account', entry: [{ id: 'SIMULATOR', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', ...value } }] }] };
+  const value =
+    'statusFor' in e
+      ? { statuses: [{ id: e.statusFor, status: e.status, timestamp: ts }] }
+      : {
+          messages: [
+            {
+              from: e.from.replace('+', ''),
+              id: e.id,
+              timestamp: ts,
+              ...(e.buttonId
+                ? {
+                    type: 'interactive',
+                    interactive: { type: 'button_reply', button_reply: { id: e.buttonId, title: '' } },
+                  }
+                : { type: 'text', text: { body: e.text ?? '' } }),
+              ...(e.contextId ? { context: { id: e.contextId } } : {}),
+            },
+          ],
+        };
+  return {
+    object: 'whatsapp_business_account',
+    entry: [{ id: 'SIMULATOR', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', ...value } }] }],
+  };
 }
 
 // ---------- message text ----------
@@ -178,10 +275,21 @@ export function composeTenderAlert(a: AlertView): OutboundWhatsApp & { title: st
     `*${head}*`,
     a.title,
     line('Buyer', [a.buyer, a.office].filter(Boolean).join(', ')),
-    line('Value', a.valuePaise === null ? 'Not stated' : `${formatINR(a.valuePaise)}${a.valueTaxNote ? ` ${a.valueTaxNote}` : ''}`),
-    line('Deposit', a.depositPaise === null ? 'Not stated' : a.depositPaise === 0 ? 'Not required' : formatINR(a.depositPaise)),
+    line(
+      'Value',
+      a.valuePaise === null ? 'Not stated' : `${formatINR(a.valuePaise)}${a.valueTaxNote ? ` ${a.valueTaxNote}` : ''}`,
+    ),
+    line(
+      'Deposit',
+      a.depositPaise === null ? 'Not stated' : a.depositPaise === 0 ? 'Not required' : formatINR(a.depositPaise),
+    ),
     line('Closes', formatIST(a.closingAt, a.closingTimeStated)),
-    line('Eligibility', a.eligibilityLabel ? `${a.eligibilityLabel}${a.eligibilityNote ? ` (${a.eligibilityNote})` : ''}` : 'Not checked yet'),
+    line(
+      'Eligibility',
+      a.eligibilityLabel
+        ? `${a.eligibilityLabel}${a.eligibilityNote ? ` (${a.eligibilityNote})` : ''}`
+        : 'Not checked yet',
+    ),
     ...a.checks.slice(0, 2).map((c) => line('Check', c)),
     line('Tender no.', a.tenderNumber),
   ];
@@ -209,7 +317,18 @@ export const SKIP_REASON_BUTTONS = (tenderId: string): Button[] => [
   { id: `skr:${tenderId}:other`, title: 'Other' },
 ];
 
-export function composeReminder(r: { type: ReminderType | 'date_changed' | 'cancelled' | 'manual'; title: string; tenderNumber: string; closingAt: Date | null; closingTimeStated: boolean; url: string; now: Date; oldClosingAt?: Date | null; urgent?: boolean; note?: string }) {
+export function composeReminder(r: {
+  type: ReminderType | 'date_changed' | 'cancelled' | 'manual';
+  title: string;
+  tenderNumber: string;
+  closingAt: Date | null;
+  closingTimeStated: boolean;
+  url: string;
+  now: Date;
+  oldClosingAt?: Date | null;
+  urgent?: boolean;
+  note?: string;
+}) {
   const heads: Record<string, string> = {
     ...REMINDER_LABEL,
     date_changed: r.urgent ? 'URGENT: closing date moved earlier' : 'Closing date changed',
@@ -217,21 +336,49 @@ export function composeReminder(r: { type: ReminderType | 'date_changed' | 'canc
     manual: 'Reminder from your team',
   };
   const lines = [`*${heads[r.type] ?? 'Reminder'}*`, r.title, line('Tender no.', r.tenderNumber)];
-  if (r.type === 'date_changed' && r.oldClosingAt) lines.push(line('Was', formatIST(r.oldClosingAt, r.closingTimeStated)), line('Now', formatIST(r.closingAt, r.closingTimeStated)));
-  else if (r.type !== 'cancelled') lines.push(line('Closes', `${formatIST(r.closingAt, r.closingTimeStated)} (${formatTimeLeft(r.closingAt, r.now)} left)`));
+  if (r.type === 'date_changed' && r.oldClosingAt)
+    lines.push(
+      line('Was', formatIST(r.oldClosingAt, r.closingTimeStated)),
+      line('Now', formatIST(r.closingAt, r.closingTimeStated)),
+    );
+  else if (r.type !== 'cancelled')
+    lines.push(
+      line('Closes', `${formatIST(r.closingAt, r.closingTimeStated)} (${formatTimeLeft(r.closingAt, r.now)} left)`),
+    );
   if (r.note) lines.push(r.note);
   lines.push(r.url);
   return lines.join('\n');
 }
 
-export function composeDigest(items: { title: string; score: number | null; closingAt: Date | null; eligibility: string | null; url: string; workType: WorkType | null }[], slot: string) {
+export function composeDigest(
+  items: {
+    title: string;
+    score: number | null;
+    closingAt: Date | null;
+    eligibility: string | null;
+    url: string;
+    workType: WorkType | null;
+  }[],
+  slot: string,
+) {
   const lines = [`*Tender digest · ${slot}*`, `${items.length} tender${items.length === 1 ? '' : 's'} worth a look:`];
   items.slice(0, 15).forEach((t, i) => {
-    lines.push(`${i + 1}. ${t.title} · ${t.score ?? '—'}/100 · closes ${formatIST(t.closingAt)}${t.eligibility ? ` · ${t.eligibility}` : ''}${t.workType ? ` · ${WORK_TYPE_LABEL[t.workType]}` : ''}`);
+    lines.push(
+      `${i + 1}. ${t.title} · ${t.score ?? '—'}/100 · closes ${formatIST(t.closingAt)}${t.eligibility ? ` · ${t.eligibility}` : ''}${t.workType ? ` · ${WORK_TYPE_LABEL[t.workType]}` : ''}`,
+    );
   });
   if (items.length > 15) lines.push(`…and ${items.length - 15} more in the dashboard.`);
   return lines.join('\n');
 }
 
 /** Meta templates to submit early (PRD §9). Kept factual so they qualify as utility messages. */
-export const TEMPLATES = ['new_tender_alert', 'tender_digest', 'closing_reminder', 'date_changed', 'tender_cancelled', 'no_decision_yet', 'assignment', 'source_failure'] as const;
+export const TEMPLATES = [
+  'new_tender_alert',
+  'tender_digest',
+  'closing_reminder',
+  'date_changed',
+  'tender_cancelled',
+  'no_decision_yet',
+  'assignment',
+  'source_failure',
+] as const;

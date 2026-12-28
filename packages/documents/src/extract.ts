@@ -1,6 +1,15 @@
 import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
-import { ArchiveLimitError, DEFAULT_ZIP_LIMITS, ooxmlKind, readDocx, readXlsx, unzipWithLimits, type TextPage, type ZipLimits } from './office';
+import {
+  ArchiveLimitError,
+  DEFAULT_ZIP_LIMITS,
+  ooxmlKind,
+  readDocx,
+  readXlsx,
+  unzipWithLimits,
+  type TextPage,
+  type ZipLimits,
+} from './office';
 import { ocrImage, ocrPdfPages } from './ocr';
 
 export type FileKind = 'pdf' | 'zip' | 'office_legacy' | 'png' | 'jpeg' | 'html' | 'unknown';
@@ -58,6 +67,8 @@ export async function extractPdfPages(bytes: Uint8Array): Promise<ExtractResult>
   }
   const { totalPages, text } = await extractText(pdf, { mergePages: false });
   const pages = (text as string[]).map((t, i) => {
+    // PDF text can contain NUL bytes, which PostgreSQL text columns refuse.
+    // eslint-disable-next-line no-control-regex
     const clean = t.replace(/\u0000/g, '');
     const readable = readableChars(clean);
     const broken = (clean.match(/[\uFFFD?]/g) ?? []).length;
@@ -79,7 +90,12 @@ const TEXT_NAME = /\.(txt|csv)$/i;
  * One entry point for every file a tender links to: the real type decides the reader (PRD §8 step 2,
  * EC-27). Scanned PDF pages and images go through OCR when it is on (EC-25).
  */
-export async function extractDocument(bytes: Uint8Array, opts: ExtractOptions = {}, depth = 1, name = ''): Promise<ExtractResult> {
+export async function extractDocument(
+  bytes: Uint8Array,
+  opts: ExtractOptions = {},
+  depth = 1,
+  name = '',
+): Promise<ExtractResult> {
   const limits = opts.limits ?? DEFAULT_ZIP_LIMITS;
   const kind = sniffFileType(bytes);
   if (kind === 'pdf') {
@@ -90,17 +106,34 @@ export async function extractDocument(bytes: Uint8Array, opts: ExtractOptions = 
     const read = await ocrPdfPages(bytes, scanned);
     for (const o of read) {
       const p = r.pages[o.page - 1]!;
-      if (readableChars(o.text) >= 20) Object.assign(p, { text: o.text, method: 'ocr' as const, confidence: o.confidence });
+      if (readableChars(o.text) >= 20)
+        Object.assign(p, { text: o.text, method: 'ocr' as const, confidence: o.confidence });
     }
-    return { ...r, format: 'pdf', notes: [`${read.filter((o) => readableChars(o.text) >= 20).length} of ${scanned.length} scanned page(s) read by OCR`] };
+    return {
+      ...r,
+      format: 'pdf',
+      notes: [
+        `${read.filter((o) => readableChars(o.text) >= 20).length} of ${scanned.length} scanned page(s) read by OCR`,
+      ],
+    };
   }
   if (kind === 'png' || kind === 'jpeg') {
     if (!opts.ocr) return { ok: false, reason: 'unsupported', message: 'Image file: OCR is switched off' };
     const o = await ocrImage(bytes);
     const ok = readableChars(o.text) >= 20;
-    return { ok: true, format: kind, pageCount: 1, pages: [{ page: 1, text: o.text, method: ok ? 'ocr' : 'needs_ocr', confidence: o.confidence }] };
+    return {
+      ok: true,
+      format: kind,
+      pageCount: 1,
+      pages: [{ page: 1, text: o.text, method: ok ? 'ocr' : 'needs_ocr', confidence: o.confidence }],
+    };
   }
-  if (kind === 'office_legacy') return { ok: false, reason: 'unsupported', message: 'Old Word or Excel format (.doc or .xls). Ask for a PDF or the newer format' };
+  if (kind === 'office_legacy')
+    return {
+      ok: false,
+      reason: 'unsupported',
+      message: 'Old Word or Excel format (.doc or .xls). Ask for a PDF or the newer format',
+    };
   if (kind !== 'zip') {
     if (TEXT_NAME.test(name)) {
       const text = Buffer.from(bytes).toString('utf8');
@@ -113,7 +146,11 @@ export async function extractDocument(bytes: Uint8Array, opts: ExtractOptions = 
   try {
     unzipSync(bytes, { filter: (f) => (names.push(f.name), false) });
   } catch (e) {
-    return { ok: false, reason: 'damaged', message: `The ZIP could not be opened: ${e instanceof Error ? e.message : e}` };
+    return {
+      ok: false,
+      reason: 'damaged',
+      message: `The ZIP could not be opened: ${e instanceof Error ? e.message : e}`,
+    };
   }
   const office = ooxmlKind(names);
   try {
@@ -121,15 +158,24 @@ export async function extractDocument(bytes: Uint8Array, opts: ExtractOptions = 
     if (office === 'xlsx') return pagesResult(readXlsx(bytes), 'xlsx');
     if (office === 'pptx') return { ok: false, reason: 'unsupported', message: 'PowerPoint file. Ask for a PDF' };
   } catch (e) {
-    return { ok: false, reason: 'damaged', message: `The ${office} file could not be read: ${e instanceof Error ? e.message : e}` };
+    return {
+      ok: false,
+      reason: 'damaged',
+      message: `The ${office} file could not be read: ${e instanceof Error ? e.message : e}`,
+    };
   }
-  if (depth > limits.maxDepth) return { ok: false, reason: 'too_large', message: `ZIP nested more than ${limits.maxDepth} levels deep` };
+  if (depth > limits.maxDepth)
+    return { ok: false, reason: 'too_large', message: `ZIP nested more than ${limits.maxDepth} levels deep` };
   let files;
   try {
     files = unzipWithLimits(bytes, limits);
   } catch (e) {
     if (e instanceof ArchiveLimitError) return { ok: false, reason: 'too_large', message: e.message };
-    return { ok: false, reason: 'damaged', message: `The ZIP could not be unpacked: ${e instanceof Error ? e.message : e}` };
+    return {
+      ok: false,
+      reason: 'damaged',
+      message: `The ZIP could not be unpacked: ${e instanceof Error ? e.message : e}`,
+    };
   }
   const pages: ExtractedPage[] = [];
   const notes: string[] = [];
@@ -139,10 +185,12 @@ export async function extractDocument(bytes: Uint8Array, opts: ExtractOptions = 
       notes.push(`${inner}: ${r.message}`);
       continue;
     }
-    for (const p of r.pages) pages.push({ ...p, page: pages.length + 1, label: p.label ? `${inner} › ${p.label}` : inner });
+    for (const p of r.pages)
+      pages.push({ ...p, page: pages.length + 1, label: p.label ? `${inner} › ${p.label}` : inner });
     for (const n of r.notes ?? []) notes.push(`${inner}: ${n}`);
   }
-  if (!pages.length) return { ok: false, reason: 'unsupported', message: `Nothing readable in the ZIP. ${notes.join('; ')}`.trim() };
+  if (!pages.length)
+    return { ok: false, reason: 'unsupported', message: `Nothing readable in the ZIP. ${notes.join('; ')}`.trim() };
   return { ok: true, format: 'zip', pageCount: pages.length, pages, notes };
 }
 
@@ -154,6 +202,7 @@ function pagesResult(pages: TextPage[], format: string): ExtractResult {
 /** Lines with their page numbers, for label reading and evidence. */
 export function linesOf(pages: ExtractedPage[]) {
   const out: { page: number; line: string }[] = [];
-  for (const p of pages) for (const line of p.text.split(/\r?\n/)) if (line.trim()) out.push({ page: p.page, line: line.trim() });
+  for (const p of pages)
+    for (const line of p.text.split(/\r?\n/)) if (line.trim()) out.push({ page: p.page, line: line.trim() });
   return out;
 }

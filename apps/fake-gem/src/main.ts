@@ -11,7 +11,20 @@ import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { Writer } from './pdf';
 import { makeDocx, makeScannedPdf, makeXlsx, makeZip } from './attachments';
 import { BIDS, type BidDef } from './bids';
-import { corrigendumPdf as stateCorrigendumPdf, detailHtml, liveTenders, nicCaptchaHtml, nicHomeHtml, nprocureListHtml, publishQueued, STATE_PATHS, STATE_TENDERS, tenderPdf, type Portal, type StateState } from './state-portals';
+import {
+  corrigendumPdf as stateCorrigendumPdf,
+  detailHtml,
+  liveTenders,
+  nicCaptchaHtml,
+  nicHomeHtml,
+  nprocureListHtml,
+  publishQueued,
+  STATE_PATHS,
+  STATE_TENDERS,
+  tenderPdf,
+  type Portal,
+  type StateState,
+} from './state-portals';
 
 const PORT = Number(process.env.FAKE_GEM_PORT ?? 4100);
 const STATE_FILE = resolve(process.env.FAKE_GEM_STATE ?? join(process.cwd(), 'var', 'fake-gem', 'state.json'));
@@ -20,7 +33,11 @@ const HOUR = 3_600_000;
 const IST = 330 * 60_000;
 
 type Scenario = 'normal' | 'captcha' | 'login' | 'empty' | 'error' | 'slow';
-interface Corrigendum { n: number; shiftHours: number; at: string; }
+interface Corrigendum {
+  n: number;
+  shiftHours: number;
+  at: string;
+}
 interface State {
   dayStart: string; // IST midnight of the first run; keeps dates stable across restarts
   published: Record<string, string>; // queued bid id → published at
@@ -39,7 +56,16 @@ function istMidnight(at: Date): Date {
 }
 
 function freshState(): State {
-  return { dayStart: istMidnight(new Date()).toISOString(), published: {}, corrigenda: {}, cancelled: [], scenario: 'normal', requests: 0, statePortals: { published: {} }, portalScenarios: {} };
+  return {
+    dayStart: istMidnight(new Date()).toISOString(),
+    published: {},
+    corrigenda: {},
+    cancelled: [],
+    scenario: 'normal',
+    requests: 0,
+    statePortals: { published: {} },
+    portalScenarios: {},
+  };
 }
 
 let state: State = existsSync(STATE_FILE) ? (JSON.parse(readFileSync(STATE_FILE, 'utf8')) as State) : freshState();
@@ -49,7 +75,14 @@ const PORTALS: Portal[] = ['mahatenders', 'nprocure'];
 // every restart would begin a new demo calendar, shift every sample date and look like a change notice
 // on every tender. Writes are queued so they land in order.
 const STATE_IN_DB = process.env.FAKE_PORTAL_STATE === 'db';
-const statePool = STATE_IN_DB ? new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1, connectionTimeoutMillis: 20_000, application_name: 'tender-finder-sample-portal' }) : null;
+const statePool = STATE_IN_DB
+  ? new pg.Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 1,
+      connectionTimeoutMillis: 20_000,
+      application_name: 'tender-finder-sample-portal',
+    })
+  : null;
 let dbWrite: Promise<unknown> = Promise.resolve();
 
 function save() {
@@ -58,7 +91,12 @@ function save() {
   if (statePool) {
     const json = JSON.stringify(state);
     dbWrite = dbWrite
-      .then(() => statePool.query('insert into fake_portal_state (id, state, updated_at) values (1, $1, now()) on conflict (id) do update set state = excluded.state, updated_at = now()', [json]))
+      .then(() =>
+        statePool.query(
+          'insert into fake_portal_state (id, state, updated_at) values (1, $1, now()) on conflict (id) do update set state = excluded.state, updated_at = now()',
+          [json],
+        ),
+      )
       .catch((e: Error) => console.error(`[fake-gem] could not save state to the database: ${e.message}`));
   }
 }
@@ -73,7 +111,14 @@ async function loadState() {
   save();
 }
 
-interface LiveBid extends BidDef { start: Date; end: Date; opening: Date; prebid: Date | null; corrigenda: Corrigendum[]; cancelled: boolean; }
+interface LiveBid extends BidDef {
+  start: Date;
+  end: Date;
+  opening: Date;
+  prebid: Date | null;
+  corrigenda: Corrigendum[];
+  cancelled: boolean;
+}
 
 function live(b: BidDef): LiveBid | null {
   const base = b.queued ? (state.published[b.id] ? new Date(state.published[b.id]!) : null) : new Date(state.dayStart);
@@ -83,7 +128,12 @@ function live(b: BidDef): LiveBid | null {
   const start = new Date(base.getTime() + (b.queued ? 0 : b.startH * HOUR));
   const end = new Date(base.getTime() + (b.endH + shift) * HOUR);
   return {
-    ...b, start, end, opening: new Date(end.getTime() + HOUR / 2), corrigenda: corr, cancelled: state.cancelled.includes(String(b.id)),
+    ...b,
+    start,
+    end,
+    opening: new Date(end.getTime() + HOUR / 2),
+    corrigenda: corr,
+    cancelled: state.cancelled.includes(String(b.id)),
     prebid: b.prebidH !== undefined ? new Date(base.getTime() + b.prebidH * HOUR) : null,
   };
 }
@@ -96,7 +146,11 @@ function allLive(): LiveBid[] {
 function ist(at: Date) {
   const t = new Date(at.getTime() + IST);
   const p = (n: number) => String(n).padStart(2, '0');
-  return { d: `${p(t.getUTCDate())}-${p(t.getUTCMonth() + 1)}-${t.getUTCFullYear()}`, h: t.getUTCHours(), m: p(t.getUTCMinutes()) };
+  return {
+    d: `${p(t.getUTCDate())}-${p(t.getUTCMonth() + 1)}-${t.getUTCFullYear()}`,
+    h: t.getUTCHours(),
+    m: p(t.getUTCMinutes()),
+  };
 }
 const listDate = (at: Date) => {
   const x = ist(at);
@@ -123,7 +177,8 @@ function listingHtml(url: URL): string {
   const total = state.scenario === 'empty' ? 0 : bids.length;
   const rows = state.scenario === 'empty' ? [] : bids.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const cards = rows
-    .map((b) => `
+    .map(
+      (b) => `
     <div class="card bid-card" data-bid-id="${b.id}">
       <div class="block_header">
         <p class="bid_no pull-left">BID NO: <a class="bid_no_hover" href="/showbidDocument/${b.id}">${b.bidNumber}</a></p>
@@ -145,11 +200,15 @@ function listingHtml(url: URL): string {
         </div>
         ${b.corrigenda.length ? `<a class="corrigendum-link" href="/showCorrigendum/${b.id}/${b.corrigenda.length}">View Corrigendum/Representation</a>` : ''}
       </div>
-    </div>`)
+    </div>`,
+    )
     .join('\n');
   const from = total ? (page - 1) * PAGE_SIZE + 1 : 0;
   const to = Math.min(page * PAGE_SIZE, total);
-  const next = to < total ? `<a class="page-link next" href="?${new URLSearchParams({ ...Object.fromEntries(url.searchParams), page: String(page + 1) })}">Next</a>` : '';
+  const next =
+    to < total
+      ? `<a class="page-link next" href="?${new URLSearchParams({ ...Object.fromEntries(url.searchParams), page: String(page + 1) })}">Next</a>`
+      : '';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>All Bids | GeM (sample server)</title></head>
 <body><div id="pagi_content" data-marker="gem-bid-list">
 <div class="pos-top"><span id="totalRecords" data-total="${total}">Showing ${from} to ${to} of ${total} records</span></div>
@@ -167,7 +226,8 @@ function blockedHtml(kind: 'captcha' | 'login') {
 // ---------- PDF documents ----------
 
 async function bidPdf(b: LiveBid): Promise<Uint8Array> {
-  if (b.brokenDoc) return new TextEncoder().encode('%PDF-1.4\n% damaged upload, truncated by the buyer\n1 0 obj << /Type /Catalog');
+  if (b.brokenDoc)
+    return new TextEncoder().encode('%PDF-1.4\n% damaged upload, truncated by the buyer\n1 0 obj << /Type /Catalog');
   const doc = await PDFDocument.create();
   doc.setTitle(`Bid Document ${b.bidNumber}`);
   doc.setProducer('fake-gem sample server');
@@ -191,9 +251,19 @@ async function bidPdf(b: LiveBid): Promise<Uint8Array> {
   w.field('Office Name', `${b.office}, ${b.state}`);
   w.field('Total Quantity', String(b.quantity));
   w.field('Item Category', b.fullTitle);
-  if (b.contractMonths) w.field('Contract Period', b.contractMonths % 12 === 0 ? `${b.contractMonths / 12} Year(s)` : `${b.contractMonths} Month(s)`);
-  w.field('Minimum Average Annual Turnover of the bidder (For 3 Years)', b.turnoverLakh !== undefined ? `${b.turnoverLakh} Lakh (s)` : 'Not Applicable');
-  w.field('Years of Past Experience Required for same/similar service', b.experienceYears !== undefined ? `${b.experienceYears} Year (s)` : 'Not Applicable');
+  if (b.contractMonths)
+    w.field(
+      'Contract Period',
+      b.contractMonths % 12 === 0 ? `${b.contractMonths / 12} Year(s)` : `${b.contractMonths} Month(s)`,
+    );
+  w.field(
+    'Minimum Average Annual Turnover of the bidder (For 3 Years)',
+    b.turnoverLakh !== undefined ? `${b.turnoverLakh} Lakh (s)` : 'Not Applicable',
+  );
+  w.field(
+    'Years of Past Experience Required for same/similar service',
+    b.experienceYears !== undefined ? `${b.experienceYears} Year (s)` : 'Not Applicable',
+  );
   w.field('MSE Relaxation for Years Of Experience and Turnover', b.mse ?? 'No');
   w.field('Startup Relaxation for Years Of Experience and Turnover', b.startup ?? 'No');
   w.field('Document required from seller', (b.documentsRequired ?? ['Not specified']).join(', '));
@@ -226,7 +296,9 @@ async function bidPdf(b: LiveBid): Promise<Uint8Array> {
     b.atc.forEach((t, i) => w.para(`${i + 1}. ${t.replace('{{attachment}}', attachmentUrl(b))}`));
   }
   w.heading('Disclaimer');
-  w.para('The bidder shall submit a declaration that it has not been blacklisted by any Central or State Government department or PSU.');
+  w.para(
+    'The bidder shall submit a declaration that it has not been blacklisted by any Central or State Government department or PSU.',
+  );
   return doc.save({ useObjectStreams: false });
 }
 
@@ -275,7 +347,8 @@ async function statePortalPage(res: ServerResponse, path: string, url: URL) {
   const dayStart = new Date(state.dayStart);
   const tenders = scenario === 'empty' ? [] : liveTenders(state.statePortals!, dayStart, portal);
   const find = (id: string) => liveTenders(state.statePortals!, dayStart, portal).find((t) => t.id === id);
-  if (rest === '/robots.txt') return send(res, 200, `User-agent: *\nAllow: ${base}/\nDisallow: ${base}/active\nCrawl-delay: 2\n`, 'text/plain');
+  if (rest === '/robots.txt')
+    return send(res, 200, `User-agent: *\nAllow: ${base}/\nDisallow: ${base}/active\nCrawl-delay: 2\n`, 'text/plain');
   if (portal === 'mahatenders') {
     if (rest === '/' || rest === '/home') return send(res, 200, nicHomeHtml(tenders));
     if (rest === '/active') return send(res, 200, nicCaptchaHtml()); // the full list always asks for a captcha
@@ -285,11 +358,15 @@ async function statePortalPage(res: ServerResponse, path: string, url: URL) {
   let m: RegExpMatchArray | null;
   if ((m = rest.match(/^\/tender\/([\w-]+)\/document\.pdf$/))) {
     const t = find(m[1]!);
-    return t ? send(res, 200, await tenderPdf(t, dayStart), 'application/pdf') : send(res, 404, 'Not Found', 'text/plain');
+    return t
+      ? send(res, 200, await tenderPdf(t, dayStart), 'application/pdf')
+      : send(res, 404, 'Not Found', 'text/plain');
   }
   if ((m = rest.match(/^\/(?:tender\/([\w-]+)\/corrigendum|corrigendum\/([\w-]+))\/1$/))) {
     const t = find(m[1] ?? m[2]!);
-    return t?.corrigendumShiftH ? send(res, 200, await stateCorrigendumPdf(t, dayStart), 'application/pdf') : send(res, 404, 'Not Found', 'text/plain');
+    return t?.corrigendumShiftH
+      ? send(res, 200, await stateCorrigendumPdf(t, dayStart), 'application/pdf')
+      : send(res, 404, 'Not Found', 'text/plain');
   }
   if ((m = rest.match(/^\/tender\/([\w-]+)$/))) {
     const t = find(m[1]!);
@@ -302,7 +379,12 @@ async function statePortalPage(res: ServerResponse, path: string, url: URL) {
 
 function send(res: ServerResponse, status: number, body: string | Uint8Array, type = 'text/html; charset=utf-8') {
   const date = new Date(Date.now() + (state.clockSkewSeconds ?? 0) * 1000).toUTCString();
-  res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', 'access-control-allow-origin': '*', date });
+  res.writeHead(status, {
+    'content-type': type,
+    'cache-control': 'no-store',
+    'access-control-allow-origin': '*',
+    date,
+  });
   res.end(body);
 }
 
@@ -325,22 +407,56 @@ const server = createServer(async (req, res) => {
   const path = url.pathname;
   try {
     if (req.method === 'OPTIONS') {
-      res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET,POST' });
+      res.writeHead(204, {
+        'access-control-allow-origin': '*',
+        'access-control-allow-headers': 'content-type',
+        'access-control-allow-methods': 'GET,POST',
+      });
       return res.end();
     }
     // ----- control endpoints (demo + failure drills) -----
     if (path === '/__control/state') {
-      const queued = BIDS.filter((b) => b.queued && !state.published[b.id]).map((b) => ({ id: b.id, bidNumber: b.bidNumber, title: b.fullTitle }));
-      const statePortals = Object.fromEntries(PORTALS.map((p) => [p, {
-        scenario: state.portalScenarios![p] ?? 'normal',
-        open: liveTenders(state.statePortals!, new Date(state.dayStart), p).length,
-        queued: STATE_TENDERS.filter((t) => t.portal === p && t.queued && !state.statePortals!.published[`${p}:${t.id}`]).length,
-      }]));
-      return send(res, 200, JSON.stringify({ scenario: state.scenario, requests: state.requests, dayStart: state.dayStart, queued, corrigenda: state.corrigenda, cancelled: state.cancelled, statePortals }), 'application/json');
+      const queued = BIDS.filter((b) => b.queued && !state.published[b.id]).map((b) => ({
+        id: b.id,
+        bidNumber: b.bidNumber,
+        title: b.fullTitle,
+      }));
+      const statePortals = Object.fromEntries(
+        PORTALS.map((p) => [
+          p,
+          {
+            scenario: state.portalScenarios![p] ?? 'normal',
+            open: liveTenders(state.statePortals!, new Date(state.dayStart), p).length,
+            queued: STATE_TENDERS.filter(
+              (t) => t.portal === p && t.queued && !state.statePortals!.published[`${p}:${t.id}`],
+            ).length,
+          },
+        ]),
+      );
+      return send(
+        res,
+        200,
+        JSON.stringify({
+          scenario: state.scenario,
+          requests: state.requests,
+          dayStart: state.dayStart,
+          queued,
+          corrigenda: state.corrigenda,
+          cancelled: state.cancelled,
+          statePortals,
+        }),
+        'application/json',
+      );
     }
     if (path === '/__control/publish' && req.method === 'POST') {
       const next = BIDS.find((b) => b.queued && !state.published[b.id]);
-      if (!next) return send(res, 409, JSON.stringify({ error: 'No queued bids left. Reset to start again.' }), 'application/json');
+      if (!next)
+        return send(
+          res,
+          409,
+          JSON.stringify({ error: 'No queued bids left. Reset to start again.' }),
+          'application/json',
+        );
       state.published[next.id] = new Date().toISOString();
       save();
       return send(res, 200, JSON.stringify({ published: next.bidNumber, title: next.fullTitle }), 'application/json');
@@ -348,7 +464,8 @@ const server = createServer(async (req, res) => {
     if (path === '/__control/scenario' && req.method === 'POST') {
       const body = await readJson(req);
       const mode = String(body.mode ?? 'normal') as Scenario;
-      if (!['normal', 'captcha', 'login', 'empty', 'error', 'slow'].includes(mode)) return send(res, 400, '{"error":"unknown mode"}', 'application/json');
+      if (!['normal', 'captcha', 'login', 'empty', 'error', 'slow'].includes(mode))
+        return send(res, 400, '{"error":"unknown mode"}', 'application/json');
       const portal = body.portal ? String(body.portal) : 'gem';
       if (portal === 'gem') state.scenario = mode;
       else if (PORTALS.includes(portal as Portal)) state.portalScenarios![portal as Portal] = mode;
@@ -361,11 +478,23 @@ const server = createServer(async (req, res) => {
     if (path === '/__control/state-publish' && req.method === 'POST') {
       const body = await readJson(req);
       const portal = String(body.portal ?? '') as Portal;
-      if (!PORTALS.includes(portal)) return send(res, 400, '{"error":"portal must be mahatenders or nprocure"}', 'application/json');
+      if (!PORTALS.includes(portal))
+        return send(res, 400, '{"error":"portal must be mahatenders or nprocure"}', 'application/json');
       const published = publishQueued(state.statePortals!, portal, Math.max(1, Number(body.count ?? 1)));
       save();
-      if (!published.length) return send(res, 409, JSON.stringify({ error: 'No queued tenders left for this portal. Reset to start again.' }), 'application/json');
-      return send(res, 200, JSON.stringify({ portal, published: published.map((t) => ({ id: t.id, title: t.title })) }), 'application/json');
+      if (!published.length)
+        return send(
+          res,
+          409,
+          JSON.stringify({ error: 'No queued tenders left for this portal. Reset to start again.' }),
+          'application/json',
+        );
+      return send(
+        res,
+        200,
+        JSON.stringify({ portal, published: published.map((t) => ({ id: t.id, title: t.title })) }),
+        'application/json',
+      );
     }
     if (path === '/__control/clock' && req.method === 'POST') {
       const body = await readJson(req);
@@ -381,7 +510,12 @@ const server = createServer(async (req, res) => {
       const list = (state.corrigenda[b.id] ??= []);
       list.push({ n: list.length + 1, shiftHours, at: new Date().toISOString() });
       save();
-      return send(res, 200, JSON.stringify({ bid: b.bidNumber, corrigendum: list.length, shiftHours }), 'application/json');
+      return send(
+        res,
+        200,
+        JSON.stringify({ bid: b.bidNumber, corrigendum: list.length, shiftHours }),
+        'application/json',
+      );
     }
     if (path === '/__control/cancel' && req.method === 'POST') {
       const body = await readJson(req);
@@ -399,8 +533,10 @@ const server = createServer(async (req, res) => {
 
     // ----- portal pages -----
     state.requests++;
-    if (path.startsWith(STATE_PATHS.MAHA) || path.startsWith(STATE_PATHS.GUJ)) return await statePortalPage(res, path, url);
-    if (path === '/robots.txt') return send(res, 200, 'User-agent: *\nAllow: /all-bids\nAllow: /showbidDocument\nCrawl-delay: 2\n', 'text/plain');
+    if (path.startsWith(STATE_PATHS.MAHA) || path.startsWith(STATE_PATHS.GUJ))
+      return await statePortalPage(res, path, url);
+    if (path === '/robots.txt')
+      return send(res, 200, 'User-agent: *\nAllow: /all-bids\nAllow: /showbidDocument\nCrawl-delay: 2\n', 'text/plain');
     if (state.scenario === 'error') return send(res, 503, '<html><body>Service Unavailable</body></html>');
     if (state.scenario === 'slow') await new Promise((r) => setTimeout(r, 35_000));
     if (path === '/all-bids') {
@@ -429,10 +565,25 @@ const server = createServer(async (req, res) => {
     if ((m = path.match(/^\/bid\/(.+)$/))) {
       const b = byNumberOrId(decodeURIComponent(m[1]!));
       if (!b) return send(res, 404, '<html><body>Bid not found</body></html>');
-      const status = b.cancelled ? 'Cancelled' : b.end.getTime() < Date.now() ? 'Closed' : b.start.getTime() > Date.now() ? 'Upcoming' : 'Active';
-      return send(res, 200, `<!doctype html><html><body><div data-marker="gem-bid-detail"><span class="bid_no">${b.bidNumber}</span><span class="bid_status">${status}</span><span class="end_date">${listDate(b.end)}</span></div></body></html>`);
+      const status = b.cancelled
+        ? 'Cancelled'
+        : b.end.getTime() < Date.now()
+          ? 'Closed'
+          : b.start.getTime() > Date.now()
+            ? 'Upcoming'
+            : 'Active';
+      return send(
+        res,
+        200,
+        `<!doctype html><html><body><div data-marker="gem-bid-detail"><span class="bid_no">${b.bidNumber}</span><span class="bid_status">${status}</span><span class="end_date">${listDate(b.end)}</span></div></body></html>`,
+      );
     }
-    if (path === '/') return send(res, 200, '<html><body><h1>Fake GeM sample server</h1><p><a href="/all-bids?bid_type=service">Service bids</a></p></body></html>');
+    if (path === '/')
+      return send(
+        res,
+        200,
+        '<html><body><h1>Fake GeM sample server</h1><p><a href="/all-bids?bid_type=service">Service bids</a></p></body></html>',
+      );
     return send(res, 404, 'Not Found', 'text/plain');
   } catch (e) {
     console.error(e);
@@ -441,7 +592,13 @@ const server = createServer(async (req, res) => {
 });
 
 loadState()
-  .then(() => server.listen(PORT, () => console.log(`fake-gem listening on http://localhost:${PORT} (scenario: ${state.scenario}, state: ${STATE_IN_DB ? 'database' : STATE_FILE})`)))
+  .then(() =>
+    server.listen(PORT, () =>
+      console.log(
+        `fake-gem listening on http://localhost:${PORT} (scenario: ${state.scenario}, state: ${STATE_IN_DB ? 'database' : STATE_FILE})`,
+      ),
+    ),
+  )
   .catch((e: Error) => {
     console.error(`[fake-gem] could not load state: ${e.message}`);
     process.exit(1);

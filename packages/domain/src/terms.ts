@@ -17,7 +17,11 @@ const VARIANTS: [RegExp, string][] = [
 
 /** Lower-case, keep letters (any script, with their combining marks) and digits, collapse the rest to one space. */
 export function normalizeText(s: string): string {
-  let t = ` ${s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim()} `;
+  let t = ` ${s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()} `;
   for (const [re, rep] of VARIANTS) t = t.replace(re, rep);
   return t;
 }

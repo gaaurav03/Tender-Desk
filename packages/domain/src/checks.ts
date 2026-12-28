@@ -27,13 +27,25 @@ export function checkExtractedValues(v: ExtractedForCheck, rules: RulesConfig): 
     flags.push({ field: 'opening_at', severity: 'error', message: 'Opening is before closing' });
   }
   if (v.depositPaise && v.valuePaise && v.depositPaise * 100 > v.valuePaise * t.depositFlagPercent) {
-    flags.push({ field: 'emd', severity: 'warning', message: `Deposit is above ${t.depositFlagPercent}% of the estimated value` });
+    flags.push({
+      field: 'emd',
+      severity: 'warning',
+      message: `Deposit is above ${t.depositFlagPercent}% of the estimated value`,
+    });
   }
   if (v.guaranteePercent && v.guaranteePercent > t.guaranteeFlagPercent) {
-    flags.push({ field: 'epbg_percent', severity: 'warning', message: `Performance guarantee above ${t.guaranteeFlagPercent}%` });
+    flags.push({
+      field: 'epbg_percent',
+      severity: 'warning',
+      message: `Performance guarantee above ${t.guaranteeFlagPercent}%`,
+    });
   }
   if (v.contractMonths && v.contractMonths > t.contractFlagYears * 12) {
-    flags.push({ field: 'contract_period', severity: 'warning', message: `Contract period above ${t.contractFlagYears} years` });
+    flags.push({
+      field: 'contract_period',
+      severity: 'warning',
+      message: `Contract period above ${t.contractFlagYears} years`,
+    });
   }
   return flags;
 }
@@ -47,7 +59,12 @@ export function csvCell(value: unknown): string {
 
 /** Normalise spacing for evidence checks: the quote must exist on the stated page after this. */
 export function normalizeForEvidence(s: string): string {
-  return s.replace(/[\u00a0\s]+/g, ' ').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').trim().toLowerCase();
+  return s
+    .replace(/[\u00a0\s]+/g, ' ')
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .trim()
+    .toLowerCase();
 }
 
 /** True if `quote` appears on `pageText` and `value` appears inside the quote (PRD §8 step 6). */
@@ -66,7 +83,11 @@ export function verifyEvidence(pageText: string, quote: string, valueText: strin
  */
 export function canonicalJson(v: unknown): string {
   return JSON.stringify(v, (_k, x: unknown) =>
-    x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x,
+    x && typeof x === 'object' && !Array.isArray(x)
+      ? Object.fromEntries(
+          Object.entries(x as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+        )
+      : x,
   );
 }
 

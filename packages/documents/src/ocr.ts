@@ -8,7 +8,11 @@ import { join } from 'node:path';
  * so rotated scans come out upright before Tesseract reads them.
  */
 
-export interface OcrPage { page: number; text: string; confidence: number; }
+export interface OcrPage {
+  page: number;
+  text: string;
+  confidence: number;
+}
 
 let langDir: string | null = null;
 
@@ -37,12 +41,20 @@ export async function ocrPdfPages(bytes: Uint8Array, pageNumbers: number[]): Pro
   if (!pageNumbers.length) return [];
   const { renderPageAsImage } = await import('unpdf');
   const { createWorker } = await import('tesseract.js');
-  const worker = await createWorker(['eng', 'hin'], 1, { langPath: languageFolder(), cachePath: languageFolder(), gzip: true, logger: () => undefined });
+  const worker = await createWorker(['eng', 'hin'], 1, {
+    langPath: languageFolder(),
+    cachePath: languageFolder(),
+    gzip: true,
+    logger: () => undefined,
+  });
   const out: OcrPage[] = [];
   try {
     for (const n of pageNumbers) {
       // A fresh copy per page: pdf.js takes ownership of the buffer it is given.
-      const image = await renderPageAsImage(new Uint8Array(bytes), n, { canvas: () => import('@napi-rs/canvas') as never, scale: 2.8 });
+      const image = await renderPageAsImage(new Uint8Array(bytes), n, {
+        canvas: () => import('@napi-rs/canvas') as never,
+        scale: 2.8,
+      });
       const { data } = await worker.recognize(Buffer.from(image));
       out.push({ page: n, text: data.text.replace(/[ \t]+\n/g, '\n').trim(), confidence: data.confidence / 100 });
     }
@@ -55,7 +67,12 @@ export async function ocrPdfPages(bytes: Uint8Array, pageNumbers: number[]): Pro
 /** A scanned page sent as an image file rather than a PDF. */
 export async function ocrImage(bytes: Uint8Array): Promise<Omit<OcrPage, 'page'>> {
   const { createWorker } = await import('tesseract.js');
-  const worker = await createWorker(['eng', 'hin'], 1, { langPath: languageFolder(), cachePath: languageFolder(), gzip: true, logger: () => undefined });
+  const worker = await createWorker(['eng', 'hin'], 1, {
+    langPath: languageFolder(),
+    cachePath: languageFolder(),
+    gzip: true,
+    logger: () => undefined,
+  });
   try {
     const { data } = await worker.recognize(Buffer.from(bytes));
     return { text: data.text.trim(), confidence: data.confidence / 100 };

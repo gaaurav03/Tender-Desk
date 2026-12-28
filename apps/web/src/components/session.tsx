@@ -6,7 +6,9 @@ import type { Loadable } from '@/lib/api';
 import type { Me } from '@/lib/types';
 
 const Ctx = createContext<Loadable<Me> | null>(null);
-export const SessionProvider = ({ value, children }: { value: Loadable<Me>; children: ReactNode }) => <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+export const SessionProvider = ({ value, children }: { value: Loadable<Me>; children: ReactNode }) => (
+  <Ctx.Provider value={value}>{children}</Ctx.Provider>
+);
 
 export function useSession() {
   const v = useContext(Ctx);

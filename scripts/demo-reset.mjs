@@ -12,7 +12,9 @@ try {
   if (!r.ok) throw new Error(`status ${r.status}`);
   console.log('Fake GeM portal reset');
 } catch (e) {
-  console.error(`Cannot reach the fake GeM portal at ${GEM} (${e.message}). Start it with npm run dev, then try again.`);
+  console.error(
+    `Cannot reach the fake GeM portal at ${GEM} (${e.message}). Start it with npm run dev, then try again.`,
+  );
   process.exit(1);
 }
 

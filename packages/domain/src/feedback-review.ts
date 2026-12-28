@@ -54,13 +54,22 @@ function causesOf(i: FeedbackItem, outcome: FeedbackOutcome): { key: string; kin
   const out: { key: string; kind: Cause['kind']; label: string }[] = [];
   const saidYes = outcome === 'correct_alert' || outcome === 'false_alert';
   if (saidYes) {
-    for (const t of i.titleRule?.softwareTerms ?? []) out.push({ key: `sw:${t.toLowerCase()}`, kind: 'software_term', label: `Software term "${t}"` });
-    if (i.decision.method === 'document') out.push({ key: 'doc:yes', kind: 'document_reading', label: 'Scope of work read as software work' });
-    if (i.decision.method === 'listing_check') out.push({ key: 'listing:yes', kind: 'listing_check', label: 'Quick listing check said software work' });
+    for (const t of i.titleRule?.softwareTerms ?? [])
+      out.push({ key: `sw:${t.toLowerCase()}`, kind: 'software_term', label: `Software term "${t}"` });
+    if (i.decision.method === 'document')
+      out.push({ key: 'doc:yes', kind: 'document_reading', label: 'Scope of work read as software work' });
+    if (i.decision.method === 'listing_check')
+      out.push({ key: 'listing:yes', kind: 'listing_check', label: 'Quick listing check said software work' });
   } else if (outcome === 'missed' || outcome === 'correct_reject') {
     if (i.decision.method === 'title_rule' && i.titleRule) {
       const terms = i.titleRule.nonSoftwareTerms;
-      if (terms.length) for (const t of terms) out.push({ key: `nsw:${t.term.toLowerCase()}`, kind: 'non_software_term', label: `Rejected on "${t.term}" (${t.category.replace('_', ' ')})` });
+      if (terms.length)
+        for (const t of terms)
+          out.push({
+            key: `nsw:${t.term.toLowerCase()}`,
+            kind: 'non_software_term',
+            label: `Rejected on "${t.term}" (${t.category.replace('_', ' ')})`,
+          });
       else out.push({ key: `rule:${i.titleRule.rule}`, kind: 'title_rule', label: `Title rule ${i.titleRule.rule}` });
     } else if (i.decision.method === 'document') {
       out.push({ key: 'doc:no', kind: 'document_reading', label: 'Scope of work read as not software work' });

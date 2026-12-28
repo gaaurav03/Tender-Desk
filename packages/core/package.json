@@ -4,5 +4,14 @@
   "private": true,
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "dependencies": {"pg-boss":"^10.1.5","zod":"^3.24.1","@tf/domain":"*","@tf/db":"*","@tf/connectors":"*","@tf/documents":"*","@tf/messaging":"*","@tf/config":"*"}
+  "dependencies": {
+    "pg-boss": "^10.1.5",
+    "zod": "^3.24.1",
+    "@tf/domain": "*",
+    "@tf/db": "*",
+    "@tf/connectors": "*",
+    "@tf/documents": "*",
+    "@tf/messaging": "*",
+    "@tf/config": "*"
+  }
 }

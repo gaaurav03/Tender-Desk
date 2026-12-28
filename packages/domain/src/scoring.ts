@@ -37,7 +37,11 @@ export interface ScoreResult {
   pointsBeforeTimeLeft: number;
 }
 
-export function matchSkills(text: string, profile: { mainSkills: string[]; relatedSkills: string[] }, vocabulary: string[]) {
+export function matchSkills(
+  text: string,
+  profile: { mainSkills: string[]; relatedSkills: string[] },
+  vocabulary: string[],
+) {
   const main = findTerms(text, profile.mainSkills);
   if (main.length) return { match: 'main' as const, terms: main };
   const related = findTerms(text, profile.relatedSkills);
@@ -50,7 +54,10 @@ export function matchSkills(text: string, profile: { mainSkills: string[]; relat
 export function scoreValue(valuePaise: number | null, range: { minPaise: number; maxPaise: number }) {
   if (valuePaise === null) return 'not_stated' as const;
   if (valuePaise >= range.minPaise && valuePaise <= range.maxPaise) return 'in_range' as const;
-  if ((valuePaise < range.minPaise && valuePaise * 2 >= range.minPaise) || (valuePaise > range.maxPaise && valuePaise <= range.maxPaise * 2)) {
+  if (
+    (valuePaise < range.minPaise && valuePaise * 2 >= range.minPaise) ||
+    (valuePaise > range.maxPaise && valuePaise <= range.maxPaise * 2)
+  ) {
     return 'near_range' as const;
   }
   return 'outside' as const;
@@ -70,9 +77,20 @@ export function scoreTender(input: ScoreInput, rules: RulesConfig): ScoreResult 
   const parts: ScorePart[] = [];
   const maxWork = Math.max(...Object.values(P.workType));
 
-  parts.push({ key: 'work_type', label: 'Work type', points: P.workType[input.workType], max: maxWork, reason: WORK_TYPE_LABEL[input.workType] });
+  parts.push({
+    key: 'work_type',
+    label: 'Work type',
+    points: P.workType[input.workType],
+    max: maxWork,
+    reason: WORK_TYPE_LABEL[input.workType],
+  });
 
-  const skillPts = { main: P.skills.main, related: P.skills.related, not_stated: P.skills.notStated, unknown_to_company: P.skills.unknownToCompany }[input.skills];
+  const skillPts = {
+    main: P.skills.main,
+    related: P.skills.related,
+    not_stated: P.skills.notStated,
+    unknown_to_company: P.skills.unknownToCompany,
+  }[input.skills];
   const skillReason = {
     main: `Main skill needed${input.skillTerms?.length ? `: ${input.skillTerms.slice(0, 3).join(', ')}` : ''}`,
     related: `Related skill${input.skillTerms?.length ? `: ${input.skillTerms.slice(0, 3).join(', ')}` : ''}`,
@@ -84,8 +102,15 @@ export function scoreTender(input: ScoreInput, rules: RulesConfig): ScoreResult 
   const vBand = scoreValue(input.valuePaise, input.preferredValue);
   const range = `${formatINRCompact(input.preferredValue.minPaise)} to ${formatINRCompact(input.preferredValue.maxPaise)}`;
   parts.push({
-    key: 'value', label: 'Value', max: P.value.inRange,
-    points: { in_range: P.value.inRange, near_range: P.value.nearRange, not_stated: P.value.notStated, outside: P.value.outside }[vBand],
+    key: 'value',
+    label: 'Value',
+    max: P.value.inRange,
+    points: {
+      in_range: P.value.inRange,
+      near_range: P.value.nearRange,
+      not_stated: P.value.notStated,
+      outside: P.value.outside,
+    }[vBand],
     reason: {
       in_range: `${formatINRCompact(input.valuePaise)} is inside ${range}`,
       near_range: `${formatINRCompact(input.valuePaise)} is near ${range}`,
@@ -95,22 +120,58 @@ export function scoreTender(input: ScoreInput, rules: RulesConfig): ScoreResult 
   });
 
   parts.push({
-    key: 'eligibility', label: 'Eligibility', max: P.eligibility.pass,
-    points: { pass: P.eligibility.pass, pass_relaxation: P.eligibility.passRelaxation, unknown: P.eligibility.unknown, fail: P.eligibility.fail }[input.eligibility],
-    reason: { pass: 'All checks pass', pass_relaxation: 'Passes through a stated relaxation', unknown: 'Something needs checking', fail: 'A check fails' }[input.eligibility],
+    key: 'eligibility',
+    label: 'Eligibility',
+    max: P.eligibility.pass,
+    points: {
+      pass: P.eligibility.pass,
+      pass_relaxation: P.eligibility.passRelaxation,
+      unknown: P.eligibility.unknown,
+      fail: P.eligibility.fail,
+    }[input.eligibility],
+    reason: {
+      pass: 'All checks pass',
+      pass_relaxation: 'Passes through a stated relaxation',
+      unknown: 'Something needs checking',
+      fail: 'A check fails',
+    }[input.eligibility],
   });
 
   const tBand = timeLeftBand(input.closingAt, input.now);
   parts.push({
-    key: 'time_left', label: 'Time left', max: P.timeLeft.tenPlus,
-    points: { ten_plus: P.timeLeft.tenPlus, five_to_nine: P.timeLeft.fiveToNine, two_to_four: P.timeLeft.twoToFour, under_two: P.timeLeft.underTwo, none: P.timeLeft.none }[tBand],
-    reason: { ten_plus: '10 days or more', five_to_nine: '5 to 9 days', two_to_four: '2 to 4 days', under_two: 'Less than 2 days', none: 'No closing date' }[tBand],
+    key: 'time_left',
+    label: 'Time left',
+    max: P.timeLeft.tenPlus,
+    points: {
+      ten_plus: P.timeLeft.tenPlus,
+      five_to_nine: P.timeLeft.fiveToNine,
+      two_to_four: P.timeLeft.twoToFour,
+      under_two: P.timeLeft.underTwo,
+      none: P.timeLeft.none,
+    }[tBand],
+    reason: {
+      ten_plus: '10 days or more',
+      five_to_nine: '5 to 9 days',
+      two_to_four: '2 to 4 days',
+      under_two: 'Less than 2 days',
+      none: 'No closing date',
+    }[tBand],
   });
 
   parts.push({
-    key: 'location', label: 'Location', max: P.location.remoteOrPreferred,
-    points: { remote_or_preferred: P.location.remoteOrPreferred, not_stated: P.location.notStated, onsite_elsewhere: P.location.onsiteElsewhere }[input.location],
-    reason: { remote_or_preferred: 'Remote or a preferred state', not_stated: 'Location not confirmed', onsite_elsewhere: 'On-site outside preferred states' }[input.location],
+    key: 'location',
+    label: 'Location',
+    max: P.location.remoteOrPreferred,
+    points: {
+      remote_or_preferred: P.location.remoteOrPreferred,
+      not_stated: P.location.notStated,
+      onsite_elsewhere: P.location.onsiteElsewhere,
+    }[input.location],
+    reason: {
+      remote_or_preferred: 'Remote or a preferred state',
+      not_stated: 'Location not confirmed',
+      onsite_elsewhere: 'On-site outside preferred states',
+    }[input.location],
   });
 
   const total = parts.reduce((s, p) => s + p.points, 0);

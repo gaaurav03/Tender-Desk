@@ -59,10 +59,19 @@ const LABELS: { label: string; field: string }[] = [
 ];
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const LABEL_RES = LABELS.map((l) => ({ ...l, re: new RegExp(`^${escapeRe(l.label)}(?:\\s*\\([^)]*\\))?\\s*:\\s*(.*)$`, 'i') }));
+const LABEL_RES = LABELS.map((l) => ({
+  ...l,
+  re: new RegExp(`^${escapeRe(l.label)}(?:\\s*\\([^)]*\\))?\\s*:\\s*(.*)$`, 'i'),
+}));
 const ANY_LABEL = /^[A-Z][A-Za-z/()%.\s-]{2,80}:\s/;
 
-interface Logical { page: number; field: string; label: string; value: string; quote: string; }
+interface Logical {
+  page: number;
+  field: string;
+  label: string;
+  value: string;
+  quote: string;
+}
 
 /** Join wrapped continuation lines to the label they belong to. */
 function logicalFields(pages: ExtractedPage[]): Logical[] {
@@ -76,7 +85,13 @@ function logicalFields(pages: ExtractedPage[]): Logical[] {
       out.push(cur);
       continue;
     }
-    if (cur && cur.page === page && !ANY_LABEL.test(line) && cur.field === 'documents_required' && !/^(EMD|ePBG|Bid|Scope)/.test(line)) {
+    if (
+      cur &&
+      cur.page === page &&
+      !ANY_LABEL.test(line) &&
+      cur.field === 'documents_required' &&
+      !/^(EMD|ePBG|Bid|Scope)/.test(line)
+    ) {
       cur.value += ` ${line}`;
       cur.quote += ` ${line}`;
     } else cur = null;
@@ -90,7 +105,9 @@ const yesNo = (v: string) => (/^yes\b/i.test(v) ? 'yes' : /^no\b/i.test(v) ? 'no
 export function readGemFields(pages: ExtractedPage[]): FactCandidate[] {
   const facts: FactCandidate[] = [];
   const seen = new Set<string>();
-  const push = (f: Omit<FactCandidate, 'method' | 'flags' | 'confidence'> & { flags?: string[]; confidence?: number }) => {
+  const push = (
+    f: Omit<FactCandidate, 'method' | 'flags' | 'confidence'> & { flags?: string[]; confidence?: number },
+  ) => {
     if (seen.has(f.field)) return; // first occurrence wins inside one document
     seen.add(f.field);
     facts.push({ method: 'code', confidence: f.value === null ? 0 : 0.98, flags: [], ...f });
@@ -106,14 +123,27 @@ export function readGemFields(pages: ExtractedPage[]): FactCandidate[] {
       case 'prebid_at':
       case 'published_at': {
         const d = parseIndianDateTime(f.value.replace(/\(.*\)$/, '').trim());
-        if (d.ok) push({ field: f.field, value: { at: d.at.toISOString(), timeStated: d.timeStated }, display: f.value, ...base, flags: d.flags });
+        if (d.ok)
+          push({
+            field: f.field,
+            value: { at: d.at.toISOString(), timeStated: d.timeStated },
+            display: f.value,
+            ...base,
+            flags: d.flags,
+          });
         else push({ field: f.field, value: null, display: 'Needs checking', ...base, flags: [`unparsed:${d.reason}`] });
         break;
       }
       case 'estimated_value':
       case 'emd_amount': {
         const a = parseIndianAmount(f.value);
-        push({ field: f.field === 'emd_amount' ? 'emd' : 'estimated_value', value: a.ok ? a.paise : null, display: a.ok ? f.value : 'Not stated', ...base, flags: a.ok ? [] : [`unparsed:${a.reason}`] });
+        push({
+          field: f.field === 'emd_amount' ? 'emd' : 'estimated_value',
+          value: a.ok ? a.paise : null,
+          display: a.ok ? f.value : 'Not stated',
+          ...base,
+          flags: a.ok ? [] : [`unparsed:${a.reason}`],
+        });
         break;
       }
       case 'turnover_requirement': {
@@ -123,12 +153,23 @@ export function readGemFields(pages: ExtractedPage[]): FactCandidate[] {
         }
         const years = Number(f.quote.match(/For\s+(\d+)\s+Years?/i)?.[1] ?? 3);
         const a = parseIndianAmount(f.value);
-        push({ field: f.field, value: a.ok ? { minAvgPaise: a.paise, years } : null, display: a.ok ? `${f.value} average over ${years} years` : 'Needs checking', ...base, flags: a.ok ? [] : [`unparsed:${a.reason}`] });
+        push({
+          field: f.field,
+          value: a.ok ? { minAvgPaise: a.paise, years } : null,
+          display: a.ok ? `${f.value} average over ${years} years` : 'Needs checking',
+          ...base,
+          flags: a.ok ? [] : [`unparsed:${a.reason}`],
+        });
         break;
       }
       case 'experience_years': {
         const n = f.value.match(/(\d+)/);
-        push({ field: f.field, value: /not applicable/i.test(f.value) ? 0 : n ? Number(n[1]) : null, display: f.value, ...base });
+        push({
+          field: f.field,
+          value: /not applicable/i.test(f.value) ? 0 : n ? Number(n[1]) : null,
+          display: f.value,
+          ...base,
+        });
         break;
       }
       case 'contract_period': {
@@ -145,7 +186,10 @@ export function readGemFields(pages: ExtractedPage[]): FactCandidate[] {
         break;
       }
       case 'documents_required': {
-        const items = f.value.split(/,\s*/).map((s) => s.trim()).filter(Boolean);
+        const items = f.value
+          .split(/,\s*/)
+          .map((s) => s.trim())
+          .filter(Boolean);
         push({ field: f.field, value: items, display: items.join(', '), ...base });
         break;
       }
@@ -178,7 +222,17 @@ export function readGemFields(pages: ExtractedPage[]): FactCandidate[] {
   }
   // "Required: No" under EMD Detail means no deposit, stated explicitly: zero with evidence (PRD §6).
   if (!seen.has('emd') && emdRequired && yesNo(emdRequired.value) === 'no') {
-    facts.push({ field: 'emd', value: 0, display: 'Not required', rawText: emdRequired.value, page: emdRequired.page, quote: emdRequired.quote, confidence: 0.95, method: 'code', flags: [] });
+    facts.push({
+      field: 'emd',
+      value: 0,
+      display: 'Not required',
+      rawText: emdRequired.value,
+      page: emdRequired.page,
+      quote: emdRequired.quote,
+      confidence: 0.95,
+      method: 'code',
+      flags: [],
+    });
   }
   return facts;
 }
@@ -186,13 +240,18 @@ export function readGemFields(pages: ExtractedPage[]): FactCandidate[] {
 /** Reads a corrigendum (change notice). Its values rank first for the fields it changes. */
 export function readChangeNotice(pages: ExtractedPage[]): FactCandidate[] {
   return readGemFields(pages)
-    .filter((f) => ['closing_at', 'opening_at', 'estimated_value', 'emd', 'turnover_requirement', 'experience_years'].includes(f.field))
+    .filter((f) =>
+      ['closing_at', 'opening_at', 'estimated_value', 'emd', 'turnover_requirement', 'experience_years'].includes(
+        f.field,
+      ),
+    )
     .map((f) => ({ ...f, method: 'change_notice' as const }));
 }
 
 /** Free-form sections (scope of work, buyer-added terms) with their pages, for the AI reader. */
 export function freeFormSections(pages: ExtractedPage[]): { heading: string; page: number; text: string }[] {
-  const HEADINGS = /^(Scope of Work|Buyer Added Bid Specific Terms and Conditions|Additional Terms|Qualification Criteria|Payment Terms|Disclaimer|Eligibility Criteria)\s*$/i;
+  const HEADINGS =
+    /^(Scope of Work|Buyer Added Bid Specific Terms and Conditions|Additional Terms|Qualification Criteria|Payment Terms|Disclaimer|Eligibility Criteria)\s*$/i;
   const out: { heading: string; page: number; text: string }[] = [];
   let cur: { heading: string; page: number; text: string } | null = null;
   for (const { page, line } of linesOf(pages)) {

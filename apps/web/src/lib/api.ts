@@ -33,16 +33,31 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
     location.href = `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
   }
   const text = await res.text();
-  let body: unknown = null;
+  let body: unknown;
   try {
     body = text ? JSON.parse(text) : null;
   } catch {
     body = null;
   }
   if (!res.ok) {
-    const b = (body ?? {}) as { code?: string; message?: string; fieldErrors?: Record<string, string>; details?: Record<string, unknown>; requestId?: string };
-    const message = b.message ?? (res.status >= 500 ? 'The server had a problem. Try again in a moment.' : `Request failed (${res.status})`);
-    throw new ApiError(res.status, b.code ?? 'HTTP', message, b.fieldErrors ?? {}, b.details ?? {}, b.requestId ?? null);
+    const b = (body ?? {}) as {
+      code?: string;
+      message?: string;
+      fieldErrors?: Record<string, string>;
+      details?: Record<string, unknown>;
+      requestId?: string;
+    };
+    const message =
+      b.message ??
+      (res.status >= 500 ? 'The server had a problem. Try again in a moment.' : `Request failed (${res.status})`);
+    throw new ApiError(
+      res.status,
+      b.code ?? 'HTTP',
+      message,
+      b.fieldErrors ?? {},
+      b.details ?? {},
+      b.requestId ?? null,
+    );
   }
   return body as T;
 }

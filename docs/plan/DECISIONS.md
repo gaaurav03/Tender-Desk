@@ -1,0 +1,122 @@
+# Decision log
+
+One entry per decision that shapes the code: what was decided, why, and what it costs. Newest last. Entries D-001 to
+D-011 record decisions made during the first build, written down on 28 Dec 2026 so they are no longer only in the code.
+
+Format: **context** (what forced a choice), **decision**, **consequences** (what we accept).
+
+---
+
+### D-001: One TypeScript codebase, two running programs, PostgreSQL
+- **Context:** PRD §12 names the stack. A small team runs it.
+- **Decision:** Next.js dashboard, NestJS API, NestJS worker, PostgreSQL; shared packages in one repository. No
+  microservices.
+- **Consequences:** one language and one deploy. Parts that need to scale alone (OCR) can be split out later because
+  package boundaries are kept.
+
+### D-002: The job queue lives in PostgreSQL (pg-boss)
+- **Context:** each pipeline step saves a record and queues the next step. With a separate queue, a crash between the
+  two loses work or runs it without its data.
+- **Decision:** pg-boss, so the record and its next job are written in one transaction.
+- **Consequences:** no extra system to run. Fine for thousands of jobs a day; at millions we would move to a queue
+  service with an outbox table.
+
+### D-003: Portals are simulated until the Phase 0 permission review allows automated reading
+- **Context:** PRD Phase 0: read each portal's terms and robots.txt and get a written yes first. GeM's robots.txt could
+  not be read. Failure drills also need a portal that fails on demand.
+- **Decision:** a stand-in portal server (`apps/fake-gem`) serves pages in the real shapes. Connectors are tested on
+  saved pages and point at the real site by configuration.
+- **Consequences:** collection is proven on sample pages only. Each connector needs adjusting to the real pages once
+  permission is given.
+
+### D-004: WhatsApp delivery is simulated; the reply path is real
+- **Context:** the WhatsApp Cloud API needs Meta business verification and approved templates (days, a business).
+- **Decision:** a simulator records outgoing messages; button taps are signed and posted to the real webhook. The Cloud
+  API adapter is written and switched off.
+- **Consequences:** no real phone receives alerts in the demo.
+
+### D-005: The score is calculated in code; AI only supplies facts with quotes
+- **Context:** PRD §7 and §8. A score must be explainable, repeatable and safe from text inside documents.
+- **Decision:** `packages/domain/src/scoring.ts` adds up the points table. Every fact needs a page and a quote that is
+  found on that page, or it stays unknown.
+- **Consequences:** a less flexible score, by design. Rules are versioned and can be previewed before saving.
+
+### D-006: Rule-based document reader by default; Claude when a key is set
+- **Context:** the demo had no AI key and must work without one.
+- **Decision:** both readers sit behind one `AiReader` interface, with the same quote check.
+- **Consequences:** reviewed on 28 Dec (C-04): AI should be on whenever a key is configured. See phase 3.
+
+### D-007: Money in whole paise; unknown is not zero
+- **Context:** PRD §8: a missing deposit is not "no deposit".
+- **Decision:** `bigint` paise, original text kept, `null` for unknown, `0` only with a quote.
+- **Consequences:** every reader of a money value handles `null`.
+
+### D-008: Portal status and team status are separate; history cannot be edited
+- **Context:** PRD §9.
+- **Decision:** two columns; team moves through a state machine; database triggers refuse updates and deletes on
+  versions, decisions and the audit log.
+- **Consequences:** fixing a wrong decision means adding a new one, never editing.
+
+### D-009: Free hosting on Render with a Supabase database
+- **Context:** the demo must cost nothing. Neon's free compute hours run out mid-month with an always-on worker.
+- **Decision:** one Render free web service running all four processes; Supabase free PostgreSQL through its session
+  pooler.
+- **Consequences:** 512 MB of memory, sleep after 15 idle minutes, no backups on the free database.
+
+### D-010: Small-host mode
+- **Context:** 512 MB and about 15 pooled connections. OCR ran out of memory; the worker deadlocked on connections.
+- **Decision:** per-process heap caps, compact OCR models, small pools, and a worker that takes one job per free slot.
+- **Consequences:** slower processing on the free host; the same code runs normally on a bigger one.
+
+### D-011: Readings of gaps in the PRD
+- **Context:** some PRD rules conflict or are silent.
+- **Decision:** recorded in the README table "How I read the gaps in the PRD".
+- **Consequences:** each reading is a product decision to confirm with the team.
+
+---
+
+### D-012: Earlier git history is kept as it is
+- **Context:** the review found large and mixed commits (P-03).
+- **Decision:** do not rewrite published history. From phase 0 on: one phase per branch and pull request, one topic per
+  commit, Conventional Commit messages, CI on every pull request.
+- **Consequences:** the first commits stay large. The record of how the fixes were made starts here, in the pull
+  requests and in [PROGRESS.md](PROGRESS.md).
+
+### D-013: Google sign-in for invited users, read-only Guest for visitors
+- **Context:** the person picker let any visitor become an admin (S-03). SSO was missing (S-05). Decided with the
+  owner on 28 Dec.
+- **Decision:** OpenID Connect with Google; only invited emails become users. Visitors can enter as Guest: read-only,
+  no personal data. The picker stays for local development and tests only and is refused in production.
+- **Consequences:** the owner creates a free Google OAuth client and invites reviewers who need to try admin actions.
+
+### D-014: The labelled evaluation set is built from the sample data and says so
+- **Context:** accuracy had no proof (T-03). The PRD's 300 tenders and 100 PDFs need real tenders and the team's time.
+- **Decision:** a labelled set from the sample portals and fixtures, labelled by the developer, with a script that
+  reports precision, recall and field accuracy. The README states that it is not real GeM data.
+- **Consequences:** it proves the method and catches regressions, not real-world accuracy. The same script runs on a
+  real labelled set when there is one.
+
+### D-015: Outside services are built as adapters and switched off on the demo
+- **Context:** real email, cloud storage and virus scanning need accounts and keys. Decided with the owner on 28 Dec.
+- **Decision:** SMTP email, S3-compatible storage and ClamAV adapters, each tested against a local stand-in and switched
+  on by settings.
+- **Consequences:** the live demo keeps the simulated outbox and database file store.
+
+### D-016: Pull requests are merged after CI passes, with merge commits
+- **Context:** the history should show each step (P-03). Decided with the owner on 28 Dec.
+- **Decision:** one pull request per phase; Claude reviews its own diff, waits for CI, then merges with a merge commit
+  (not squash), so every small commit stays in `main`'s history.
+- **Consequences:** a longer history, which is the point.
+
+### D-017: Prettier at 120 columns, applied in one commit
+- **Context:** very long lines (C-09).
+- **Decision:** format the whole codebase once in a commit that changes nothing else, and list that commit in
+  `.git-blame-ignore-revs` so `git blame` still shows who wrote each line.
+- **Consequences:** one large but mechanical diff.
+
+### D-018: The dependency audit reports first, then blocks
+- **Context:** the new scan found 25 known vulnerabilities (S-11). Fixing them needs major upgrades (NestJS, zod,
+  multer), which belong in the hardening phase with their own tests.
+- **Decision:** in phase 0 the CI audit runs and reports without failing the build; phase 2 upgrades the dependencies
+  and makes the audit blocking.
+- **Consequences:** for phases 0 and 1, CI is green while known issues remain. They are listed in S-11.

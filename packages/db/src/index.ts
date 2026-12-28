@@ -12,18 +12,32 @@ types.setTypeParser(1700, (v) => Number(v));
 
 let pool: Pool | null = null;
 export function db(): Pool {
-  if (!pool) pool = new Pool({ connectionString: env().DATABASE_URL, max: env().DB_POOL_MAX, connectionTimeoutMillis: 20_000, application_name: process.env.APP_NAME ?? 'tender-finder' });
+  if (!pool)
+    pool = new Pool({
+      connectionString: env().DATABASE_URL,
+      max: env().DB_POOL_MAX,
+      connectionTimeoutMillis: 20_000,
+      application_name: process.env.APP_NAME ?? 'tender-finder',
+    });
   return pool;
 }
 
 export type Queryable = Pick<PoolClient, 'query'>;
 
-export async function q<T extends QueryResultRow = QueryResultRow>(c: Queryable, sql: string, params: unknown[] = []): Promise<T[]> {
+export async function q<T extends QueryResultRow = QueryResultRow>(
+  c: Queryable,
+  sql: string,
+  params: unknown[] = [],
+): Promise<T[]> {
   const r = await c.query<T>(sql, params);
   return r.rows;
 }
 
-export async function one<T extends QueryResultRow = QueryResultRow>(c: Queryable, sql: string, params: unknown[] = []): Promise<T | null> {
+export async function one<T extends QueryResultRow = QueryResultRow>(
+  c: Queryable,
+  sql: string,
+  params: unknown[] = [],
+): Promise<T | null> {
   const rows = await q<T>(c, sql, params);
   return rows[0] ?? null;
 }
@@ -45,7 +59,10 @@ export async function tx<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
 }
 
 /** Session-level advisory lock for "one run per source and check type" (PRD §5 step 1). */
-export async function withAdvisoryLock<T>(key: string, fn: () => Promise<T>): Promise<{ ran: true; value: T } | { ran: false }> {
+export async function withAdvisoryLock<T>(
+  key: string,
+  fn: () => Promise<T>,
+): Promise<{ ran: true; value: T } | { ran: false }> {
   const c = await db().connect();
   try {
     const got = await c.query<{ ok: boolean }>('select pg_try_advisory_lock(hashtext($1)) as ok', [key]);
@@ -60,10 +77,28 @@ export async function withAdvisoryLock<T>(key: string, fn: () => Promise<T>): Pr
   }
 }
 
-export async function audit(c: Queryable, a: { userId: string | null; action: string; recordType: string; recordId: string | null; before?: unknown; after?: unknown }) {
-  await c.query('insert into audit_log (user_id, action, record_type, record_id, before, after) values ($1,$2,$3,$4,$5,$6)', [
-    a.userId, a.action, a.recordType, a.recordId, a.before === undefined ? null : JSON.stringify(a.before), a.after === undefined ? null : JSON.stringify(a.after),
-  ]);
+export async function audit(
+  c: Queryable,
+  a: {
+    userId: string | null;
+    action: string;
+    recordType: string;
+    recordId: string | null;
+    before?: unknown;
+    after?: unknown;
+  },
+) {
+  await c.query(
+    'insert into audit_log (user_id, action, record_type, record_id, before, after) values ($1,$2,$3,$4,$5,$6)',
+    [
+      a.userId,
+      a.action,
+      a.recordType,
+      a.recordId,
+      a.before === undefined ? null : JSON.stringify(a.before),
+      a.after === undefined ? null : JSON.stringify(a.after),
+    ],
+  );
 }
 
 export async function closeDb() {

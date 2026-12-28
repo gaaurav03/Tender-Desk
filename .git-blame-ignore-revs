@@ -1,0 +1,5 @@
+# Formatting-only commits, skipped by `git blame` (git config blame.ignoreRevsFile .git-blame-ignore-revs).
+# style: format the codebase with Prettier
+599c8087c2ea4d79bca2552a5a50f25220f15bea
+# style: second Prettier pass on two files
+0e47d0ccaae2994258f119c08eb543fc7f4e6a57

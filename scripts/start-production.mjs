@@ -23,13 +23,19 @@ const HEAP_MB = { portal: 96, api: 128, web: 128, worker: 160, seed: 192 };
 const heapFlag = (name) => (SMALL_HOST && HEAP_MB[name] ? [`--max-old-space-size=${HEAP_MB[name]}`] : []);
 
 function start(name, args, opts = {}) {
-  const child = spawn(process.execPath, [...heapFlag(name), ...args], { stdio: ['ignore', 'pipe', 'pipe'], env: process.env, ...opts });
+  const child = spawn(process.execPath, [...heapFlag(name), ...args], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: process.env,
+    ...opts,
+  });
   const tag = (line) => line && console.log(`[${name}] ${line}`);
   child.stdout.on('data', (d) => String(d).split('\n').forEach(tag));
   child.stderr.on('data', (d) => String(d).split('\n').forEach(tag));
   child.on('exit', (code, signal) => {
     if (stopping) return;
-    console.error(`[start] ${name} stopped (code ${code}, signal ${signal}). Stopping everything so the host restarts the container.`);
+    console.error(
+      `[start] ${name} stopped (code ${code}, signal ${signal}). Stopping everything so the host restarts the container.`,
+    );
     stopAll(1);
   });
   children.push(child);
@@ -51,14 +57,17 @@ async function waitFor(url, label, tries = 120) {
     try {
       const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
       if (r.status < 500) return;
-    } catch { /* not up yet */ }
+    } catch {
+      /* not up yet */
+    }
     if (i > 0 && i % 15 === 0) console.log(`[start] Still waiting for the ${label} (${i} s)`);
     await new Promise((r) => setTimeout(r, 1000));
   }
   throw new Error(`${label} did not start at ${url}`);
 }
 
-const run = (script, args = [], name) => execFileSync(process.execPath, [...heapFlag(name), script, ...args], { stdio: 'inherit', env: process.env });
+const run = (script, args = [], name) =>
+  execFileSync(process.execPath, [...heapFlag(name), script, ...args], { stdio: 'inherit', env: process.env });
 
 async function databaseIsEmpty() {
   const client = new pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 20_000 });

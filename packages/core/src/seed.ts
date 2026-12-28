@@ -12,12 +12,36 @@ import { assignTender, changeTeamStatus, recordFeedback } from './workflow';
  */
 const PROFILE: CompanyProfileData = {
   name: 'Northwind Softlabs Pvt Ltd',
-  turnoverByFy: { '2025-26': crore(1.2), '2024-25': lakh(95), '2023-24': lakh(80), '2022-23': lakh(62), '2021-22': lakh(41) },
+  turnoverByFy: {
+    '2025-26': crore(1.2),
+    '2024-25': lakh(95),
+    '2023-24': lakh(80),
+    '2022-23': lakh(62),
+    '2021-22': lakh(41),
+  },
   incorporatedOn: '2019-06-12',
   projects: [
-    { title: 'Grievance portal and mobile app', client: 'Nagpur Municipal Corporation', clientType: 'government', valuePaise: lakh(48), completedOn: '2025-11-30' },
-    { title: 'HRMS and payroll implementation', client: 'Maharashtra State Electricity Distribution Co.', clientType: 'psu', valuePaise: lakh(72), completedOn: '2024-08-15' },
-    { title: 'Admission and examination portal', client: 'Savitribai Phule Pune University', clientType: 'government', valuePaise: lakh(35), completedOn: '2023-05-20' },
+    {
+      title: 'Grievance portal and mobile app',
+      client: 'Nagpur Municipal Corporation',
+      clientType: 'government',
+      valuePaise: lakh(48),
+      completedOn: '2025-11-30',
+    },
+    {
+      title: 'HRMS and payroll implementation',
+      client: 'Maharashtra State Electricity Distribution Co.',
+      clientType: 'psu',
+      valuePaise: lakh(72),
+      completedOn: '2024-08-15',
+    },
+    {
+      title: 'Admission and examination portal',
+      client: 'Savitribai Phule Pune University',
+      clientType: 'government',
+      valuePaise: lakh(35),
+      completedOn: '2023-05-20',
+    },
   ],
   registrations: [
     { type: 'GST', number: '27AABCN1234F1Z5', validUntil: null },
@@ -25,7 +49,24 @@ const PROFILE: CompanyProfileData = {
     { type: 'ISO 9001', number: 'QMS-2024-8812', validUntil: '2027-03-31' },
     { type: 'CMMI Level 3', number: 'CMMI-68012', validUntil: '2027-01-05' },
   ],
-  mainSkills: ['web application', 'web portal', 'website', 'mobile app', 'mobile application', 'react', 'node', 'java', 'spring', 'postgresql', 'ERP', 'HRMS', 'dashboard', 'API', 'flutter', 'content management system'],
+  mainSkills: [
+    'web application',
+    'web portal',
+    'website',
+    'mobile app',
+    'mobile application',
+    'react',
+    'node',
+    'java',
+    'spring',
+    'postgresql',
+    'ERP',
+    'HRMS',
+    'dashboard',
+    'API',
+    'flutter',
+    'content management system',
+  ],
   relatedSkills: ['GIS', 'QGIS', 'machine learning', 'chatbot', 'python', 'django', 'oracle', 'moodle', 'LMS'],
   preferredValue: { minPaise: lakh(5), maxPaise: crore(5) },
   preferredStates: ['Maharashtra', 'Karnataka'],
@@ -53,18 +94,45 @@ async function main() {
   const c = db();
   const story = process.argv.includes('--story') || !process.argv.includes('--bare');
   for (const u of USERS) {
-    await c.query(`insert into users (name, email, phone, role, whatsapp_consent) values ($1,$2,$3,$4,true) on conflict (email) do nothing`, [u.name, u.email, u.phone, u.role]);
+    await c.query(
+      `insert into users (name, email, phone, role, whatsapp_consent) values ($1,$2,$3,$4,true) on conflict (email) do nothing`,
+      [u.name, u.email, u.phone, u.role],
+    );
   }
-  const admin = (await one<{ id: string }>(c, `select id from users where role = 'admin' order by created_at limit 1`))!;
-  await c.query(`insert into company_profiles (version, data, created_by, note) values (1, $1, $2, 'Initial profile') on conflict do nothing`, [JSON.stringify(PROFILE), admin.id]);
-  await c.query(`insert into rules_versions (version, data, created_by, note) values (1, $1, $2, 'Starter rules from PRD §7 and §15') on conflict do nothing`, [JSON.stringify(STARTER_RULES), admin.id]);
+  const admin = (await one<{ id: string }>(
+    c,
+    `select id from users where role = 'admin' order by created_at limit 1`,
+  ))!;
+  await c.query(
+    `insert into company_profiles (version, data, created_by, note) values (1, $1, $2, 'Initial profile') on conflict do nothing`,
+    [JSON.stringify(PROFILE), admin.id],
+  );
+  await c.query(
+    `insert into rules_versions (version, data, created_by, note) values (1, $1, $2, 'Starter rules from PRD §7 and §15') on conflict do nothing`,
+    [JSON.stringify(STARTER_RULES), admin.id],
+  );
   await c.query(
     `insert into sources (id, name, type, base_url, status, check_intervals, request_limits, policy_review)
      values ('gem', 'GeM bid listing', 'portal', $1, 'active', '{"fast":5,"keyword":30,"nightly":"01:00"}', '{"minGapMs":2000,"jitterMs":1000,"oneAtATime":true}',
              $2) on conflict (id) do nothing`,
-    [process.env.GEM_BASE_URL ?? 'http://localhost:4100', JSON.stringify({ reviewedOn: new Date().toISOString().slice(0, 10), reviewer: 'Asha Rao', decision: 'allowed', notes: 'Allowed for the fake GeM sample server only. Live GeM (bidplus.gem.gov.in) is pending the Phase 0 terms, website policy and robots.txt review.' })],
+    [
+      process.env.GEM_BASE_URL ?? 'http://localhost:4100',
+      JSON.stringify({
+        reviewedOn: new Date().toISOString().slice(0, 10),
+        reviewer: 'Asha Rao',
+        decision: 'allowed',
+        notes:
+          'Allowed for the fake GeM sample server only. Live GeM (bidplus.gem.gov.in) is pending the Phase 0 terms, website policy and robots.txt review.',
+      }),
+    ],
   );
-  const reviewed = (notes: string) => JSON.stringify({ reviewedOn: new Date().toISOString().slice(0, 10), reviewer: 'Asha Rao', decision: 'allowed', notes });
+  const reviewed = (notes: string) =>
+    JSON.stringify({
+      reviewedOn: new Date().toISOString().slice(0, 10),
+      reviewer: 'Asha Rao',
+      decision: 'allowed',
+      notes,
+    });
   await c.query(
     `insert into sources (id, name, type, base_url, status, check_intervals, request_limits, policy_review) values
       ('mahatenders', 'Maharashtra tenders (NIC home page feed)', 'portal', $1, 'active', '{"fast":5}', '{"minGapMs":2000,"jitterMs":1000,"oneAtATime":true}', $3),
@@ -73,8 +141,12 @@ async function main() {
     [
       process.env.MAHATENDERS_BASE_URL ?? 'http://localhost:4100/nic/mahatenders',
       process.env.NPROCURE_BASE_URL ?? 'http://localhost:4100/nprocure',
-      reviewed('Allowed for the sample server only. Public home page feed (latest 10 tenders and change notices); the full Active Tenders list asks for a captcha and is never requested. Live mahatenders.gov.in is pending its terms and robots.txt review.'),
-      reviewed('Allowed for the sample server only. Public active-tender list, no captcha. Live nprocure.com is pending its terms and robots.txt review.'),
+      reviewed(
+        'Allowed for the sample server only. Public home page feed (latest 10 tenders and change notices); the full Active Tenders list asks for a captcha and is never requested. Live mahatenders.gov.in is pending its terms and robots.txt review.',
+      ),
+      reviewed(
+        'Allowed for the sample server only. Public active-tender list, no captcha. Live nprocure.com is pending its terms and robots.txt review.',
+      ),
     ],
   );
   await c.query(
@@ -91,11 +163,17 @@ async function main() {
     const r = await runSourceCheck('gem', 'manual');
     console.log('Import:', r);
     // Process the pipeline in-process so the dashboard is ready; the queued copies are no-ops later.
-    const tenders = await q<{ id: string }>(c, `select id from tenders where pipeline_stage = 'listed' order by first_seen_at`);
+    const tenders = await q<{ id: string }>(
+      c,
+      `select id from tenders where pipeline_stage = 'listed' order by first_seen_at`,
+    );
     for (const t of tenders) await classifyTender(t.id);
-    for (const t of await q<{ id: string }>(c, `select id from tenders where pipeline_stage = 'documents'`)) await downloadDocuments(t.id);
-    for (const d of await q<{ id: string }>(c, `select id from documents where read_status = 'pending'`)) await readDocument(d.id);
-    for (const t of await q<{ id: string }>(c, `select id from tenders where pipeline_stage = 'documents'`)) await assessTender(t.id);
+    for (const t of await q<{ id: string }>(c, `select id from tenders where pipeline_stage = 'documents'`))
+      await downloadDocuments(t.id);
+    for (const d of await q<{ id: string }>(c, `select id from documents where read_status = 'pending'`))
+      await readDocument(d.id);
+    for (const t of await q<{ id: string }>(c, `select id from tenders where pipeline_stage = 'documents'`))
+      await assessTender(t.id);
     await playStory();
     await stopBoss();
   }
@@ -106,13 +184,18 @@ async function main() {
 async function playStory() {
   const c = db();
   const user = async (email: string) => {
-    const u = (await one<{ id: string; role: 'admin' | 'reviewer' | 'member'; name: string }>(c, 'select id, role, name from users where email = $1', [email]))!;
+    const u = (await one<{ id: string; role: 'admin' | 'reviewer' | 'member'; name: string }>(
+      c,
+      'select id, role, name from users where email = $1',
+      [email],
+    ))!;
     return u;
   };
   const asha = await user('asha@northwind.example');
   const vikram = await user('vikram@northwind.example');
   const neha = await user('neha@northwind.example');
-  const byNumber = async (n: string) => (await one<{ id: string }>(c, 'select id from tenders where tender_number = $1', [n]))?.id;
+  const byNumber = async (n: string) =>
+    (await one<{ id: string }>(c, 'select id from tenders where tender_number = $1', [n]))?.id;
   const step = async (label: string, fn: () => Promise<unknown>) => {
     try {
       await fn();
@@ -122,30 +205,67 @@ async function playStory() {
   };
   const gic = await byNumber('GEM/2026/B/7704518');
   if (gic) {
-    await step('gic interested', () => changeTeamStatus(vikram, { tenderId: gic, to: 'interested', channel: 'dashboard', reason: 'Good fit for our Java team' }));
+    await step('gic interested', () =>
+      changeTeamStatus(vikram, {
+        tenderId: gic,
+        to: 'interested',
+        channel: 'dashboard',
+        reason: 'Good fit for our Java team',
+      }),
+    );
     await step('gic assign', () => assignTender(vikram, gic, neha.id));
-    await step('gic preparing', () => changeTeamStatus(vikram, { tenderId: gic, to: 'preparing', channel: 'dashboard' }));
-    await c.query(`update checklist_items set state = 'done', updated_at = now() where tender_id = $1 and sort < 3`, [gic]);
-    await c.query(`insert into comments (tender_id, user_id, body) values ($1,$2,'Pre-bid queries drafted. Asking whether remote work is allowed for the BA role.')`, [gic, neha.id]);
+    await step('gic preparing', () =>
+      changeTeamStatus(vikram, { tenderId: gic, to: 'preparing', channel: 'dashboard' }),
+    );
+    await c.query(`update checklist_items set state = 'done', updated_at = now() where tender_id = $1 and sort < 3`, [
+      gic,
+    ]);
+    await c.query(
+      `insert into comments (tender_id, user_id, body) values ($1,$2,'Pre-bid queries drafted. Asking whether remote work is allowed for the BA role.')`,
+      [gic, neha.id],
+    );
   }
   const exam = await byNumber('GEM/2026/B/7738865');
   if (exam) {
-    await step('exam interested', () => changeTeamStatus(asha, { tenderId: exam, to: 'interested', channel: 'dashboard', reason: 'Closing soon; we have a similar product' }));
+    await step('exam interested', () =>
+      changeTeamStatus(asha, {
+        tenderId: exam,
+        to: 'interested',
+        channel: 'dashboard',
+        reason: 'Closing soon; we have a similar product',
+      }),
+    );
     await step('exam assign', () => assignTender(asha, exam, vikram.id));
   }
   const pmc = await byNumber('GEM/2026/B/7740311');
   if (pmc) {
-    await step('pmc reviewing', () => changeTeamStatus(vikram, { tenderId: pmc, to: 'reviewing', channel: 'dashboard' }));
+    await step('pmc reviewing', () =>
+      changeTeamStatus(vikram, { tenderId: pmc, to: 'reviewing', channel: 'dashboard' }),
+    );
   }
   const aiims = await byNumber('GEM/2026/B/7712093');
-  if (aiims) await step('aiims skip', () => changeTeamStatus(vikram, { tenderId: aiims, to: 'skipped', channel: 'dashboard', reason: 'Location' }));
+  if (aiims)
+    await step('aiims skip', () =>
+      changeTeamStatus(vikram, { tenderId: aiims, to: 'skipped', channel: 'dashboard', reason: 'Location' }),
+    );
   const chatbot = await byNumber('GEM/2026/B/7729981');
   if (chatbot) {
-    await step('chatbot interested', () => changeTeamStatus(vikram, { tenderId: chatbot, to: 'interested', channel: 'dashboard', reason: 'Strategic AI reference' }));
+    await step('chatbot interested', () =>
+      changeTeamStatus(vikram, {
+        tenderId: chatbot,
+        to: 'interested',
+        channel: 'dashboard',
+        reason: 'Strategic AI reference',
+      }),
+    );
     await step('chatbot assign', () => assignTender(vikram, chatbot, vikram.id));
-    await step('chatbot preparing', () => changeTeamStatus(vikram, { tenderId: chatbot, to: 'preparing', channel: 'dashboard' }));
+    await step('chatbot preparing', () =>
+      changeTeamStatus(vikram, { tenderId: chatbot, to: 'preparing', channel: 'dashboard' }),
+    );
     await c.query(`update checklist_items set state = 'done', updated_at = now() where tender_id = $1`, [chatbot]);
-    await step('chatbot ready', () => changeTeamStatus(vikram, { tenderId: chatbot, to: 'ready_for_approval', channel: 'dashboard' }));
+    await step('chatbot ready', () =>
+      changeTeamStatus(vikram, { tenderId: chatbot, to: 'ready_for_approval', channel: 'dashboard' }),
+    );
   }
   // Relevant / Not relevant answers, as people give them on alerts and tender pages. They feed the
   // weekly feedback review (PRD §7): two false alerts and one relevant tender rejected on its title.
