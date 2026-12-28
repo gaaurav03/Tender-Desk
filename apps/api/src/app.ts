@@ -1,0 +1,61 @@
+import 'reflect-metadata';
+import { Module, type LogLevel } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import cookieParser from 'cookie-parser';
+import { db } from '@tf/db';
+import { AdminController, AuthController } from './admin.controller';
+import { AuthGuard, ErrorFilter, requestId } from './http';
+import { DemoController } from './demo.controller';
+import { TendersController } from './tenders.controller';
+import { SimulatorController, WebhookController } from './whatsapp.controller';
+
+@Module({
+  controllers: [
+    AuthController,
+    TendersController,
+    AdminController,
+    WebhookController,
+    SimulatorController,
+    DemoController,
+  ],
+  providers: [
+    { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_FILTER, useClass: ErrorFilter },
+  ],
+})
+class ApiModule {}
+
+/** Builds the API with all its middleware, without listening. main.ts listens; the API tests call it directly. */
+export async function createApp(opts: { logger?: LogLevel[] | false } = {}) {
+  // rawBody keeps the exact bytes for the webhook signature check.
+  const app = await NestFactory.create<NestExpressApplication>(ApiModule, {
+    rawBody: true,
+    logger: opts.logger ?? ['log', 'warn', 'error'],
+  });
+  app.use(requestId);
+  app.use(cookieParser());
+  app.disable('x-powered-by');
+  app.useBodyParser('json', { limit: '2mb' });
+  app.getHttpAdapter().get('/health', async (_req, res) => {
+    // For the outside uptime service (PRD §12): the API answers, the database responds and the worker has
+    // checked in within 5 minutes. So the team hears when collection stops, not only when the site is down.
+    const reply = res as { status: (n: number) => { json: (b: unknown) => void } };
+    try {
+      const r = await db().query<{ age: number | null }>(
+        `select extract(epoch from now() - (value->>'worker')::timestamptz)::int as age from settings where key = 'heartbeat'`,
+      );
+      const age = r.rows[0]?.age ?? null; // null: a fresh install whose worker has not started yet
+      const workerOk = age === null || age < 300;
+      reply.status(workerOk ? 200 : 503).json({
+        ok: workerOk,
+        database: 'ok',
+        worker: age === null ? 'starting' : workerOk ? 'ok' : 'stale',
+        workerSecondsSinceCheckIn: age,
+      });
+    } catch {
+      reply.status(503).json({ ok: false, database: 'unreachable' });
+    }
+  });
+  return app;
+}
