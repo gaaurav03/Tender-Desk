@@ -19,7 +19,9 @@ export class WebhookController {
     @Query('hub.challenge') challenge: string,
     @Res() res: Response,
   ) {
-    if (mode === 'subscribe' && token === env().WHATSAPP_VERIFY_TOKEN) return res.status(200).send(challenge);
+    // Answer with the challenge as plain text, and only when it looks like Meta's (never echo arbitrary input as HTML).
+    if (mode === 'subscribe' && token === env().WHATSAPP_VERIFY_TOKEN && /^[\w.-]{1,200}$/.test(challenge ?? ''))
+      return res.status(200).type('text/plain').send(challenge);
     return res.status(403).send('Forbidden');
   }
 
