@@ -18,13 +18,15 @@ More screens: [tenders list](docs/screenshots/tenders.png), [review queue](docs/
 
 ## Try the live demo
 
-Open **[tender-finder-xrgj.onrender.com](https://tender-finder-xrgj.onrender.com)** and pick a person to sign in as. Choose **Asha Rao (Admin)** to see everything. The site runs on free hosting: if nobody has used it for a while, the first page can take up to a minute to load. Everyone shares one demo, so you may see other visitors' changes.
+Open **[tender-finder-xrgj.onrender.com](https://tender-finder-xrgj.onrender.com)** and press **Look around as a guest**. The guest view is read-only: every tender, score, piece of evidence, source and report is open, while team members' names, phone numbers and messages stay hidden. Invited people sign in with Google and get their own role. The site runs on free hosting: if nobody has used it for a while, the first page can take up to a minute to load. Everyone shares one demo, so you may see other visitors' changes.
+
+A guest can publish sample tenders and watch them come through. The other drills below change the demo for everyone, so they need a signed-in admin, or run the app locally (two commands, under [Run it](#run-it)) where the development sign-in lets you be anyone.
 
 The portals are stand-ins (see [What is real and what is simulated](#what-is-real-and-what-is-simulated)). The system treats them exactly like real portals, and **Sources → Demo controls** lets you change what they return:
 
 | To see | Do this | What happens |
 |---|---|---|
-| A new tender found and alerted | Sources → **Publish next GeM bid** | Within about a minute it shows on Home, with its documents read and a score, and an alert arrives on the **WhatsApp** screen |
+| A new tender found and alerted (guests too) | Sources → **Publish next GeM bid** | Within about a minute it shows on Home, with its documents read and a score, and an alert arrives on the **WhatsApp** screen |
 | A decision from WhatsApp | WhatsApp → open a reviewer → tap **Interested** or **Skip** | The tender's status changes on the dashboard. A second reviewer tapping later is told who already decided |
 | A broken portal raising the alarm | Sources → pick a portal and **Captcha page** → **Make … return this**, then **Run now** on that source | The source pauses with a red banner on Home, and the admin is alerted. Set it back to **Normal**, then **Resume** it with a reason |
 | Zero rows treated as a failure | Same, with **Empty page (zero rows)** | The run fails and no tender is closed, because an empty page is never treated as a quiet day |
@@ -65,7 +67,7 @@ In a second terminal, once `npm run dev` is up:
 npm run db:seed           # demo company, users, first quiet GeM import, a few decisions
 ```
 
-Open **http://localhost:3000**. Sign-in is a development stand-in for company Google or Microsoft single sign-on; pick a person:
+Open **http://localhost:3000**. Outside production the sign-in page also offers a development picker, so you can be anyone (production refuses it):
 
 | Person | Role | What to try |
 |---|---|---|
@@ -89,8 +91,20 @@ On first boot the container runs the migrations and, when the database is empty,
 |---|---|
 | `DATABASE_URL` | the managed PostgreSQL connection string |
 | `SESSION_SECRET` | 32 or more random characters |
-| `WEB_URL` | the public address, used in WhatsApp message links |
-| `DEMO_SIGN_IN` | `true`: keeps the person picker, because company sign-on is not set up. Leave it out in a real deployment |
+| `WEB_URL` | the public `https://` address, used in links and sign-in cookies. Production refuses plain http |
+| `GUEST_ACCESS` | `true` for a public demo: the read-only guest view. Leave it out for a real team |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in for invited people (below). `GOOGLE_ALLOWED_DOMAIN` limits it to a company domain |
+
+Production refuses to start with `DEMO_SIGN_IN` set, the development `SESSION_SECRET`, a secret under 32 characters, or an http `WEB_URL`, and says which in one line.
+
+### Google sign-in
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project, then **APIs & Services → OAuth consent screen**: user type External (or Internal for a Workspace company), app name, support email. Scopes: `openid`, `email`, `profile` only.
+2. **Credentials → Create credentials → OAuth client ID**, type **Web application**. Authorised redirect URI: `https://<your address>/api/auth/google/callback` (locally `http://localhost:3000/api/auth/google/callback`).
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on the server. The sign-in page shows **Continue with Google** once both are set.
+4. Invite people in **Settings → Users** with the email of their Google account. Only invited, active people get in, with the role the admin gave them; Google must have verified the email.
+
+The flow is OpenID Connect with PKCE, a one-time state and nonce, and the ID token's signature, issuer, audience and expiry checked against Google's keys (`apps/api/src/google.ts`).
 
 Optional: a volume at `/app/var` keeps raw portal pages across restarts. `ANTHROPIC_API_KEY` switches document reading to Claude.
 
@@ -106,7 +120,7 @@ Optional: a volume at `/app/var` keeps raw portal pages across restarts. `ANTHRO
 
 Supabase is the database because its free plan has no hourly compute limit; an always-on worker would use up Neon's free compute hours by mid-month. One free web service uses about 744 of Render's 750 free hours a month, so do not add a second free service to the same Render workspace. Supabase's free plan has no automatic backups.
 
-Test the image locally against an empty database with `docker build -t tender-finder .`, then `docker run -p 3000:3000 -e DATABASE_URL=... -e DEMO_SIGN_IN=true -e SESSION_SECRET=... tender-finder`.
+Test the image locally against an empty database with `docker build -t tender-finder .`, then `docker run -p 3000:3000 -e DATABASE_URL=... -e SESSION_SECRET=<32+ characters> -e WEB_URL=https://... -e GUEST_ACCESS=true tender-finder`.
 
 ---
 
@@ -146,7 +160,7 @@ Test the image locally against an empty database with `docker build -t tender-fi
 | WhatsApp | **Simulated** delivery. Replies take the real webhook path, including the signature check | The Cloud API needs Meta business verification and approved templates (days). The `CloudApiWhatsApp` adapter is written; set `WHATSAPP_MODE=cloud` with a token to switch |
 | Email fallback | Written to an outbox shown on the WhatsApp screen | No mail server needed for the demo |
 | AI document reading | **Deterministic reader** by default. Claude is used when `ANTHROPIC_API_KEY` is set | Both sit behind one `AiReader` interface. Every answer, from either, must quote text that exists on the stated page, or the field stays unknown (§8). Cost is logged per call, with a daily cap: the admin is warned at 80%, and AI reading pauses at 100% while collection carries on |
-| Sign-in | Development email picker | Single sign-on with two-step verification needs the company's identity provider |
+| Sign-in | **Real**: Google sign-in (OpenID Connect) for invited people, sessions kept on the server and revocable, a read-only guest view for the public demo. A development picker exists only outside production | Microsoft sign-in is not built. Two-step verification is whatever the Google account enforces |
 | Document formats | **Real**: PDF text page by page, Tesseract OCR in English and Hindi for scanned or rotated pages, Word, Excel and ZIP (at most 100 files, 500 MB unpacked, 2 levels) | Each file is opened in a separate process with no network, a 2 GB heap and a 5-minute limit. Virus scanning of uploads is not built |
 
 ---
@@ -252,7 +266,7 @@ Failure drills (`npm run drill -- …`) run against the live database and fake p
 
 - **Live portals.** The connectors read the fake portals. Pointing them at the real sites waits on the Phase 0 terms and robots.txt review, and their page parsing will need adjusting to the real pages.
 - **Real WhatsApp delivery** waits on Meta business verification and approved templates. The Cloud API adapter is written but switched off.
-- **Real single sign-on** (Google or Microsoft with two-step verification) needs the company's identity provider. The demo uses a person picker.
+- **Microsoft sign-in.** Google sign-in is built; Microsoft Entra would be a second OpenID Connect provider in the same shape.
 - **Virus scanning** of uploaded files, and **expiring file links** served from S3-compatible storage. Files are kept under `var/` locally, or in PostgreSQL on the hosted demo (`FILE_STORE=db`).
 - **The Unknown branch of EC-08** (a tender's own page also fails to load) has no drill, because the fake portal always answers.
 - **Phase 3 portals** (Karnataka, other state systems, railways and public companies) and the alert mailbox and licensed data feed from §4.
