@@ -225,7 +225,6 @@ export class AdminController {
 
   // ---------- company profile ----------
 
-  @AllowGuest()
   @Get('company-profile')
   @MinRole('member')
   async profile() {
@@ -274,7 +273,6 @@ export class AdminController {
 
   // ---------- rules ----------
 
-  @AllowGuest()
   @Get('rules')
   @MinRole('member')
   async rules() {

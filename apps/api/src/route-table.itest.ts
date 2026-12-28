@@ -58,7 +58,6 @@ const PUBLIC = [
   'POST /webhooks/whatsapp', // signed by Meta (X-Hub-Signature-256)
 ];
 const GUEST_READ = [
-  'GET /company-profile',
   'GET /demo/portal',
   'GET /documents/:id/link',
   'GET /documents/:id/pages/:page',
@@ -67,7 +66,6 @@ const GUEST_READ = [
   'GET /reports',
   'GET /reports/targets',
   'GET /review-queue',
-  'GET /rules',
   'GET /sources',
   'GET /tenders',
   'GET /tenders/:id',
