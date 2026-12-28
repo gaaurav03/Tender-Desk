@@ -244,7 +244,10 @@ export async function recheckFollowed() {
   return due.length;
 }
 
-/** Raw pages are deleted after 90 days; documents of skipped tenders after 180 days, keeping their facts and quotes. */
+/**
+ * Raw pages are deleted after 90 days; documents of skipped tenders after 180 days, keeping their facts and quotes.
+ * Sessions are kept 30 days after they end, for the sign-in history.
+ */
 export async function cleanup() {
   const raw = await db().query(`delete from raw_pages where fetched_at < now() - interval '90 days'`);
   const docs = await db().query(
@@ -255,7 +258,10 @@ export async function cleanup() {
   const blobs = await db().query(
     `delete from file_blobs b where b.key like 'documents/%' and b.created_at < now() - interval '1 day' and not exists (select 1 from documents d where d.storage_key = b.key)`,
   );
-  return { rawPages: raw.rowCount, documents: docs.rowCount, blobs: blobs.rowCount };
+  const sessions = await db().query(
+    `delete from sessions where coalesce(revoked_at, expires_at) < now() - interval '30 days'`,
+  );
+  return { rawPages: raw.rowCount, documents: docs.rowCount, blobs: blobs.rowCount, sessions: sessions.rowCount };
 }
 
 /** Splits the keyword list into small batches so the fast check always goes first (PRD §5). */

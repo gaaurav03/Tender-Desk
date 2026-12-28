@@ -17,6 +17,7 @@ import { z, type ZodTypeAny } from 'zod';
 import { env } from '@tf/config';
 import { DomainError, type Actor } from '@tf/core';
 import { db, one } from '@tf/db';
+import { findSession, revokeSession, type SessionRow } from './sessions';
 import type { Role } from '@tf/domain';
 
 // ---------- request id ----------
@@ -30,31 +31,8 @@ export function requestId(req: Request, res: Response, next: NextFunction) {
 
 // ---------- sessions ----------
 
-/**
- * Signed session cookie. Production sign-in is company Google or Microsoft SSO with two-step verification
- * (see README); this build uses a development sign-in that picks one of the invited users.
- */
-const COOKIE = 'tf_session';
+// Sessions live in the database (sessions.ts). `sign` remains for the short-lived file links below.
 const sign = (v: string) => createHmac('sha256', env().SESSION_SECRET).update(v).digest('base64url');
-
-export function sessionCookie(userId: string, days = 7) {
-  const exp = Date.now() + days * 86_400_000;
-  const payload = `${userId}.${exp}`;
-  return { name: COOKIE, value: `${payload}.${sign(payload)}`, maxAge: days * 86_400_000 };
-}
-export const SESSION_COOKIE = COOKIE;
-
-function readSession(raw: string | undefined): string | null {
-  if (!raw) return null;
-  const parts = raw.split('.');
-  if (parts.length !== 3) return null;
-  const [userId, exp, sig] = parts as [string, string, string];
-  const expected = Buffer.from(sign(`${userId}.${exp}`));
-  const got = Buffer.from(sig);
-  if (expected.length !== got.length || !timingSafeEqual(expected, got)) return null;
-  if (Number(exp) < Date.now()) return null;
-  return userId;
-}
 
 export interface SessionUser extends Actor {
   email: string;
@@ -76,18 +54,25 @@ export class AuthGuard implements CanActivate {
   async canActivate(ctx: ExecutionContext) {
     const isPublic = this.reflector.getAllAndOverride<boolean>(PUBLIC_KEY, [ctx.getHandler(), ctx.getClass()]);
     if (isPublic) return true;
-    const req = ctx.switchToHttp().getRequest<Request & { user?: SessionUser }>();
-    const userId = readSession(req.cookies?.[COOKIE]);
-    const uuid = z.string().uuid().safeParse(userId);
-    if (!uuid.success) throw new DomainError('UNAUTHENTICATED', 'Sign in to continue', 401);
+    const req = ctx.switchToHttp().getRequest<Request & { user?: SessionUser; session?: SessionRow }>();
+    const session = await findSession(req);
+    if (!session || !session.user_id) throw new DomainError('UNAUTHENTICATED', 'Sign in to continue', 401);
     const u = await one<SessionUser & { active: boolean }>(
       db(),
       'select id, name, email, phone, role, active from users where id = $1',
-      [uuid.data],
+      [session.user_id],
     );
-    // Deactivated users lose access immediately (EC-47).
-    if (!u || !u.active) throw new DomainError('UNAUTHENTICATED', 'Your access has ended. Ask an admin.', 401);
+    // Deactivated users lose access immediately (EC-47); a role change takes effect at once.
+    if (!u || !u.active) {
+      await revokeSession(db(), session.id, 'user_removed');
+      throw new DomainError('UNAUTHENTICATED', 'Your access has ended. Ask an admin.', 401);
+    }
+    if (u.role !== session.role) {
+      await revokeSession(db(), session.id, 'role_changed');
+      throw new DomainError('UNAUTHENTICATED', 'Your role has changed. Sign in again.', 401);
+    }
     req.user = { id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role };
+    req.session = session;
     const need = this.reflector.getAllAndOverride<Role | undefined>(ROLES_KEY, [ctx.getHandler(), ctx.getClass()]);
     if (need && !atLeast(u.role, need)) throw new DomainError('FORBIDDEN', `This needs the ${need} role`, 403);
     return true;

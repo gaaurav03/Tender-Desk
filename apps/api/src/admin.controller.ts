@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query, Res } from '@nestjs/common';
-import type { Response } from 'express';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { z } from 'zod';
 import {
   accuracyReport,
@@ -29,8 +29,9 @@ import {
 } from '@tf/core';
 import { demoSignIn } from '@tf/config';
 import { audit, db, one, q, tx } from '@tf/db';
-import type { CompanyProfileData, RulesConfig } from '@tf/domain';
-import { CurrentUser, MinRole, parse, Public, SESSION_COOKIE, sessionCookie, type SessionUser } from './http';
+import type { CompanyProfileData, Role, RulesConfig } from '@tf/domain';
+import { CurrentUser, MinRole, parse, Public, type SessionUser } from './http';
+import { clearSessionCookies, findSession, revokeSession, revokeUserSessions, startSession } from './sessions';
 import { sourceHealth } from './queries';
 
 @Controller()
@@ -47,30 +48,38 @@ export class AuthController {
 
   @Public()
   @Post('auth/dev-login')
-  async devLogin(@Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+  async devLogin(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     if (!demoSignIn()) throw new DomainError('DISABLED', 'Demo sign-in is off. Use company sign-in.', 403);
     const b = parse(z.object({ email: z.string().email() }), body);
-    const u = await one<{ id: string }>(db(), 'select id from users where lower(email) = lower($1) and active', [
-      b.email,
-    ]);
+    const u = await one<{ id: string; role: Role }>(
+      db(),
+      'select id, role from users where lower(email) = lower($1) and active',
+      [b.email],
+    );
     // Only invited users can enter.
     if (!u) throw new DomainError('NOT_INVITED', 'This email is not invited. Ask an admin.', 403);
-    const c = sessionCookie(u.id);
-    res.cookie(c.name, c.value, {
-      httpOnly: true,
-      sameSite: 'lax',
-      maxAge: c.maxAge,
-      path: '/',
-      secure: process.env.NODE_ENV === 'production',
+    await startSession(res, req, { userId: u.id, role: u.role, method: 'demo' });
+    await audit(db(), {
+      userId: u.id,
+      action: 'auth.sign_in',
+      recordType: 'user',
+      recordId: u.id,
+      after: { method: 'demo' },
     });
-    await audit(db(), { userId: u.id, action: 'auth.sign_in', recordType: 'user', recordId: u.id });
     return { ok: true };
   }
 
+  /** Ends this session on the server, not only in the browser. */
   @Public()
   @Post('auth/logout')
-  logout(@Res({ passthrough: true }) res: Response) {
-    res.clearCookie(SESSION_COOKIE, { path: '/' });
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const s = await findSession(req);
+    if (s) {
+      await revokeSession(db(), s.id, 'signed_out');
+      if (s.user_id)
+        await audit(db(), { userId: s.user_id, action: 'auth.sign_out', recordType: 'user', recordId: s.user_id });
+    }
+    clearSessionCookies(res);
     return { ok: true };
   }
 
@@ -459,22 +468,54 @@ export class AdminController {
     if (b.active === false) return deactivateUser(user, id);
     if (id === user.id && b.role && b.role !== 'admin')
       throw new DomainError('SELF', 'You cannot remove your own admin role', 422);
-    await db().query(
-      `update users set role = coalesce($2, role), phone = case when $3 then $4 else phone end, quiet_start = coalesce($5, quiet_start), quiet_end = coalesce($6, quiet_end),
+    await tx(async (c) => {
+      const before = await one<{ role: Role }>(c, 'select role from users where id = $1 for update', [id]);
+      if (!before) throw new DomainError('NOT_FOUND', 'User not found', 404);
+      await c.query(
+        `update users set role = coalesce($2, role), phone = case when $3 then $4 else phone end, quiet_start = coalesce($5, quiet_start), quiet_end = coalesce($6, quiet_end),
          whatsapp_consent = coalesce($7, whatsapp_consent), whatsapp_opted_out_at = case when $7 then null else whatsapp_opted_out_at end, active = coalesce($8, active) where id = $1`,
-      [
-        id,
-        b.role ?? null,
-        b.phone !== undefined,
-        b.phone ?? null,
-        b.quietStart ?? null,
-        b.quietEnd ?? null,
-        b.whatsappConsent ?? null,
-        b.active ?? null,
-      ],
-    );
-    await audit(db(), { userId: user.id, action: 'user.update', recordType: 'user', recordId: id, after: b });
+        [
+          id,
+          b.role ?? null,
+          b.phone !== undefined,
+          b.phone ?? null,
+          b.quietStart ?? null,
+          b.quietEnd ?? null,
+          b.whatsappConsent ?? null,
+          b.active ?? null,
+        ],
+      );
+      // A new role takes effect at once: the person signs in again and gets it.
+      const ended = b.role && b.role !== before.role ? await revokeUserSessions(c, id, 'role_changed') : 0;
+      await audit(c, {
+        userId: user.id,
+        action: 'user.update',
+        recordType: 'user',
+        recordId: id,
+        before,
+        after: { ...b, sessionsEnded: ended },
+      });
+    });
     return { ok: true };
+  }
+
+  /** Sign a person out everywhere, for example after a lost phone. */
+  @Post('users/:id/sign-out')
+  async signOutUser(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: SessionUser) {
+    const target = await one<{ id: string }>(db(), 'select id from users where id = $1', [id]);
+    if (!target) throw new DomainError('NOT_FOUND', 'User not found', 404);
+    const ended = await tx(async (c) => {
+      const n = await revokeUserSessions(c, id, 'signed_out_by_admin');
+      await audit(c, {
+        userId: user.id,
+        action: 'user.sign_out_everywhere',
+        recordType: 'user',
+        recordId: id,
+        after: { sessionsEnded: n },
+      });
+      return n;
+    });
+    return { sessionsEnded: ended };
   }
 
   // ---------- jobs ----------

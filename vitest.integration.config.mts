@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config';
 // Run with `npm run test:integration` after `npm run db:up` and `npm run build`.
 export default defineConfig({
   test: {
-    include: ['packages/*/src/**/*.itest.ts'],
+    include: ['packages/*/src/**/*.itest.ts', 'apps/*/src/**/*.itest.ts'],
     exclude: ['**/node_modules/**', '**/dist/**'],
     environment: 'node',
     globalSetup: ['./scripts/itest-setup.mjs'],
