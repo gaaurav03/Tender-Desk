@@ -18,6 +18,8 @@ interface NavItem {
   tone?: 'bad';
   admin?: boolean;
   reviewer?: boolean;
+  /** Shown to a guest: pages a guest can read (D-013). */
+  guest?: boolean;
 }
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -26,16 +28,33 @@ export function Shell({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState(false);
   const role = me.data?.user.role;
   const nav: NavItem[] = [
-    { href: '/', label: 'Home', icon: 'home' },
-    { href: '/tenders', label: 'Tenders', icon: 'list' },
-    { href: '/review', label: 'Review queue', icon: 'inbox', badge: me.data?.badges.review, reviewer: true },
+    { href: '/', label: 'Home', icon: 'home', guest: true },
+    { href: '/tenders', label: 'Tenders', icon: 'list', guest: true },
+    {
+      href: '/review',
+      label: 'Review queue',
+      icon: 'inbox',
+      badge: me.data?.badges.review,
+      reviewer: true,
+      guest: true,
+    },
     { href: '/add', label: 'Add tender', icon: 'plus' },
     { href: '/whatsapp', label: 'WhatsApp', icon: 'chat' },
-    { href: '/sources', label: 'Sources', icon: 'pulse', badge: me.data?.badges.failingSources, tone: 'bad' },
-    { href: '/reports', label: 'Reports', icon: 'chart', reviewer: true },
+    {
+      href: '/sources',
+      label: 'Sources',
+      icon: 'pulse',
+      badge: me.data?.badges.failingSources,
+      tone: 'bad',
+      guest: true,
+    },
+    { href: '/reports', label: 'Reports', icon: 'chart', reviewer: true, guest: true },
     { href: '/settings', label: 'Settings', icon: 'settings', admin: true },
   ];
-  const visible = nav.filter((n) => (!n.admin || role === 'admin') && (!n.reviewer || role !== 'member'));
+  const guest = role === 'guest';
+  const visible = nav.filter((n) =>
+    guest ? n.guest : (!n.admin || role === 'admin') && (!n.reviewer || role !== 'member'),
+  );
   const active = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
   const workerStale =
     me.data && (!me.data.workerSeenAt || Date.now() - new Date(me.data.workerSeenAt).getTime() > 5 * 60_000);
@@ -120,6 +139,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 alerts are stopped.
               </div>
             )}
+            {guest && <GuestBanner />}
             {children}
           </main>
 
@@ -287,13 +307,13 @@ function UserMenu({ me }: { me: Me | undefined }) {
       </button>
       {open && (
         <div className="absolute bottom-full left-0 right-0 z-40 mb-1 animate-[var(--animate-fade-in)] rounded-xl border border-line bg-surface p-1 shadow-[var(--shadow-pop)] max-lg:bottom-auto max-lg:top-full max-lg:mt-1">
-          <div className="px-2.5 py-2 text-[12px] text-muted">{me.user.email}</div>
+          {me.user.email && <div className="px-2.5 py-2 text-[12px] text-muted">{me.user.email}</div>}
           <Link
             href="/login?switch=1"
             className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] hover:bg-sunken"
           >
             <Icon name="users" size={14} />
-            Switch user (demo)
+            {me.user.role === 'guest' ? 'Sign in' : 'Switch account'}
           </Link>
           <button
             onClick={async () => {
@@ -312,6 +332,31 @@ function UserMenu({ me }: { me: Me | undefined }) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Says plainly what a guest can and cannot do, once per page, above the content (D-013). */
+function GuestBanner() {
+  return (
+    <div
+      className="mb-5 flex flex-col gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-[13px] shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between"
+      role="note"
+    >
+      <p className="flex items-start gap-2 text-ink-2">
+        <Icon name="eye" size={15} className="mt-0.5 shrink-0 text-muted" />
+        <span>
+          <span className="font-medium text-ink">You are looking around as a guest.</span> Everything is read-only, and
+          team members&rsquo; names and messages are hidden. On Sources you can publish a sample tender and watch it
+          come through.
+        </span>
+      </p>
+      <Link
+        href="/login?switch=1"
+        className="shrink-0 self-start rounded-lg border border-line px-3 py-1.5 text-[13px] font-medium hover:bg-sunken sm:self-auto"
+      >
+        Sign in
+      </Link>
     </div>
   );
 }

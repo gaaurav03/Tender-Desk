@@ -1,5 +1,6 @@
 'use client';
 
+import { NotForGuests } from '@/components/guest';
 import Link from 'next/link';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { formatIST, formatISTTime } from '@tf/domain';
@@ -93,6 +94,14 @@ const STATE_TICK: Record<string, { label: string; className: string }> = {
 };
 
 export default function WhatsAppPage() {
+  return (
+    <NotForGuests what="WhatsApp">
+      <WhatsAppPageInner />
+    </NotForGuests>
+  );
+}
+
+function WhatsAppPageInner() {
   const me = useSession().data;
   const isAdmin = useCan('admin');
   const threads = useApi<Threads>('/simulator/threads', { refreshMs: 10_000 });

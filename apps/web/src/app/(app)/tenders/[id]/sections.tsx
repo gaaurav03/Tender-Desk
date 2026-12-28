@@ -11,7 +11,7 @@ import {
   type TeamStatus,
 } from '@tf/domain';
 import { Icon } from '@/components/icons';
-import { useCan, useSession } from '@/components/session';
+import { useCan, useIsGuest, useSession } from '@/components/session';
 import { DateIST, NotStated } from '@/components/tender-bits';
 import {
   Avatar,
@@ -640,6 +640,7 @@ const FORMAT_LABEL: Record<string, string> = {
 };
 
 export function DocumentsPanel({ d, onChanged }: { d: TenderDetail; onChanged: () => void }) {
+  const canAct = useCan('member');
   const { busy, run } = useAction();
   const [replaces, setReplaces] = useState<string | null>(null);
   const open = async (id: string) => {
@@ -666,26 +667,30 @@ export function DocumentsPanel({ d, onChanged }: { d: TenderDetail; onChanged: (
         description="Bid document, change notices and the attachments they link to, from approved portal addresses only. Read in a sandbox; the same file under a new name is not read twice."
         icon="file"
         actions={
-          <label
-            className={cx(
-              'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 text-[13px] font-medium hover:bg-sunken',
-              busy === 'upload' && 'pointer-events-none opacity-50',
-            )}
-          >
-            <Icon name="upload" size={14} />
-            Upload file
-            <input
-              type="file"
-              accept={UPLOAD_ACCEPT}
-              className="sr-only"
-              onChange={(e) => upload(e.target.files?.[0])}
-            />
-          </label>
+          canAct && (
+            <label
+              className={cx(
+                'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 text-[13px] font-medium hover:bg-sunken',
+                busy === 'upload' && 'pointer-events-none opacity-50',
+              )}
+            >
+              <Icon name="upload" size={14} />
+              Upload file
+              <input
+                type="file"
+                accept={UPLOAD_ACCEPT}
+                className="sr-only"
+                onChange={(e) => upload(e.target.files?.[0])}
+              />
+            </label>
+          )
         }
       />
       {d.documents.length === 0 ? (
         <EmptyState icon="file" title="No documents">
-          Upload the bid document if the portal link needs a captcha or has expired.
+          {canAct
+            ? 'Upload the bid document if the portal link needs a captcha or has expired.'
+            : 'No documents have been read for this tender yet.'}
         </EmptyState>
       ) : (
         <ul className="divide-y divide-line">
@@ -740,7 +745,7 @@ export function DocumentsPanel({ d, onChanged }: { d: TenderDetail; onChanged: (
                   Open
                 </Button>
               ) : null}
-              {['failed', 'needs_manual'].includes(doc.read_status) && (
+              {canAct && ['failed', 'needs_manual'].includes(doc.read_status) && (
                 <label
                   className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-ink px-2.5 text-[13px] font-medium text-white hover:bg-ink-2"
                   onClick={() => setReplaces(doc.id)}
@@ -768,12 +773,13 @@ export function DocumentsPanel({ d, onChanged }: { d: TenderDetail; onChanged: (
 export function ChecklistPanel({ d, onChanged }: { d: TenderDetail; onChanged: () => void }) {
   const me = useSession().data;
   const canReview = useCan('reviewer');
+  const canAct = useCan('member');
   const [title, setTitle] = useState('');
   const [waiving, setWaiving] = useState<ChecklistItem | null>(null);
   const [waiveReason, setWaiveReason] = useState('');
   const { busy, run } = useAction();
   const canEdit = (i: ChecklistItem) =>
-    canReview || d.tender.assignee_id === me?.user.id || i.assignee_id === me?.user.id;
+    canAct && (canReview || d.tender.assignee_id === me?.user.id || i.assignee_id === me?.user.id);
   const closing = d.tender.closing_at ? new Date(d.tender.closing_at) : null;
 
   const update = async (i: ChecklistItem, patch: Record<string, unknown>) => {
@@ -894,23 +900,25 @@ export function ChecklistPanel({ d, onChanged }: { d: TenderDetail; onChanged: (
           })}
         </ul>
       )}
-      <form
-        className="flex gap-2 border-t border-line px-5 py-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void add();
-        }}
-      >
-        <Input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Add an item, e.g. Signed MAF from OEM"
-          aria-label="New checklist item"
-        />
-        <Button type="submit" icon="plus" loading={busy === 'add'} disabled={title.trim().length < 2}>
-          Add
-        </Button>
-      </form>
+      {canAct && (
+        <form
+          className="flex gap-2 border-t border-line px-5 py-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void add();
+          }}
+        >
+          <Input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Add an item, e.g. Signed MAF from OEM"
+            aria-label="New checklist item"
+          />
+          <Button type="submit" icon="plus" loading={busy === 'add'} disabled={title.trim().length < 2}>
+            Add
+          </Button>
+        </form>
+      )}
       <Dialog
         open={!!waiving}
         onClose={() => setWaiving(null)}
@@ -975,6 +983,7 @@ const REASON_LABEL: Record<string, string> = {
 };
 
 export function ActivityPanel({ d, onChanged }: { d: TenderDetail; onChanged: () => void }) {
+  const guest = useIsGuest();
   const [body, setBody] = useState('');
   const { busy, run } = useAction();
   const post = async () => {
@@ -989,7 +998,11 @@ export function ActivityPanel({ d, onChanged }: { d: TenderDetail; onChanged: ()
     <div className="space-y-4">
       <Card>
         <CardHeader title="Comments" icon="chat" />
-        {d.comments.length === 0 && <p className="px-5 pt-4 text-[13px] text-muted">No comments yet.</p>}
+        {d.comments.length === 0 && (
+          <p className="px-5 pt-4 text-[13px] text-muted">
+            {guest ? 'Team comments are hidden in the guest view.' : 'No comments yet.'}
+          </p>
+        )}
         <ul className="space-y-4 px-5 pt-4">
           {d.comments.map((c) => (
             <li key={c.id} className="flex gap-3">
@@ -1004,30 +1017,34 @@ export function ActivityPanel({ d, onChanged }: { d: TenderDetail; onChanged: ()
             </li>
           ))}
         </ul>
-        <form
-          className="mt-4 flex flex-col gap-2 border-t border-line px-5 py-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void post();
-          }}
-        >
-          <Textarea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            rows={2}
-            placeholder="Add a comment for the team"
-            aria-label="Comment"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void post();
+        {guest ? (
+          <div className="pb-4" />
+        ) : (
+          <form
+            className="mt-4 flex flex-col gap-2 border-t border-line px-5 py-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void post();
             }}
-          />
-          <div className="flex items-center justify-between">
-            <span className="text-[11.5px] text-faint">Ctrl + Enter to post</span>
-            <Button type="submit" size="sm" variant="primary" loading={busy === 'comment'} disabled={!body.trim()}>
-              Post
-            </Button>
-          </div>
-        </form>
+          >
+            <Textarea
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              rows={2}
+              placeholder="Add a comment for the team"
+              aria-label="Comment"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void post();
+              }}
+            />
+            <div className="flex items-center justify-between">
+              <span className="text-[11.5px] text-faint">Ctrl + Enter to post</span>
+              <Button type="submit" size="sm" variant="primary" loading={busy === 'comment'} disabled={!body.trim()}>
+                Post
+              </Button>
+            </div>
+          </form>
+        )}
       </Card>
 
       <Card>

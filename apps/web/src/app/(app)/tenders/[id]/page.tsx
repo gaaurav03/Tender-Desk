@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { use, useState } from 'react';
 import { formatIST, WORK_TYPE_LABEL } from '@tf/domain';
 import { Icon } from '@/components/icons';
-import { useCan } from '@/components/session';
+import { useCan, useIsGuest } from '@/components/session';
 import {
   AlertBadge,
   EligibilityBadge,
@@ -417,6 +417,8 @@ function ScopeCard({ d, onEvidence }: { d: TenderDetail; onEvidence: (t: Evidenc
 
 function SideTools({ d, onChanged }: { d: TenderDetail; onChanged: () => void }) {
   const canReview = useCan('reviewer');
+  const canAct = useCan('member');
+  const guest = useIsGuest();
   const [remind, setRemind] = useState(false);
   const [note, setNote] = useState('');
   const { busy, run } = useAction();
@@ -448,40 +450,42 @@ function SideTools({ d, onChanged }: { d: TenderDetail; onChanged: () => void })
   const myFeedback = d.feedback[0];
   return (
     <>
-      <Card>
-        <div className="space-y-3 p-4">
-          {canReview && (
-            <Button
-              className="w-full"
-              icon="bell"
-              onClick={() => setRemind(true)}
-              disabled={!d.tender.assignee_id}
-              title={!d.tender.assignee_id ? 'Assign someone first' : undefined}
-            >
-              Send reminder
-            </Button>
-          )}
-          {canReview && !d.tender.assignee_id && (
-            <p className="-mt-1 text-[12px] text-muted">Assign someone to send a reminder.</p>
-          )}
-          <div>
-            <p className="mb-1.5 text-[12px] font-medium text-muted">Was this match right?</p>
-            <div className="grid grid-cols-2 gap-2">
-              <Button size="sm" icon="check" loading={busy === 'fb'} onClick={() => feedback(true)}>
-                Relevant
+      {canAct && (
+        <Card>
+          <div className="space-y-3 p-4">
+            {canReview && (
+              <Button
+                className="w-full"
+                icon="bell"
+                onClick={() => setRemind(true)}
+                disabled={!d.tender.assignee_id}
+                title={!d.tender.assignee_id ? 'Assign someone first' : undefined}
+              >
+                Send reminder
               </Button>
-              <Button size="sm" icon="x" loading={busy === 'fb'} onClick={() => feedback(false)}>
-                Not relevant
-              </Button>
-            </div>
-            {myFeedback && (
-              <p className="mt-1.5 text-[12px] text-muted">
-                Last: {myFeedback.relevant ? 'Relevant' : 'Not relevant'} by {myFeedback.user_name}
-              </p>
             )}
+            {canReview && !d.tender.assignee_id && (
+              <p className="-mt-1 text-[12px] text-muted">Assign someone to send a reminder.</p>
+            )}
+            <div>
+              <p className="mb-1.5 text-[12px] font-medium text-muted">Was this match right?</p>
+              <div className="grid grid-cols-2 gap-2">
+                <Button size="sm" icon="check" loading={busy === 'fb'} onClick={() => feedback(true)}>
+                  Relevant
+                </Button>
+                <Button size="sm" icon="x" loading={busy === 'fb'} onClick={() => feedback(false)}>
+                  Not relevant
+                </Button>
+              </div>
+              {myFeedback && (
+                <p className="mt-1.5 text-[12px] text-muted">
+                  Last: {myFeedback.relevant ? 'Relevant' : 'Not relevant'} by {myFeedback.user_name}
+                </p>
+              )}
+            </div>
           </div>
-        </div>
-      </Card>
+        </Card>
+      )}
       <Card>
         <CardHeader title="Following" icon="users" />
         <div className="px-4 py-3 text-[13px]">
@@ -495,7 +499,7 @@ function SideTools({ d, onChanged }: { d: TenderDetail; onChanged: () => void })
               ))}
             </ul>
           ) : (
-            <p className="text-muted">Nobody yet.</p>
+            <p className="text-muted">{guest ? 'Hidden in the guest view.' : 'Nobody yet.'}</p>
           )}
           <p className="mt-2 text-[12px] text-muted">
             Followers hear about date changes and cancellations immediately.

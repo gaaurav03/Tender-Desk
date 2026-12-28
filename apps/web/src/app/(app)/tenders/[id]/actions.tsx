@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { SKIP_REASON_LABEL, SKIP_REASONS, TEAM_STATUS_LABEL, type SkipReason, type TeamStatus } from '@tf/domain';
 import { Icon } from '@/components/icons';
-import { useCan, useSession } from '@/components/session';
+import { useCan, useIsGuest, useSession } from '@/components/session';
 import { Button, Dialog, Field, Input, Notice, Select, Textarea, useAction } from '@/components/ui';
 import { api, ApiError, useApi } from '@/lib/api';
 import type { TenderDetail, UserLite } from '@/lib/types';
@@ -25,6 +25,7 @@ const PRIMARY: TeamStatus[] = ['interested', 'preparing', 'ready_for_approval', 
 export function DecisionPanel({ d, onChanged }: { d: TenderDetail; onChanged: () => void }) {
   const t = d.tender;
   const canReview = useCan('reviewer');
+  const guest = useIsGuest();
   const me = useSession().data;
   const [dialog, setDialog] = useState<TeamStatus | null>(null);
   const [conflict, setConflict] = useState<{ message: string; teamStatus?: string; by?: string | null } | null>(null);
@@ -98,7 +99,9 @@ export function DecisionPanel({ d, onChanged }: { d: TenderDetail; onChanged: ()
 
       {!canReview && (
         <Notice tone="neutral" icon="info">
-          Members can view, comment and work on assigned checklist items. A reviewer changes the tender status.
+          {guest
+            ? 'Read-only guest view. The team decides on each tender here: interested, preparing, approved or skipped.'
+            : 'Members can view, comment and work on assigned checklist items. A reviewer changes the tender status.'}
         </Notice>
       )}
 

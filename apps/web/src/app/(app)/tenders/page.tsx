@@ -90,6 +90,7 @@ function TendersInner() {
   const [showFilters, setShowFilters] = useState(false);
   const [bulk, setBulk] = useState<'assign' | 'skip' | null>(null);
   const canReview = useCan('reviewer');
+  const canAct = useCan('member');
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -141,20 +142,24 @@ function TendersInner() {
         description="Every tender collected, with its score, eligibility and where the team stands."
         actions={
           <>
-            <a
-              href={`/api/tenders/export.csv${query}`}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 text-sm font-medium hover:bg-sunken"
-            >
-              <Icon name="download" size={15} />
-              Export CSV
-            </a>
-            <Link
-              href="/add"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-ink px-3.5 text-sm font-medium text-white hover:bg-ink-2"
-            >
-              <Icon name="plus" size={15} />
-              Add tender
-            </Link>
+            {canAct && (
+              <>
+                <a
+                  href={`/api/tenders/export.csv${query}`}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 text-sm font-medium hover:bg-sunken"
+                >
+                  <Icon name="download" size={15} />
+                  Export CSV
+                </a>
+                <Link
+                  href="/add"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-ink px-3.5 text-sm font-medium text-white hover:bg-ink-2"
+                >
+                  <Icon name="plus" size={15} />
+                  Add tender
+                </Link>
+              </>
+            )}
           </>
         }
       />

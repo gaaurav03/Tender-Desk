@@ -16,9 +16,15 @@ export function useSession() {
   return v;
 }
 
-const RANK: Record<Role, number> = { member: 1, reviewer: 2, admin: 3 };
-/** Interface hint only; the API checks roles on every request. */
+const RANK: Record<Role | 'guest', number> = { guest: 0, member: 1, reviewer: 2, admin: 3 };
+/** Interface hint only; the API checks roles on every request. A guest can do nothing that needs a role. */
 export function useCan(need: Role) {
   const s = useSession();
   return !!s.data && RANK[s.data.user.role] >= RANK[need];
+}
+
+/** A visitor in the read-only guest view. */
+export function useIsGuest() {
+  const s = useSession();
+  return s.data?.user.role === 'guest';
 }

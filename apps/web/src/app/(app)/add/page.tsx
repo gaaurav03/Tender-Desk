@@ -1,5 +1,6 @@
 'use client';
 
+import { NotForGuests } from '@/components/guest';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -38,6 +39,14 @@ interface Similar {
 }
 
 export default function AddTenderPage() {
+  return (
+    <NotForGuests what="Adding a tender">
+      <AddTenderPageInner />
+    </NotForGuests>
+  );
+}
+
+function AddTenderPageInner() {
   const router = useRouter();
   const toast = useToast();
   const [form, setForm] = useState({

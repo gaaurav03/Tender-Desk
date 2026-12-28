@@ -4,7 +4,8 @@ export type AlertLevel = 'instant' | 'closing_soon' | 'digest' | 'dashboard';
 export type Eligibility = 'pass' | 'pass_relaxation' | 'fail' | 'unknown';
 
 export interface Me {
-  user: { id: string; name: string; email: string; phone: string | null; role: Role };
+  /** A guest has no email or phone, and the role 'guest' (D-013). */
+  user: { id: string; name: string; email?: string; phone?: string | null; role: Role | 'guest' };
   badges: { review: number; failingSources: number };
   workerSeenAt: string | null;
 }

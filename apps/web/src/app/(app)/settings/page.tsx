@@ -1,5 +1,6 @@
 'use client';
 
+import { NotForGuests } from '@/components/guest';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -39,6 +40,14 @@ import type { UserLite } from '@/lib/types';
 type Tab = 'profile' | 'rules' | 'alerts' | 'users' | 'system';
 
 export default function SettingsPage() {
+  return (
+    <NotForGuests what="Settings">
+      <SettingsPageInner />
+    </NotForGuests>
+  );
+}
+
+function SettingsPageInner() {
   const isAdmin = useCan('admin');
   const [tab, setTab] = useState<Tab>('profile');
   if (!isAdmin)
