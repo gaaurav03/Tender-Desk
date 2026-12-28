@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { env } from '@tf/config';
 import { DomainError } from '@tf/core';
 import { audit, db } from '@tf/db';
-import { CurrentUser, MinRole, parse, type SessionUser } from './http';
+import { AllowGuest, CurrentViewer, MinRole, parse, type Viewer } from './http';
 
 /**
  * Demo controls for the sample portal server: publish a bid, break or fix a portal, issue a change notice.
@@ -58,15 +58,22 @@ const Action = z.discriminatedUnion('action', [
 @Controller()
 @MinRole('admin')
 export class DemoController {
+  @AllowGuest()
   @Get('demo/portal')
   async state() {
     const s = await control('state');
     return { scenario: s.scenario, queued: s.queued, statePortals: s.statePortals };
   }
 
+  @AllowGuest('sample-portal')
   @Post('demo/portal')
-  async act(@Body() body: unknown, @CurrentUser() user: SessionUser) {
+  async act(@Body() body: unknown, @CurrentViewer() viewer: Viewer) {
     const b = parse(Action, body);
+    // A guest may only publish held-back sample tenders. Breaking a portal or moving a date would change the
+    // demo for everyone else looking at it.
+    if (viewer.role === 'guest' && b.action !== 'publish' && b.action !== 'publish-state') {
+      throw new DomainError('GUEST', 'Guests can publish sample tenders only. Sign in for the failure drills.', 403);
+    }
     const result =
       b.action === 'publish'
         ? await control('publish', {})
@@ -76,7 +83,7 @@ export class DemoController {
             ? await control('scenario', { portal: b.portal, mode: b.mode })
             : await control('corrigendum', { bid: b.bid, shiftHours: b.shiftHours });
     await audit(db(), {
-      userId: user.id,
+      userId: viewer.role === 'guest' ? null : viewer.id,
       action: `demo.${b.action}`,
       recordType: 'sample_portal',
       recordId: 'sample',

@@ -43,6 +43,13 @@ export class WebhookController {
  * The WhatsApp simulator. Outgoing messages are the real message rows the system queued and "sent";
  * replies are posted, signed, to the real webhook above, so they take exactly the production path.
  */
+/** Personal data (messages, emails) is shown only to its owner and to admins (S-01, S-02). */
+function ownOrAdmin(user: SessionUser, userId: string) {
+  if (userId !== user.id && user.role !== 'admin') {
+    throw new DomainError('FORBIDDEN', 'You can see only your own messages', 403);
+  }
+}
+
 @Controller('simulator')
 export class SimulatorController {
   @Get('threads')
@@ -52,16 +59,18 @@ export class SimulatorController {
       `select u.id, u.name, u.role, u.phone, u.active, u.whatsapp_opted_out_at,
         (select max(created_at) from messages m where m.recipient_id = u.id and m.channel = 'whatsapp') as last_at,
         (select count(*)::int from messages m where m.recipient_id = u.id and m.channel = 'whatsapp' and m.state in ('delivered','accepted') and m.created_at > now() - interval '1 day') as unread
-      from users u where u.phone is not null order by u.id = $1 desc, u.name`,
-      [user.id],
+      from users u where u.phone is not null and ($2 or u.id = $1) order by u.id = $1 desc, u.name`,
+      // Each person sees only their own thread; admins can look at everyone's, read-only (S-01).
+      [user.id, user.role === 'admin'],
     );
     const s = await getSettings();
     return { users, mode: env().WHATSAPP_MODE, outage: s.whatsapp.simulateOutage };
   }
 
   @Get('messages')
-  async messages(@Query('userId') userId: string) {
+  async messages(@Query('userId') userId: string, @CurrentUser() user: SessionUser) {
     const id = parse(z.string().uuid(), userId);
+    ownOrAdmin(user, id);
     const u = await one<{ phone: string | null }>(db(), 'select phone from users where id = $1', [id]);
     if (!u) throw new DomainError('NOT_FOUND', 'User not found', 404);
     const outgoing = await q(
@@ -78,11 +87,12 @@ export class SimulatorController {
   }
 
   @Post('reply')
-  async reply(@Body() body: unknown, @Req() req: Request) {
+  async reply(@Body() body: unknown, @Req() req: Request, @CurrentUser() user: SessionUser) {
     const b = parse(
       z
         .object({
-          userId: z.string().uuid(),
+          // Older dashboards sent the person to reply as. A reply always comes from the signed-in person.
+          userId: z.string().uuid().optional(),
           buttonId: z.string().max(200).optional(),
           text: z.string().trim().max(1000).optional(),
           contextMessageId: z.string().max(200).optional(),
@@ -91,13 +101,18 @@ export class SimulatorController {
         .refine((v) => v.buttonId || v.text, 'Type a message or press a button'),
       body,
     );
-    const u = await one<{ phone: string | null }>(db(), 'select phone from users where id = $1', [b.userId]);
+    if (b.userId && b.userId !== user.id) throw new DomainError('FORBIDDEN', 'You can reply only as yourself', 403);
+    const u = await one<{ phone: string | null }>(db(), 'select phone from users where id = $1', [user.id]);
     if (!u?.phone) throw new DomainError('NO_PHONE', 'This person has no WhatsApp number', 422);
+    // A button press answers one of your own messages, never someone else's.
     const context = b.contextMessageId
-      ? await one<{ provider_id: string | null }>(db(), 'select provider_id from messages where id = $1', [
-          b.contextMessageId,
-        ])
+      ? await one<{ provider_id: string | null }>(
+          db(),
+          'select provider_id from messages where id = $1 and recipient_id = $2',
+          [b.contextMessageId, user.id],
+        )
       : null;
+    if (b.contextMessageId && !context) throw new DomainError('NOT_FOUND', 'That message is not in your thread', 404);
     const payload = buildWebhookPayload({
       from: u.phone,
       id: `wamid.SIMIN.${randomUUID()}`,
@@ -146,8 +161,9 @@ export class SimulatorController {
   }
 
   @Get('email')
-  async email(@Query('userId') userId: string) {
+  async email(@Query('userId') userId: string, @CurrentUser() user: SessionUser) {
     const id = parse(z.string().uuid(), userId);
+    ownOrAdmin(user, id);
     return q(
       db(),
       `select id, type, body, state, created_at, fallback_of from messages where recipient_id = $1 and channel = 'email' order by created_at desc limit 50`,

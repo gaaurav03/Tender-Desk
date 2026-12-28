@@ -4,7 +4,8 @@ export type AlertLevel = 'instant' | 'closing_soon' | 'digest' | 'dashboard';
 export type Eligibility = 'pass' | 'pass_relaxation' | 'fail' | 'unknown';
 
 export interface Me {
-  user: { id: string; name: string; email: string; phone: string | null; role: Role };
+  /** A guest has no email or phone, and the role 'guest' (D-013). */
+  user: { id: string; name: string; email?: string; phone?: string | null; role: Role | 'guest' };
   badges: { review: number; failingSources: number };
   workerSeenAt: string | null;
 }
@@ -208,11 +209,16 @@ export interface ChecklistItem {
   due_at: string | null;
 }
 
+/** What every signed-in person may see about a colleague: enough to assign work. */
 export interface UserLite {
   id: string;
   name: string;
-  email: string;
   role: Role;
+  /** Admins also get inactive people; everyone else gets only active ones, without this field. */
   active?: boolean;
-  phone?: string | null;
+}
+
+/** The development person picker's list (only while demo sign-in is on). */
+export interface PickerUser extends UserLite {
+  email: string;
 }

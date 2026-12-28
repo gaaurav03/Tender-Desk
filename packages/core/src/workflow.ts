@@ -416,6 +416,11 @@ export async function deactivateUser(actor: Actor, userId: string) {
     if (!u) throw new DomainError('NOT_FOUND', 'User not found', 404);
     if (u.id === actor.id) throw new DomainError('SELF', 'You cannot deactivate yourself', 422);
     await c.query('update users set active = false where id = $1', [userId]);
+    // Their sessions end now, not when the cookie expires.
+    await c.query(
+      `update sessions set revoked_at = now(), revoked_reason = 'user_removed' where user_id = $1 and revoked_at is null`,
+      [userId],
+    );
     const open = await q<{ id: string; title: string }>(
       c,
       `select id, title from tenders where assignee_id = $1 and team_status not in ('submitted','won','lost','skipped','missed')`,

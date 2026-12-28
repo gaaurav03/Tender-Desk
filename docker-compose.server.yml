@@ -1,6 +1,9 @@
-# Run the whole demo on one server (for example a free Oracle Cloud VM):
-#   SESSION_SECRET=<32+ random characters> WEB_URL=http://<server-ip> docker compose -f docker-compose.server.yml up -d --build
-# The dashboard is served on port 80. Data and documents live in Docker volumes and survive restarts.
+# Run the whole demo on one server (for example a free Oracle Cloud VM). Point a domain name at the server, then:
+#   DOMAIN=tenders.example.com SESSION_SECRET=<32+ random characters> \
+#     docker compose -f docker-compose.server.yml up -d --build
+# Caddy serves the dashboard on https (port 443) with a free certificate it renews itself. Sign-in cookies are
+# https-only, so the app refuses to start in production on plain http (C-10). Data lives in Docker volumes.
+# Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET for Google sign-in, GUEST_ACCESS=true for a read-only guest view.
 services:
   postgres:
     image: postgres:16-alpine
@@ -26,14 +29,31 @@ services:
     environment:
       DATABASE_URL: postgres://tender:tender@postgres:5432/tender_finder
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET to 32+ random characters}
-      WEB_URL: ${WEB_URL:-http://localhost}
-      DEMO_SIGN_IN: 'true' # person-picker sign-in; company SSO is not set up
+      WEB_URL: https://${DOMAIN:?Set DOMAIN to the name that points at this server}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GUEST_ACCESS: ${GUEST_ACCESS:-false}
       PORT: '3000'
-    ports:
-      - '${HTTP_PORT:-80}:3000'
+    expose:
+      - '3000' # reached only through Caddy
     volumes:
       - appdata:/app/var # downloaded documents and raw pages
+
+  caddy:
+    image: caddy:2-alpine
+    restart: always
+    depends_on:
+      - app
+    environment:
+      DOMAIN: ${DOMAIN}
+    command: caddy reverse-proxy --from ${DOMAIN} --to app:3000
+    ports:
+      - '80:80' # Caddy answers here only to send people to https and to get the certificate
+      - '443:443'
+    volumes:
+      - caddydata:/data
 
 volumes:
   pgdata:
   appdata:
+  caddydata:

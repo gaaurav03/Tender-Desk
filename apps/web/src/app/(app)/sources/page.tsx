@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { formatIST } from '@tf/domain';
 import { Icon } from '@/components/icons';
-import { useCan } from '@/components/session';
+import { useCan, useIsGuest } from '@/components/session';
 import {
   Badge,
   Button,
@@ -88,6 +88,7 @@ const CAPTCHA_PORTALS = [
 export default function SourcesPage() {
   const data = useApi<Data>('/sources', { refreshMs: 15_000 });
   const isAdmin = useCan('admin');
+  const guest = useIsGuest();
   const { busy, run } = useAction();
   const [dialog, setDialog] = useState<{ kind: 'pause' | 'resume' | 'policy'; source: Source } | null>(null);
   const [reason, setReason] = useState('');
@@ -133,7 +134,9 @@ export default function SourcesPage() {
       )}
 
       <div className="space-y-5">
-        {isAdmin && <DemoControls onDone={() => setTimeout(() => void data.reload(), 4000)} />}
+        {(isAdmin || guest) && (
+          <DemoControls publishOnly={guest} onDone={() => setTimeout(() => void data.reload(), 4000)} />
+        )}
         {portals.map((s) => {
           const allRuns = data.data!.runs.filter((r) => r.source_id === s.id);
           const skipped = allRuns.filter((r) => r.status === 'skipped').length;
@@ -331,7 +334,7 @@ export default function SourcesPage() {
           );
         })}
 
-        {data.data && <SweepCard data={data.data} onDone={data.reload} />}
+        {data.data && !guest && <SweepCard data={data.data} onDone={data.reload} />}
         <Notice tone="neutral" icon="shield" title="Rules for every source">
           Never solve, outsource or bypass a captcha. Never rotate IP addresses to escape a block. If a portal blocks
           us, the connector stops and the admin is alerted. Requests identify the system honestly with a contact
@@ -499,7 +502,8 @@ const MODES = [
  * terminal. They change what the stand-in portals return; the system then reacts exactly as it would
  * to the real thing. Not a product feature.
  */
-function DemoControls({ onDone }: { onDone: () => void }) {
+/** A guest gets the publish column only: drills and date moves would change the demo for everyone (D-013). */
+function DemoControls({ onDone, publishOnly = false }: { onDone: () => void; publishOnly?: boolean }) {
   const st = useApi<PortalState>('/demo/portal', { refreshMs: 15_000 });
   const { busy, run } = useAction();
   const [portal, setPortal] = useState<keyof typeof PORTAL_LABEL>('gem');
@@ -522,7 +526,11 @@ function DemoControls({ onDone }: { onDone: () => void }) {
       <CardHeader
         title="Demo controls: sample portals"
         icon="zap"
-        description="These change what the stand-in portals return. The system then finds, alerts and pauses exactly as it would with the real portals. Admins only."
+        description={
+          publishOnly
+            ? 'Publish a held-back sample tender and watch the system find it, read it and score it within about a minute. Failure drills need an admin.'
+            : 'These change what the stand-in portals return. The system then finds, alerts and pauses exactly as it would with the real portals. Admins only.'
+        }
       />
       {st.error && <ErrorState error={st.error} onRetry={st.reload} compact />}
       {broken.length > 0 && (
@@ -535,7 +543,7 @@ function DemoControls({ onDone }: { onDone: () => void }) {
           . Set it back to Normal, then resume the source above with a reason.
         </div>
       )}
-      <div className="grid gap-px bg-line md:grid-cols-3 [&>*]:min-w-0">
+      <div className={cx('grid gap-px bg-line [&>*]:min-w-0', !publishOnly && 'md:grid-cols-3')}>
         <div className="space-y-2.5 bg-surface px-5 py-4">
           <p className="text-[13.5px] font-medium">Publish a new tender</p>
           <p className="text-[12.5px] text-muted">
@@ -577,87 +585,91 @@ function DemoControls({ onDone }: { onDone: () => void }) {
             ))}
           </div>
         </div>
-        <div className="space-y-2.5 bg-surface px-5 py-4">
-          <p className="text-[13.5px] font-medium">Break or fix a portal</p>
-          <p className="text-[12.5px] text-muted">
-            A captcha or login page pauses the source and alerts the admin. Zero rows or a 503 fails the run without
-            closing any tender.
-          </p>
-          <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
-            <Select aria-label="Portal" value={portal} onChange={(e) => setPortal(e.target.value as typeof portal)}>
-              {(Object.keys(PORTAL_LABEL) as (keyof typeof PORTAL_LABEL)[]).map((p) => (
-                <option key={p} value={p}>
-                  {PORTAL_LABEL[p]}
-                </option>
-              ))}
-            </Select>
-            <Select
-              aria-label="What the portal returns"
-              value={mode}
-              onChange={(e) => setMode(e.target.value as typeof mode)}
-            >
-              {MODES.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <Button
-            size="sm"
-            variant={mode === 'normal' ? 'secondary' : 'danger'}
-            loading={busy === 'scenario'}
-            onClick={() =>
-              send(
-                'scenario',
-                { action: 'scenario', portal, mode },
-                mode === 'normal'
-                  ? `${PORTAL_LABEL[portal]} is back to normal`
-                  : `${PORTAL_LABEL[portal]} now returns: ${MODES.find((m) => m.value === mode)!.label}. Press Run now on it below.`,
-              )
-            }
-          >
-            {mode === 'normal'
-              ? `Set ${PORTAL_LABEL[portal]} back to normal`
-              : `Make ${PORTAL_LABEL[portal]} return this`}
-          </Button>
-        </div>
-        <div className="space-y-2.5 bg-surface px-5 py-4">
-          <p className="text-[13.5px] font-medium">Issue a change notice</p>
-          <p className="text-[12.5px] text-muted">
-            Moves a GeM bid&apos;s closing date. The next check saves a new version, replaces reminders and tells
-            followers.
-          </p>
-          <div className="grid grid-cols-[1fr_96px] gap-2 [&>*]:min-w-0">
-            <Input
-              aria-label="GeM bid number"
-              value={bid}
-              onChange={(e) => setBid(e.target.value)}
-              placeholder="GEM/2026/B/…"
-            />
-            <Select aria-label="Move the closing date" value={shift} onChange={(e) => setShift(e.target.value)}>
-              <option value="48">+2 days</option>
-              <option value="24">+1 day</option>
-              <option value="-24">−1 day</option>
-              <option value="-48">−2 days</option>
-            </Select>
-          </div>
-          <Button
-            size="sm"
-            icon="calendar"
-            loading={busy === 'corrigendum'}
-            disabled={bid.trim().length < 3}
-            onClick={() =>
-              send(
-                'corrigendum',
-                { action: 'corrigendum', bid, shiftHours: Number(shift) },
-                'Change notice issued. The next check picks it up.',
-              )
-            }
-          >
-            Issue change notice
-          </Button>
-        </div>
+        {!publishOnly && (
+          <>
+            <div className="space-y-2.5 bg-surface px-5 py-4">
+              <p className="text-[13.5px] font-medium">Break or fix a portal</p>
+              <p className="text-[12.5px] text-muted">
+                A captcha or login page pauses the source and alerts the admin. Zero rows or a 503 fails the run without
+                closing any tender.
+              </p>
+              <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
+                <Select aria-label="Portal" value={portal} onChange={(e) => setPortal(e.target.value as typeof portal)}>
+                  {(Object.keys(PORTAL_LABEL) as (keyof typeof PORTAL_LABEL)[]).map((p) => (
+                    <option key={p} value={p}>
+                      {PORTAL_LABEL[p]}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  aria-label="What the portal returns"
+                  value={mode}
+                  onChange={(e) => setMode(e.target.value as typeof mode)}
+                >
+                  {MODES.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <Button
+                size="sm"
+                variant={mode === 'normal' ? 'secondary' : 'danger'}
+                loading={busy === 'scenario'}
+                onClick={() =>
+                  send(
+                    'scenario',
+                    { action: 'scenario', portal, mode },
+                    mode === 'normal'
+                      ? `${PORTAL_LABEL[portal]} is back to normal`
+                      : `${PORTAL_LABEL[portal]} now returns: ${MODES.find((m) => m.value === mode)!.label}. Press Run now on it below.`,
+                  )
+                }
+              >
+                {mode === 'normal'
+                  ? `Set ${PORTAL_LABEL[portal]} back to normal`
+                  : `Make ${PORTAL_LABEL[portal]} return this`}
+              </Button>
+            </div>
+            <div className="space-y-2.5 bg-surface px-5 py-4">
+              <p className="text-[13.5px] font-medium">Issue a change notice</p>
+              <p className="text-[12.5px] text-muted">
+                Moves a GeM bid&apos;s closing date. The next check saves a new version, replaces reminders and tells
+                followers.
+              </p>
+              <div className="grid grid-cols-[1fr_96px] gap-2 [&>*]:min-w-0">
+                <Input
+                  aria-label="GeM bid number"
+                  value={bid}
+                  onChange={(e) => setBid(e.target.value)}
+                  placeholder="GEM/2026/B/…"
+                />
+                <Select aria-label="Move the closing date" value={shift} onChange={(e) => setShift(e.target.value)}>
+                  <option value="48">+2 days</option>
+                  <option value="24">+1 day</option>
+                  <option value="-24">−1 day</option>
+                  <option value="-48">−2 days</option>
+                </Select>
+              </div>
+              <Button
+                size="sm"
+                icon="calendar"
+                loading={busy === 'corrigendum'}
+                disabled={bid.trim().length < 3}
+                onClick={() =>
+                  send(
+                    'corrigendum',
+                    { action: 'corrigendum', bid, shiftHours: Number(shift) },
+                    'Change notice issued. The next check picks it up.',
+                  )
+                }
+              >
+                Issue change notice
+              </Button>
+            </div>
+          </>
+        )}
       </div>
     </Card>
   );

@@ -1,5 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query, Res } from '@nestjs/common';
-import type { Response } from 'express';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import {
   accuracyReport,
@@ -27,73 +26,11 @@ import {
   targetsReport,
   type Settings,
 } from '@tf/core';
-import { demoSignIn } from '@tf/config';
 import { audit, db, one, q, tx } from '@tf/db';
-import type { CompanyProfileData, RulesConfig } from '@tf/domain';
-import { CurrentUser, MinRole, parse, Public, SESSION_COOKIE, sessionCookie, type SessionUser } from './http';
+import type { CompanyProfileData, Role, RulesConfig } from '@tf/domain';
+import { AllowGuest, CurrentUser, CurrentViewer, MinRole, parse, type SessionUser, type Viewer } from './http';
+import { revokeUserSessions } from './sessions';
 import { sourceHealth } from './queries';
-
-@Controller()
-export class AuthController {
-  /** Development sign-in: pick an invited user. Production uses company SSO with two-step verification. */
-  @Public()
-  @Get('auth/users')
-  async signInUsers() {
-    return q(
-      db(),
-      `select id, name, email, role from users where active order by case role when 'admin' then 1 when 'reviewer' then 2 else 3 end, name`,
-    );
-  }
-
-  @Public()
-  @Post('auth/dev-login')
-  async devLogin(@Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    if (!demoSignIn()) throw new DomainError('DISABLED', 'Demo sign-in is off. Use company sign-in.', 403);
-    const b = parse(z.object({ email: z.string().email() }), body);
-    const u = await one<{ id: string }>(db(), 'select id from users where lower(email) = lower($1) and active', [
-      b.email,
-    ]);
-    // Only invited users can enter.
-    if (!u) throw new DomainError('NOT_INVITED', 'This email is not invited. Ask an admin.', 403);
-    const c = sessionCookie(u.id);
-    res.cookie(c.name, c.value, {
-      httpOnly: true,
-      sameSite: 'lax',
-      maxAge: c.maxAge,
-      path: '/',
-      secure: process.env.NODE_ENV === 'production',
-    });
-    await audit(db(), { userId: u.id, action: 'auth.sign_in', recordType: 'user', recordId: u.id });
-    return { ok: true };
-  }
-
-  @Public()
-  @Post('auth/logout')
-  logout(@Res({ passthrough: true }) res: Response) {
-    res.clearCookie(SESSION_COOKIE, { path: '/' });
-    return { ok: true };
-  }
-
-  @Get('me')
-  async me(@CurrentUser() user: SessionUser) {
-    const failing = (await sourceHealth()).filter((s) => s.health === 'failing').length;
-    const review = (await one<{ n: number }>(db(), `select count(*)::int as n from review_items where state = 'open'`))!
-      .n;
-    const heartbeat = await one<{ value: { worker: string } }>(
-      db(),
-      `select value from settings where key = 'heartbeat'`,
-    );
-    return { user, badges: { review, failingSources: failing }, workerSeenAt: heartbeat?.value.worker ?? null };
-  }
-
-  @Get('users')
-  async users() {
-    return q(
-      db(),
-      `select id, name, email, phone, role, active, quiet_start, quiet_end, whatsapp_consent, whatsapp_opted_out_at, alert_prefs from users order by active desc, name`,
-    );
-  }
-}
 
 const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2027-03-31');
 const Registration = z.object({
@@ -137,6 +74,7 @@ const Profile = z
 export class AdminController {
   // ---------- sources ----------
 
+  @AllowGuest()
   @Get('sources')
   @MinRole('member')
   async sources() {
@@ -459,22 +397,54 @@ export class AdminController {
     if (b.active === false) return deactivateUser(user, id);
     if (id === user.id && b.role && b.role !== 'admin')
       throw new DomainError('SELF', 'You cannot remove your own admin role', 422);
-    await db().query(
-      `update users set role = coalesce($2, role), phone = case when $3 then $4 else phone end, quiet_start = coalesce($5, quiet_start), quiet_end = coalesce($6, quiet_end),
+    await tx(async (c) => {
+      const before = await one<{ role: Role }>(c, 'select role from users where id = $1 for update', [id]);
+      if (!before) throw new DomainError('NOT_FOUND', 'User not found', 404);
+      await c.query(
+        `update users set role = coalesce($2, role), phone = case when $3 then $4 else phone end, quiet_start = coalesce($5, quiet_start), quiet_end = coalesce($6, quiet_end),
          whatsapp_consent = coalesce($7, whatsapp_consent), whatsapp_opted_out_at = case when $7 then null else whatsapp_opted_out_at end, active = coalesce($8, active) where id = $1`,
-      [
-        id,
-        b.role ?? null,
-        b.phone !== undefined,
-        b.phone ?? null,
-        b.quietStart ?? null,
-        b.quietEnd ?? null,
-        b.whatsappConsent ?? null,
-        b.active ?? null,
-      ],
-    );
-    await audit(db(), { userId: user.id, action: 'user.update', recordType: 'user', recordId: id, after: b });
+        [
+          id,
+          b.role ?? null,
+          b.phone !== undefined,
+          b.phone ?? null,
+          b.quietStart ?? null,
+          b.quietEnd ?? null,
+          b.whatsappConsent ?? null,
+          b.active ?? null,
+        ],
+      );
+      // A new role takes effect at once: the person signs in again and gets it.
+      const ended = b.role && b.role !== before.role ? await revokeUserSessions(c, id, 'role_changed') : 0;
+      await audit(c, {
+        userId: user.id,
+        action: 'user.update',
+        recordType: 'user',
+        recordId: id,
+        before,
+        after: { ...b, sessionsEnded: ended },
+      });
+    });
     return { ok: true };
+  }
+
+  /** Sign a person out everywhere, for example after a lost phone. */
+  @Post('users/:id/sign-out')
+  async signOutUser(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: SessionUser) {
+    const target = await one<{ id: string }>(db(), 'select id from users where id = $1', [id]);
+    if (!target) throw new DomainError('NOT_FOUND', 'User not found', 404);
+    const ended = await tx(async (c) => {
+      const n = await revokeUserSessions(c, id, 'signed_out_by_admin');
+      await audit(c, {
+        userId: user.id,
+        action: 'user.sign_out_everywhere',
+        recordType: 'user',
+        recordId: id,
+        after: { sessionsEnded: n },
+      });
+      return n;
+    });
+    return { sessionsEnded: ended };
   }
 
   // ---------- jobs ----------
@@ -501,9 +471,10 @@ export class AdminController {
 
   // ---------- reports (PRD §14 phase 3) and the weekly feedback review (PRD §7) ----------
 
+  @AllowGuest()
   @Get('reports')
   @MinRole('reviewer')
-  async reports(@Query('days') daysRaw?: string) {
+  async reports(@CurrentViewer() viewer: Viewer, @Query('days') daysRaw?: string) {
     const days = Math.min(365, Math.max(7, Number(daysRaw) || 30));
     const [feedback, sources, skips, results, accuracy] = await Promise.all([
       feedbackReview(daysRaw ? days : 7), // the review is weekly unless a period is chosen
@@ -512,10 +483,13 @@ export class AdminController {
       resultsReport(days),
       accuracyReport(8),
     ]);
-    return { days, feedback, sources, skips, results, accuracy };
+    // Team notes stay inside the team: a guest sees the counts, not what people wrote (D-013).
+    const shown = viewer.role === 'guest' ? withoutNotes(feedback) : feedback;
+    return { days, feedback: shown, sources, skips, results, accuracy };
   }
 
   /** PRD §1 targets, measured the way the PRD says, and the §12 monitoring list. */
+  @AllowGuest()
   @Get('reports/targets')
   @MinRole('reviewer')
   async targets() {
@@ -598,4 +572,9 @@ function validRules(body: unknown): RulesConfig {
     body,
   );
   return r as unknown as RulesConfig;
+}
+
+/** Blanks every free-text `reason` in a report, at any depth. */
+function withoutNotes<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value, (k, v: unknown) => (k === 'reason' ? null : v))) as T;
 }

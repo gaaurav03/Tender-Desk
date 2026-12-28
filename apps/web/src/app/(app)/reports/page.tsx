@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { TEAM_STATUS_LABEL, WORK_TYPE_LABEL } from '@tf/domain';
 import { Icon } from '@/components/icons';
-import { useCan } from '@/components/session';
+import { useCan, useIsGuest } from '@/components/session';
 import {
   Badge,
   Button,
@@ -99,9 +99,11 @@ function Reports() {
   const search = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const tab: Tab = (TABS as readonly string[]).includes(search.get('tab') ?? '')
-    ? (search.get('tab') as Tab)
-    : 'targets';
+  const guest = useIsGuest();
+  const asked = search.get('tab') ?? '';
+  // The recall sample is labelling work for the team; a guest sees its result on Targets.
+  const tab: Tab =
+    (TABS as readonly string[]).includes(asked) && !(guest && asked === 'recall') ? (asked as Tab) : 'targets';
   const ownData = tab === 'targets' || tab === 'recall'; // these two load their own data
   const period = (PERIODS as readonly string[]).includes(search.get('days') ?? '')
     ? (search.get('days') as (typeof PERIODS)[number])
@@ -147,7 +149,7 @@ function Reports() {
             onChange={(t) => set('tab', t === 'targets' ? null : t)}
             tabs={[
               { value: 'targets', label: 'Targets' },
-              { value: 'recall', label: 'Recall sample' },
+              ...(guest ? [] : [{ value: 'recall' as const, label: 'Recall sample' }]),
               { value: 'feedback', label: 'Feedback review' },
               { value: 'sources', label: 'Sources' },
               { value: 'outcomes', label: 'Skips and results' },
@@ -165,7 +167,7 @@ function Reports() {
         )}
       </div>
 
-      {tab === 'targets' && <TargetsTab onOpenRecall={() => set('tab', 'recall')} />}
+      {tab === 'targets' && <TargetsTab onOpenRecall={guest ? undefined : () => set('tab', 'recall')} />}
       {tab === 'recall' && <RecallTab />}
       {!ownData && d.error && !d.data && (
         <Card>

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatIST, SCORABLE_WORK_TYPES, WORK_TYPE_LABEL, type WorkType } from '@tf/domain';
-import { useCan } from '@/components/session';
+import { useCan, useIsGuest } from '@/components/session';
 import { Closing, Money } from '@/components/tender-bits';
 import {
   Badge,
@@ -72,6 +72,7 @@ const KIND: Record<Item['kind'], { label: string; tone: Tone; help: string }> = 
 export default function ReviewPage() {
   const q = useApi<{ items: Item[] }>('/review-queue', { refreshMs: 30_000 });
   const canReview = useCan('reviewer');
+  const guest = useIsGuest();
   const router = useRouter();
   const [index, setIndex] = useState(0);
   const [workType, setWorkType] = useState<WorkType>('custom_build');
@@ -137,6 +138,7 @@ export default function ReviewPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [current, items.length, resolve, router]);
 
+  if (guest) return <ReadOnlyQueue items={items} loading={q.loading} />;
   if (!canReview) {
     return (
       <>
@@ -343,6 +345,49 @@ export default function ReviewPage() {
           </Card>
         </div>
       )}
+    </>
+  );
+}
+
+/** The queue as a guest sees it: what needs a person and why, without the buttons that resolve it (D-013). */
+function ReadOnlyQueue({ items, loading }: { items: Item[]; loading: boolean }) {
+  return (
+    <>
+      <PageHeader
+        title="Review queue"
+        description="Tenders the system will not decide alone: unsure work types, unreadable documents, conflicting facts and possible duplicates. A reviewer resolves each one."
+      />
+      <Card>
+        {loading && !items.length ? (
+          <LoadingRows rows={4} />
+        ) : !items.length ? (
+          <EmptyState icon="inbox" title="Nothing waiting">
+            Every tender has been decided or checked.
+          </EmptyState>
+        ) : (
+          <ul className="divide-y divide-line">
+            {items.map((i) => (
+              <li key={i.id} className="flex flex-col gap-1.5 px-5 py-3.5 sm:flex-row sm:items-center sm:gap-4">
+                <div className="min-w-0 flex-1">
+                  <Link
+                    href={`/tenders/${i.tender_id}`}
+                    className="block truncate text-[14px] font-medium hover:underline"
+                  >
+                    {i.title}
+                  </Link>
+                  <p className="mt-0.5 truncate text-[12.5px] text-muted">
+                    {i.buyer} · {KIND[i.kind].help}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  <Badge tone={KIND[i.kind].tone}>{KIND[i.kind].label}</Badge>
+                  <Closing at={i.closing_at} timeStated={i.closing_time_stated} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
     </>
   );
 }

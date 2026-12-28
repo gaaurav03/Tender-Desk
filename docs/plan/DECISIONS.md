@@ -88,6 +88,10 @@ Format: **context** (what forced a choice), **decision**, **consequences** (what
 - **Decision:** OpenID Connect with Google; only invited emails become users. Visitors can enter as Guest: read-only,
   no personal data. The picker stays for local development and tests only and is refused in production.
 - **Consequences:** the owner creates a free Google OAuth client and invites reviewers who need to try admin actions.
+- **Refinement (phase 1):** guest access is a setting, off by default and on for the hosted demo. Guests may also
+  publish held-back sample tenders on the stand-in portal (nothing else changes), because watching a tender go
+  through the pipeline is the point of the demo. The cost is that visitors share one demo; the held-back list is
+  short, so a guest cannot flood it, and drills that break a portal stay with signed-in admins.
 
 ### D-014: The labelled evaluation set is built from the sample data and says so
 - **Context:** accuracy had no proof (T-03). The PRD's 300 tenders and 100 PDFs need real tenders and the team's time.

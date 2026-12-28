@@ -96,7 +96,7 @@ const VERDICT: Record<Verdict, { label: string; tone: 'ok' | 'bad' | 'neutral' }
 const atLeast = (x: number | null, target: number, n: number): Verdict =>
   x === null || n === 0 ? 'no_data' : x >= target ? 'met' : 'missed';
 
-export function TargetsTab({ onOpenRecall }: { onOpenRecall: () => void }) {
+export function TargetsTab({ onOpenRecall }: { onOpenRecall?: () => void }) {
   const d = useApi<Targets>('/reports/targets', { refreshMs: 60_000 });
   if (d.error && !d.data)
     return (
@@ -170,9 +170,11 @@ export function TargetsTab({ onOpenRecall }: { onOpenRecall: () => void }) {
       how: (
         <>
           Weekly sample of up to 200 raw listings, labelled blind. The review queue counts as caught.{' '}
-          <button className="font-medium text-brand underline-offset-2 hover:underline" onClick={onOpenRecall}>
-            Open the sample
-          </button>
+          {onOpenRecall && (
+            <button className="font-medium text-brand underline-offset-2 hover:underline" onClick={onOpenRecall}>
+              Open the sample
+            </button>
+          )}
         </>
       ),
     },

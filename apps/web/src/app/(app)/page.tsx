@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { formatIST, WORK_TYPE_LABEL, type TeamStatus, type WorkType } from '@tf/domain';
 import { Icon } from '@/components/icons';
-import { useSession } from '@/components/session';
+import { useCan, useSession } from '@/components/session';
 import { Closing, Money, ScoreRing, TeamStatusBadge } from '@/components/tender-bits';
 import {
   Badge,
@@ -80,6 +80,7 @@ function greeting() {
 export default function HomePage() {
   const home = useApi<Home>('/home', { refreshMs: 30_000 });
   const me = useSession().data;
+  const canAct = useCan('member');
   const d = home.data;
   const failing = d?.sources.filter((s) => s.health === 'failing') ?? [];
 
@@ -91,9 +92,11 @@ export default function HomePage() {
         description="What is new, what needs a decision, and what is about to close."
         actions={
           <>
-            <ButtonLink href="/add" icon="plus">
-              Add tender
-            </ButtonLink>
+            {canAct && (
+              <ButtonLink href="/add" icon="plus">
+                Add tender
+              </ButtonLink>
+            )}
             <ButtonLink href="/tenders" variant="primary" icon="list">
               All tenders
             </ButtonLink>
