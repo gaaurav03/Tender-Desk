@@ -39,6 +39,13 @@ const edge = spawn(
   { stdio: 'ignore' },
 );
 
+/** Runs in the page with `this` = document: clicks the first button or link whose text contains `text`. */
+const CLICK_BY_TEXT = `function (text) {
+  const el = [...this.querySelectorAll('button, a')].find((b) => b.textContent.trim().includes(text));
+  if (!el) return false;
+  el.click();
+  return true;
+}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function pageSocket() {
   for (let i = 0; i < 100; i++) {
@@ -89,8 +96,12 @@ try {
       await send('Page.navigate', { url: BASE + arg });
       await sleep(2500);
     } else if (kind === 'click') {
-      const r = await send('Runtime.evaluate', {
-        expression: `(() => { const el = [...document.querySelectorAll('button, a')].find((b) => b.textContent.trim().includes(${JSON.stringify(arg)})); if (!el) return false; el.click(); return true; })()`,
+      // The button text goes in as an argument, never into the code, so no text can change what runs.
+      const { result: doc } = await send('Runtime.evaluate', { expression: 'document' });
+      const r = await send('Runtime.callFunctionOn', {
+        objectId: doc.objectId,
+        functionDeclaration: CLICK_BY_TEXT,
+        arguments: [{ value: arg }],
         returnByValue: true,
       });
       if (!r.result.value) throw new Error(`no button or link with the text "${arg}"`);
