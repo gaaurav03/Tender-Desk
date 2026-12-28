@@ -19,9 +19,10 @@ export class WebhookController {
     @Query('hub.challenge') challenge: string,
     @Res() res: Response,
   ) {
-    // Answer with the challenge as plain text, and only when it looks like Meta's (never echo arbitrary input as HTML).
-    if (mode === 'subscribe' && token === env().WHATSAPP_VERIFY_TOKEN && /^[\w.-]{1,200}$/.test(challenge ?? ''))
-      return res.status(200).type('text/plain').send(challenge);
+    // Meta sends an integer challenge. Answer with the parsed number as plain text, so no input is echoed back.
+    const n = /^\d{1,30}$/.test(challenge ?? '') ? BigInt(challenge) : null;
+    if (mode === 'subscribe' && token === env().WHATSAPP_VERIFY_TOKEN && n !== null)
+      return res.status(200).type('text/plain').send(n.toString());
     return res.status(403).send('Forbidden');
   }
 
