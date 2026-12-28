@@ -1,5 +1,6 @@
 'use client';
 
+import { PersonEditDialog, WhatsAppBadge } from '@/components/person-edit';
 import { NotForGuests } from '@/components/guest';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -1008,6 +1009,7 @@ function UsersTab() {
   const [form, setForm] = useState({ name: '', email: '', phone: '', role: 'member' });
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [confirm, setConfirm] = useState<FullUser | null>(null);
+  const [editing, setEditing] = useState<FullUser | null>(null);
   const update = (u: FullUser, patch: Record<string, unknown>, msg: string) =>
     run(`u:${u.id}`, () => api(`/users/${u.id}`, { method: 'PUT', json: patch }), msg)
       .then(() => users.reload())
@@ -1040,13 +1042,7 @@ function UsersTab() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-[12px]">
-              {u.whatsapp_opted_out_at ? (
-                <Badge tone="warn">Replied STOP</Badge>
-              ) : u.whatsapp_consent ? (
-                <Badge tone="ok">WhatsApp on</Badge>
-              ) : (
-                <Badge>No consent</Badge>
-              )}
+              <WhatsAppBadge p={u} />
               <span className="text-muted">
                 Quiet {u.quiet_start}–{u.quiet_end}
               </span>
@@ -1061,6 +1057,11 @@ function UsersTab() {
                 <option value="reviewer">Reviewer</option>
                 <option value="member">Member</option>
               </Select>
+              {u.active && (
+                <Button size="sm" onClick={() => setEditing(u)}>
+                  Edit
+                </Button>
+              )}
               {u.active ? (
                 <Button size="sm" variant="ghost" disabled={u.id === me?.user.id} onClick={() => setConfirm(u)}>
                   Deactivate
@@ -1107,7 +1108,11 @@ function UsersTab() {
           <Field label="Work email" required error={errs.email}>
             <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </Field>
-          <Field label="WhatsApp number" error={errs.phone} hint="International format, e.g. +919812345678">
+          <Field
+            label="WhatsApp number"
+            error={errs.phone}
+            hint="International format, e.g. +919812345678. WhatsApp stays off until they turn it on in their profile."
+          >
             <Input
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
@@ -1123,6 +1128,12 @@ function UsersTab() {
           </Field>
         </div>
       </Dialog>
+      <PersonEditDialog
+        person={editing}
+        isMe={editing?.id === me?.user.id}
+        onClose={() => setEditing(null)}
+        onSaved={() => void users.reload()}
+      />
       <Dialog
         open={!!confirm}
         onClose={() => setConfirm(null)}

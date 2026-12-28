@@ -11,7 +11,7 @@ import { enterAsGuest, setEnv, signIn, startApi, USERS } from './test-helpers';
  */
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const http = require('../dist/http.js') as typeof import('./http');
-const CONTROLLERS = ['auth', 'tenders', 'admin', 'whatsapp', 'demo'].flatMap((f) =>
+const CONTROLLERS = ['auth', 'tenders', 'admin', 'users', 'whatsapp', 'demo'].flatMap((f) =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   Object.values(require(`../dist/${f}.controller.js`) as Record<string, unknown>).filter(
     (v): v is new () => object => typeof v === 'function',

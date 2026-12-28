@@ -11,6 +11,7 @@ import { AuthGuard, ErrorFilter, requestId } from './http';
 import { DEFAULT_LIMITS, rateLimiter, type RateLimits } from './rate-limit';
 import { DemoController } from './demo.controller';
 import { TendersController } from './tenders.controller';
+import { UsersController } from './users.controller';
 import { SimulatorController, WebhookController } from './whatsapp.controller';
 
 @Module({
@@ -18,6 +19,7 @@ import { SimulatorController, WebhookController } from './whatsapp.controller';
     AuthController,
     TendersController,
     AdminController,
+    UsersController,
     WebhookController,
     SimulatorController,
     DemoController,
