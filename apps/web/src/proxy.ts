@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 /** Server-side gate: no session cookie, no dashboard. The API still checks the session and role on every request. */
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   if (
     pathname.startsWith('/login') ||

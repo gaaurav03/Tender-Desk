@@ -9,3 +9,4 @@ packages/connectors/fixtures
 docs/screenshots
 apps/web/public
 .claude
+apps/web/next-env.d.ts
