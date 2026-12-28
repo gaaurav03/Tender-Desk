@@ -81,6 +81,14 @@ async function databaseIsEmpty() {
 }
 
 try {
+  // Check the settings once, before anything starts, so a bad setting is one clear line, not four crashes.
+  try {
+    const { env } = await import('../packages/config/dist/index.js');
+    env();
+  } catch (e) {
+    console.error(`[start] ${e instanceof Error ? e.message : e}`);
+    process.exit(1);
+  }
   // Migrations first: the sample portal keeps its state in the database on hosts without a lasting disk.
   console.log('[start] Running migrations');
   run('packages/db/dist/migrate.js');

@@ -42,16 +42,18 @@ export function csrfMatches(sessionId: string, sent: string | undefined): boolea
   return expected.length === got.length && timingSafeEqual(expected, got);
 }
 
-const cookieBase = () => ({ sameSite: 'lax' as const, path: '/', secure: env().NODE_ENV === 'production' });
+// Secure whenever the site is served over https. Production refuses plain http (C-10), so there it always is.
+const cookieBase = () => ({ sameSite: 'lax' as const, path: '/', secure: env().WEB_URL.startsWith('https://') });
 
 /** Start a session and set its two cookies: the httpOnly session token and the readable CSRF token. */
 export async function startSession(
   res: Response,
   req: Request,
-  who: { userId: string | null; role: SessionRole; method: SignInMethod },
+  who: { userId: string | null; role: SessionRole; method: SignInMethod; days?: number },
 ): Promise<SessionRow> {
   const token = randomBytes(32).toString('base64url');
-  const expires = new Date(Date.now() + SESSION_DAYS * 86_400_000);
+  const days = who.days ?? SESSION_DAYS;
+  const expires = new Date(Date.now() + days * 86_400_000);
   const row = (await one<SessionRow>(
     db(),
     `insert into sessions (token_hash, user_id, role, method, expires_at, ip, user_agent)
@@ -67,7 +69,7 @@ export async function startSession(
       req.get('user-agent')?.slice(0, 300) ?? null,
     ],
   ))!;
-  const maxAge = SESSION_DAYS * 86_400_000;
+  const maxAge = days * 86_400_000;
   res.cookie(SESSION_COOKIE, token, { ...cookieBase(), httpOnly: true, maxAge });
   res.cookie(CSRF_COOKIE, csrfTokenFor(row.id), { ...cookieBase(), httpOnly: false, maxAge });
   return row;

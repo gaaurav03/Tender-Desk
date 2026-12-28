@@ -16,8 +16,14 @@ services:
         sync: false
       - key: SESSION_SECRET
         generateValue: true
-      - key: DEMO_SIGN_IN # person-picker sign-in; company SSO is not set up
+      # Visitors look around read-only as a guest; invited people use Google sign-in (D-013). Production
+      # refuses DEMO_SIGN_IN, so nobody can pick an admin from a list.
+      - key: GUEST_ACCESS
         value: 'true'
+      - key: GOOGLE_CLIENT_ID # from Google Cloud Console > Credentials (README "Google sign-in")
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
       # Free instances lose their disk on every restart: documents, uploads and the sample portal's own
       # state live in the database instead. Raw portal pages stay on the disk (debugging copies only).
       - key: FILE_STORE

@@ -9,6 +9,9 @@ const flag = (dflt: boolean) =>
     .optional()
     .transform((v) => (v === undefined ? dflt : v === 'true' || v === '1'));
 
+/** An optional text setting where an empty value (`KEY=` in a compose file) means not set. */
+const optionalText = () => z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional());
+
 const Env = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z.string().default('postgres://tender:tender@localhost:5433/tender_finder'),
@@ -17,7 +20,7 @@ const Env = z.object({
     .string()
     .default('http://localhost:3000')
     .transform((u) => u.replace(/\/+$/, '')), // links add their own '/'
-  SESSION_SECRET: z.string().min(16).default('dev-only-session-secret-change-me'),
+  SESSION_SECRET: z.string().min(16).default('dev-only-session-secret-change-me'), // see productionProblems
   STORAGE_DIR: z.string().default('./var/storage'),
   /**
    * Where documents and uploads live. 'db' keeps them in PostgreSQL, for hosts whose disk is wiped on
@@ -50,21 +53,61 @@ const Env = z.object({
   AI_MODEL: z.string().default('claude-sonnet-5-5'),
   /** Speeds up schedules for local demos: the fast check every minute instead of every 5. */
   DEMO_FAST_SCHEDULES: flag(true),
-  /**
-   * The person-picker sign-in. On by default outside production. A hosted demo turns it on explicitly,
-   * because real company SSO (PRD §12) needs the company's Google or Microsoft account.
-   */
+  /** The person-picker sign-in, for local development and tests only. Production refuses it (S-03, D-013). */
   DEMO_SIGN_IN: z.enum(['true', 'false', '1', '0']).optional(),
+  /** Google sign-in (OpenID Connect) for invited people. Off until both are set. */
+  GOOGLE_CLIENT_ID: optionalText(),
+  GOOGLE_CLIENT_SECRET: optionalText(),
+  /** Only accept accounts on this Google Workspace domain, when set (the `hd` claim). */
+  GOOGLE_ALLOWED_DOMAIN: optionalText(),
+  /** Google's endpoints. Tests point them at a stand-in identity provider. */
+  GOOGLE_ISSUER: z.string().url().default('https://accounts.google.com'),
+  GOOGLE_AUTH_URL: z.string().url().default('https://accounts.google.com/o/oauth2/v2/auth'),
+  GOOGLE_TOKEN_URL: z.string().url().default('https://oauth2.googleapis.com/token'),
+  GOOGLE_JWKS_URL: z.string().url().default('https://www.googleapis.com/oauth2/v3/certs'),
+  /** Read-only guest entry for a public demo: no personal data, no actions. Off unless set (D-013). */
+  GUEST_ACCESS: flag(false),
 });
 export type Env = z.infer<typeof Env>;
 
-/** Whether the person-picker sign-in is allowed: explicit setting first, else only outside production. */
+const DEFAULT_SESSION_SECRET = 'dev-only-session-secret-change-me';
+
+/** Whether the person-picker sign-in is allowed. Never in production; elsewhere on unless turned off. */
 export function demoSignIn(e: Env = env()): boolean {
+  if (e.NODE_ENV === 'production') return false;
   if (e.DEMO_SIGN_IN !== undefined) return e.DEMO_SIGN_IN === 'true' || e.DEMO_SIGN_IN === '1';
-  return e.NODE_ENV !== 'production';
+  return true;
+}
+
+/** Settings a production server must not start with (S-03, S-10, C-10). Empty when all is well. */
+export function productionProblems(e: Env): string[] {
+  if (e.NODE_ENV !== 'production') return [];
+  const problems: string[] = [];
+  if (e.DEMO_SIGN_IN === 'true' || e.DEMO_SIGN_IN === '1') {
+    problems.push('DEMO_SIGN_IN is on: anyone could sign in as anyone. Remove it; use Google sign-in or guest access.');
+  }
+  if (e.SESSION_SECRET === DEFAULT_SESSION_SECRET || e.SESSION_SECRET.length < 32) {
+    problems.push('SESSION_SECRET is the development default or shorter than 32 characters.');
+  }
+  if (e.WHATSAPP_APP_SECRET === 'dev-whatsapp-app-secret' && e.WHATSAPP_MODE === 'cloud') {
+    problems.push('WHATSAPP_APP_SECRET is the development default.');
+  }
+  if (Boolean(e.GOOGLE_CLIENT_ID) !== Boolean(e.GOOGLE_CLIENT_SECRET)) {
+    problems.push('Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither.');
+  }
+  if (!e.WEB_URL.startsWith('https://')) problems.push('WEB_URL must be https in production.');
+  return problems;
 }
 
 let cached: Env | null = null;
+/** Reads the settings again on the next env() call. For tests that change process.env. */
+export function resetEnv() {
+  cached = null;
+}
+/** Validates settings without caching them. For tests and the start script. */
+export function parseEnv(source: Record<string, string | undefined>): Env {
+  return Env.parse(source);
+}
 export function env(): Env {
   if (!cached) {
     // Local development reads .env from the repo root (Node 22 built-in). Production uses a secret manager.
@@ -75,6 +118,8 @@ export function env(): Env {
         `Invalid configuration: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`,
       );
     }
+    const problems = productionProblems(parsed.data);
+    if (problems.length) throw new Error(`Refusing to start in production: ${problems.join(' ')}`);
     cached = parsed.data;
   }
   return cached;
