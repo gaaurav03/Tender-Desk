@@ -17,7 +17,7 @@ import { z, type ZodTypeAny } from 'zod';
 import { env } from '@tf/config';
 import { DomainError, type Actor } from '@tf/core';
 import { db, one } from '@tf/db';
-import { findSession, revokeSession, type SessionRow } from './sessions';
+import { CSRF_HEADER, csrfMatches, findSession, revokeSession, type SessionRow } from './sessions';
 import type { Role } from '@tf/domain';
 
 // ---------- request id ----------
@@ -47,16 +47,42 @@ export const Public = () => SetMetadata(PUBLIC_KEY, true);
 const RANK: Record<Role, number> = { member: 1, reviewer: 2, admin: 3 };
 export const atLeast = (have: Role, need: Role) => RANK[have] >= RANK[need];
 
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** The dashboard's own origin. Requests reach the API through the dashboard's /api rewrite, which keeps Origin. */
+export function originAllowed(origin: string | undefined): boolean {
+  if (!origin) return true;
+  try {
+    return new URL(origin).origin === new URL(env().WEB_URL).origin;
+  } catch {
+    return false;
+  }
+}
+
 /** Roles are checked here on every request, not only in the interface (PRD §12). */
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(private reflector: Reflector) {}
   async canActivate(ctx: ExecutionContext) {
     const isPublic = this.reflector.getAllAndOverride<boolean>(PUBLIC_KEY, [ctx.getHandler(), ctx.getClass()]);
-    if (isPublic) return true;
     const req = ctx.switchToHttp().getRequest<Request & { user?: SessionUser; session?: SessionRow }>();
+    const changes = !SAFE_METHODS.has(req.method);
+    // CSRF, part 1: a browser always sends Origin on a cross-site POST. Refuse one from another site, including
+    // on public routes such as sign-in. Server-to-server calls (the WhatsApp webhook) send no Origin.
+    if (changes && !originAllowed(req.get('origin'))) {
+      throw new DomainError('CSRF', 'This request came from another site and was refused.', 403);
+    }
+    if (isPublic) return true;
     const session = await findSession(req);
     if (!session || !session.user_id) throw new DomainError('UNAUTHENTICATED', 'Sign in to continue', 401);
+    // CSRF, part 2: every change carries the session's token in a header, which another site cannot read.
+    if (changes && !csrfMatches(session.id, req.get(CSRF_HEADER))) {
+      throw new DomainError(
+        'CSRF',
+        'Your session token is missing or out of date. Reload the page and try again.',
+        403,
+      );
+    }
     const u = await one<SessionUser & { active: boolean }>(
       db(),
       'select id, name, email, phone, role, active from users where id = $1',

@@ -28,11 +28,18 @@ async function session(email) {
     body: JSON.stringify({ email }),
   });
   if (!r.ok) throw new Error(`sign-in failed for ${email}: ${r.status}`);
-  const cookie = r.headers.get('set-cookie').split(';')[0];
+  // Keep both cookies like a browser, and send the CSRF token on every change.
+  const cookies = r.headers.getSetCookie().map((c) => c.split(';')[0]);
+  const cookie = cookies.join('; ');
+  const csrf = decodeURIComponent((cookies.find((c) => c.startsWith('tf_csrf=')) ?? '').slice('tf_csrf='.length));
   const call = async (method, path, body, form) => {
     const res = await fetch(`${API}${path}`, {
       method,
-      headers: { cookie, ...(body && !form ? { 'content-type': 'application/json' } : {}) },
+      headers: {
+        cookie,
+        ...(method === 'GET' ? {} : { 'x-csrf-token': csrf }),
+        ...(body && !form ? { 'content-type': 'application/json' } : {}),
+      },
       body: form ?? (body ? JSON.stringify(body) : undefined),
     });
     const text = await res.text();

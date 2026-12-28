@@ -15,15 +15,28 @@ export class ApiError extends Error {
   }
 }
 
+/** The session's CSRF token, which the API sets in a readable cookie. Another site cannot read it. */
+function csrfToken(): string {
+  if (typeof document === 'undefined') return '';
+  const m = document.cookie.match(/(?:^|; )tf_csrf=([^;]*)/);
+  return m ? decodeURIComponent(m[1]!) : '';
+}
+
 /** All dashboard calls go through the same-origin /api rewrite, so the session cookie rides along. */
 export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const { json, headers, ...rest } = init;
+  const method = (rest.method ?? 'GET').toUpperCase();
+  const changes = !['GET', 'HEAD', 'OPTIONS'].includes(method);
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       credentials: 'same-origin',
       ...rest,
-      headers: { ...(json !== undefined ? { 'content-type': 'application/json' } : {}), ...headers },
+      headers: {
+        ...(json !== undefined ? { 'content-type': 'application/json' } : {}),
+        ...(changes ? { 'x-csrf-token': csrfToken() } : {}),
+        ...headers,
+      },
       body: json !== undefined ? JSON.stringify(json) : rest.body,
     });
   } catch {
