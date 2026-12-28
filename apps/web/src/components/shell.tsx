@@ -308,6 +308,15 @@ function UserMenu({ me }: { me: Me | undefined }) {
       {open && (
         <div className="absolute bottom-full left-0 right-0 z-40 mb-1 animate-[var(--animate-fade-in)] rounded-xl border border-line bg-surface p-1 shadow-[var(--shadow-pop)] max-lg:bottom-auto max-lg:top-full max-lg:mt-1">
           {me.user.email && <div className="px-2.5 py-2 text-[12px] text-muted">{me.user.email}</div>}
+          {me.user.role !== 'guest' && (
+            <Link
+              href="/profile"
+              className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] hover:bg-sunken"
+            >
+              <Icon name="user" size={14} />
+              My profile
+            </Link>
+          )}
           <Link
             href="/login?switch=1"
             className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] hover:bg-sunken"
