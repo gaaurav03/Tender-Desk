@@ -78,9 +78,13 @@ export class GemSource implements TenderSource {
     const html = page.body.toString('utf8');
     // A captcha or login page often comes back with status 200 (EC-07).
     if (/captcha/i.test(html)) return { ok: false, problem: 'captcha', message: 'The portal returned a captcha page' };
-    if (/<input[^>]+type=["']?password/i.test(html) || /id=["']loginForm/i.test(html))
-      return { ok: false, problem: 'login', message: 'The portal returned a login page' };
+    // Read the page as HTML rather than scanning it with a regex: a pattern like `<input[^>]+type=` backtracks
+    // badly on a long page with no closing `>` (ReDoS).
     const $ = cheerio.load(html);
+    const hasPassword =
+      $('input').filter((_, el) => ($(el).attr('type') ?? '').toLowerCase() === 'password').length > 0;
+    if (hasPassword || $('[id^="loginForm"]').length)
+      return { ok: false, problem: 'login', message: 'The portal returned a login page' };
     if (!$(GEM_SELECTORS.listMarker).length && !$(GEM_SELECTORS.detailMarker).length) {
       return {
         ok: false,
