@@ -3,7 +3,12 @@ import { NextResponse, type NextRequest } from 'next/server';
 /** Server-side gate: no session cookie, no dashboard. The API still checks the session and role on every request. */
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
-  if (pathname.startsWith('/login') || pathname.startsWith('/api') || pathname.startsWith('/_next') || pathname === '/favicon.ico') {
+  if (
+    pathname.startsWith('/login') ||
+    pathname.startsWith('/api') ||
+    pathname.startsWith('/_next') ||
+    pathname === '/favicon.ico'
+  ) {
     return NextResponse.next();
   }
   if (!req.cookies.get('tf_session')) {

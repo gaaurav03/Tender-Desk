@@ -4,5 +4,8 @@
   "private": true,
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "dependencies": {"@tf/domain":"*","@tf/config":"*"}
+  "dependencies": {
+    "@tf/domain": "*",
+    "@tf/config": "*"
+  }
 }

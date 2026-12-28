@@ -2,8 +2,16 @@ import { DAY, HOUR } from './dates';
 import { ACTIVE_PURSUIT, type TeamStatus } from './types';
 
 export type ReminderType =
-  | 'closing_3d' | 'closing_1d' | 'closing_4h' | 'closing_soon'
-  | 'not_approved_1d' | 'prebid_1d' | 'prebid_2h' | 'query_1d' | 'query_2h' | 'no_decision';
+  | 'closing_3d'
+  | 'closing_1d'
+  | 'closing_4h'
+  | 'closing_soon'
+  | 'not_approved_1d'
+  | 'prebid_1d'
+  | 'prebid_2h'
+  | 'query_1d'
+  | 'query_2h'
+  | 'no_decision';
 
 export interface PlannedReminder {
   type: ReminderType;
@@ -12,9 +20,16 @@ export interface PlannedReminder {
 }
 
 export const REMINDER_LABEL: Record<ReminderType, string> = {
-  closing_3d: 'Closes in 3 days', closing_1d: 'Closes in 1 day', closing_4h: 'Closes in 4 hours', closing_soon: 'Closing soon',
-  not_approved_1d: 'Not yet approved, closes in 1 day', prebid_1d: 'Pre-bid meeting tomorrow', prebid_2h: 'Pre-bid meeting in 2 hours',
-  query_1d: 'Question deadline tomorrow', query_2h: 'Question deadline in 2 hours', no_decision: 'No decision yet',
+  closing_3d: 'Closes in 3 days',
+  closing_1d: 'Closes in 1 day',
+  closing_4h: 'Closes in 4 hours',
+  closing_soon: 'Closing soon',
+  not_approved_1d: 'Not yet approved, closes in 1 day',
+  prebid_1d: 'Pre-bid meeting tomorrow',
+  prebid_2h: 'Pre-bid meeting in 2 hours',
+  query_1d: 'Question deadline tomorrow',
+  query_2h: 'Question deadline in 2 hours',
+  no_decision: 'No decision yet',
 };
 
 /**
@@ -46,7 +61,8 @@ export function planReminders(t: {
     if (future.length < closing.length && !t.closingReminderAlreadySent) {
       out.push({ type: 'closing_soon', dueAt: new Date(now), audience: 'assignee_and_admin' });
     }
-    if (t.teamStatus !== 'approved' && c - DAY > now) out.push({ type: 'not_approved_1d', dueAt: new Date(c - DAY), audience: 'admin' });
+    if (t.teamStatus !== 'approved' && c - DAY > now)
+      out.push({ type: 'not_approved_1d', dueAt: new Date(c - DAY), audience: 'admin' });
   }
   for (const [at, d1, h2] of [
     [t.prebidAt, 'prebid_1d', 'prebid_2h'],
@@ -61,7 +77,14 @@ export function planReminders(t: {
 }
 
 /** Unique send key: tender, version, type, recipient, plus the slot (due time) so two reminders of a type never collide. */
-export function makeSendKey(p: { tenderId: string; version: number | string; type: string; recipientId: string; channel: 'whatsapp' | 'email'; slot?: string | Date }): string {
+export function makeSendKey(p: {
+  tenderId: string;
+  version: number | string;
+  type: string;
+  recipientId: string;
+  channel: 'whatsapp' | 'email';
+  slot?: string | Date;
+}): string {
   const slot = p.slot instanceof Date ? p.slot.toISOString() : (p.slot ?? '');
   return [p.channel, p.tenderId, `v${p.version}`, p.type, p.recipientId, slot].join('|');
 }

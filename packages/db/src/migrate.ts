@@ -10,15 +10,23 @@ async function main() {
     await pool.query('drop schema public cascade; create schema public;');
     // Keep the job queue's tables and schedules, so a worker that is running carries on through a
     // reset. Its jobs point at rows that no longer exist, so those go.
-    const boss = await pool.query<{ job: string | null; archive: string | null }>(`select to_regclass('pgboss.job')::text as job, to_regclass('pgboss.archive')::text as archive`);
+    const boss = await pool.query<{ job: string | null; archive: string | null }>(
+      `select to_regclass('pgboss.job')::text as job, to_regclass('pgboss.archive')::text as archive`,
+    );
     if (boss.rows[0]?.job) await pool.query('delete from pgboss.job');
     if (boss.rows[0]?.archive) await pool.query('delete from pgboss.archive');
     console.log('Database reset');
   }
-  await pool.query('create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())');
+  await pool.query(
+    'create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())',
+  );
   const dir = join(__dirname, '..', 'migrations');
-  const done = new Set((await pool.query<{ name: string }>('select name from schema_migrations')).rows.map((r) => r.name));
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
+  const done = new Set(
+    (await pool.query<{ name: string }>('select name from schema_migrations')).rows.map((r) => r.name),
+  );
+  for (const file of readdirSync(dir)
+    .filter((f) => f.endsWith('.sql'))
+    .sort()) {
     if (done.has(file)) continue;
     const c = await pool.connect();
     try {

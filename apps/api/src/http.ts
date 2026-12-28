@@ -1,7 +1,15 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
-  type ArgumentsHost, type CanActivate, Catch, createParamDecorator, type ExceptionFilter, type ExecutionContext, HttpException,
-  Injectable, Logger, SetMetadata,
+  type ArgumentsHost,
+  type CanActivate,
+  Catch,
+  createParamDecorator,
+  type ExceptionFilter,
+  type ExecutionContext,
+  HttpException,
+  Injectable,
+  Logger,
+  SetMetadata,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { NextFunction, Request, Response } from 'express';
@@ -48,7 +56,10 @@ function readSession(raw: string | undefined): string | null {
   return userId;
 }
 
-export interface SessionUser extends Actor { email: string; phone: string | null; }
+export interface SessionUser extends Actor {
+  email: string;
+  phone: string | null;
+}
 
 const ROLES_KEY = 'roles';
 const PUBLIC_KEY = 'public';
@@ -69,7 +80,11 @@ export class AuthGuard implements CanActivate {
     const userId = readSession(req.cookies?.[COOKIE]);
     const uuid = z.string().uuid().safeParse(userId);
     if (!uuid.success) throw new DomainError('UNAUTHENTICATED', 'Sign in to continue', 401);
-    const u = await one<SessionUser & { active: boolean }>(db(), 'select id, name, email, phone, role, active from users where id = $1', [uuid.data]);
+    const u = await one<SessionUser & { active: boolean }>(
+      db(),
+      'select id, name, email, phone, role, active from users where id = $1',
+      [uuid.data],
+    );
     // Deactivated users lose access immediately (EC-47).
     if (!u || !u.active) throw new DomainError('UNAUTHENTICATED', 'Your access has ended. Ask an admin.', 401);
     req.user = { id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role };
@@ -79,7 +94,9 @@ export class AuthGuard implements CanActivate {
   }
 }
 
-export const CurrentUser = createParamDecorator((_d: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest<{ user: SessionUser }>().user);
+export const CurrentUser = createParamDecorator(
+  (_d: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest<{ user: SessionUser }>().user,
+);
 
 // ---------- validation ----------
 
@@ -111,7 +128,10 @@ export class ErrorFilter implements ExceptionFilter {
     } else if (e instanceof HttpException) {
       status = e.getStatus();
       const r = e.getResponse();
-      body = { code: status === 404 ? 'NOT_FOUND' : status === 413 ? 'TOO_LARGE' : 'HTTP_ERROR', message: typeof r === 'string' ? r : ((r as { message?: string }).message ?? e.message) };
+      body = {
+        code: status === 404 ? 'NOT_FOUND' : status === 413 ? 'TOO_LARGE' : 'HTTP_ERROR',
+        message: typeof r === 'string' ? r : ((r as { message?: string }).message ?? e.message),
+      };
     } else if (isPgError(e) && e.code === '23505') {
       status = 409;
       body = { code: 'ALREADY_EXISTS', message: 'That record already exists' };
@@ -123,7 +143,8 @@ export class ErrorFilter implements ExceptionFilter {
   }
 }
 
-const isPgError = (e: unknown): e is { code: string } => typeof e === 'object' && !!e && typeof (e as { code?: unknown }).code === 'string';
+const isPgError = (e: unknown): e is { code: string } =>
+  typeof e === 'object' && !!e && typeof (e as { code?: unknown }).code === 'string';
 
 // ---------- short-lived file links ----------
 

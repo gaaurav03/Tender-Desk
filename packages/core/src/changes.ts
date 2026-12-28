@@ -45,11 +45,27 @@ export const getTender = (c: Queryable, id: string, lock = false) =>
   one<TenderRow>(c, `select * from tenders where id = $1 ${lock ? 'for update' : ''}`, [id]);
 
 const TRACKED: (keyof TenderRow)[] = [
-  'title', 'buyer', 'department', 'state', 'value_paise', 'deposit_paise', 'published_at', 'start_at', 'closing_at', 'closing_time_stated',
-  'opening_at', 'prebid_at', 'query_deadline_at', 'portal_status', 'team_status', 'assignee_id', 'work_type', 'submission_ref',
+  'title',
+  'buyer',
+  'department',
+  'state',
+  'value_paise',
+  'deposit_paise',
+  'published_at',
+  'start_at',
+  'closing_at',
+  'closing_time_stated',
+  'opening_at',
+  'prebid_at',
+  'query_deadline_at',
+  'portal_status',
+  'team_status',
+  'assignee_id',
+  'work_type',
+  'submission_ref',
 ];
 
-const norm = (v: unknown) => (v instanceof Date ? v.toISOString() : v ?? null);
+const norm = (v: unknown) => (v instanceof Date ? v.toISOString() : (v ?? null));
 
 /**
  * Applies changes to a tender as one new version: updates the current row, appends to tender_versions
@@ -64,7 +80,9 @@ export async function applyTenderChanges(
 ): Promise<{ changed: { field: string; old: unknown; new: unknown }[]; tender: TenderRow }> {
   const t = await getTender(c, tenderId, true);
   if (!t) throw new Error(`Tender ${tenderId} not found`);
-  const changed = TRACKED.filter((k) => k in patch && JSON.stringify(norm(patch[k])) !== JSON.stringify(norm(t[k]))).map((k) => ({ field: k, old: norm(t[k]), new: norm(patch[k]) }));
+  const changed = TRACKED.filter(
+    (k) => k in patch && JSON.stringify(norm(patch[k])) !== JSON.stringify(norm(t[k])),
+  ).map((k) => ({ field: k, old: norm(t[k]), new: norm(patch[k]) }));
   const extra = Object.keys(patch).filter((k) => !TRACKED.includes(k as keyof TenderRow) && k !== 'version');
   if (!changed.length && !extra.length) return { changed, tender: t };
   const cols = [...changed.map((x) => x.field), ...extra];
@@ -80,13 +98,17 @@ export async function applyTenderChanges(
     [tenderId, ...vals],
   ))!;
   if (bump) {
-    await c.query('insert into tender_versions (tender_id, version, changes, reason, actor_id) values ($1,$2,$3,$4,$5)', [tenderId, updated.version, JSON.stringify(changed), reason, actorId]);
+    await c.query(
+      'insert into tender_versions (tender_id, version, changes, reason, actor_id) values ($1,$2,$3,$4,$5)',
+      [tenderId, updated.version, JSON.stringify(changed), reason, actorId],
+    );
   }
   const closing = changed.find((x) => x.field === 'closing_at');
   if (closing) await onClosingChanged(c, t, updated, reason);
   const cancelled = changed.find((x) => x.field === 'portal_status' && x.new === 'cancelled');
   if (cancelled) await onCancelled(c, updated);
-  if (bump && (closing || changed.some((x) => ['team_status', 'prebid_at', 'query_deadline_at'].includes(x.field)))) await replanReminders(c, updated);
+  if (bump && (closing || changed.some((x) => ['team_status', 'prebid_at', 'query_deadline_at'].includes(x.field))))
+    await replanReminders(c, updated);
   return { changed, tender: updated };
 }
 
@@ -101,7 +123,11 @@ export async function followers(c: Queryable, tenderId: string): Promise<UserRow
 }
 
 export async function follow(c: Queryable, tenderId: string, userId: string, reason: string) {
-  await c.query('insert into tender_followers (tender_id, user_id, reason) values ($1,$2,$3) on conflict do nothing', [tenderId, userId, reason]);
+  await c.query('insert into tender_followers (tender_id, user_id, reason) values ($1,$2,$3) on conflict do nothing', [
+    tenderId,
+    userId,
+    reason,
+  ]);
 }
 
 async function onClosingChanged(c: Queryable, before: TenderRow, after: TenderRow, reason: string) {
@@ -111,34 +137,87 @@ async function onClosingChanged(c: Queryable, before: TenderRow, after: TenderRo
   // EC-16: Missed returns to Reviewing; Skipped stays skipped but the person who skipped is told once.
   if (after.team_status === 'missed' && after.closing_at.getTime() > now.getTime()) {
     await c.query(`update tenders set team_status = 'reviewing', version = version + 1 where id = $1`, [after.id]);
-    await c.query(`insert into decisions (tender_id, from_status, to_status, reason, channel) values ($1,'missed','reviewing',$2,'system')`, [after.id, 'Closing date extended']);
-    await c.query(`insert into tender_versions (tender_id, version, changes, reason) values ($1, $2, $3, 'extension_reopen')`, [after.id, after.version + 1, JSON.stringify([{ field: 'team_status', old: 'missed', new: 'reviewing' }])]);
+    await c.query(
+      `insert into decisions (tender_id, from_status, to_status, reason, channel) values ($1,'missed','reviewing',$2,'system')`,
+      [after.id, 'Closing date extended'],
+    );
+    await c.query(
+      `insert into tender_versions (tender_id, version, changes, reason) values ($1, $2, $3, 'extension_reopen')`,
+      [after.id, after.version + 1, JSON.stringify([{ field: 'team_status', old: 'missed', new: 'reviewing' }])],
+    );
   }
   let recipients = await followers(c, after.id);
   if (after.team_status === 'skipped') {
-    const skipper = await one<UserRow>(c, `select u.* from decisions d join users u on u.id = d.user_id where d.tender_id = $1 and d.to_status = 'skipped' order by d.created_at desc limit 1`, [after.id]);
+    const skipper = await one<UserRow>(
+      c,
+      `select u.* from decisions d join users u on u.id = d.user_id where d.tender_id = $1 and d.to_status = 'skipped' order by d.created_at desc limit 1`,
+      [after.id],
+    );
     recipients = skipper ? [skipper] : [];
   }
   const text = composeReminder({
-    type: 'date_changed', title: after.title, tenderNumber: after.tender_number, closingAt: after.closing_at, closingTimeStated: after.closing_time_stated,
-    oldClosingAt: before.closing_at, url: tenderUrl(after.id), now, urgent: earlier,
-    note: after.team_status === 'submitted' ? 'You already submitted. Check whether a resubmission is needed (EC-19).' : after.team_status === 'skipped' ? 'You skipped this tender earlier; it is still skipped.' : undefined,
+    type: 'date_changed',
+    title: after.title,
+    tenderNumber: after.tender_number,
+    closingAt: after.closing_at,
+    closingTimeStated: after.closing_time_stated,
+    oldClosingAt: before.closing_at,
+    url: tenderUrl(after.id),
+    now,
+    urgent: earlier,
+    note:
+      after.team_status === 'submitted'
+        ? 'You already submitted. Check whether a resubmission is needed (EC-19).'
+        : after.team_status === 'skipped'
+          ? 'You skipped this tender earlier; it is still skipped.'
+          : undefined,
   });
   for (const u of recipients) {
     // The slot is the new closing date, so each distinct change notifies once and the skipper is told once.
-    await queueMessage(c, { recipient: u, tenderId: after.id, type: after.team_status === 'skipped' ? 'date_changed_skipped' : 'date_changed', text, version: after.version, slot: after.team_status === 'skipped' ? 'once' : after.closing_at, urgent: earlier, closingAt: after.closing_at, channels: ['whatsapp', 'email'], meta: { reason } });
+    await queueMessage(c, {
+      recipient: u,
+      tenderId: after.id,
+      type: after.team_status === 'skipped' ? 'date_changed_skipped' : 'date_changed',
+      text,
+      version: after.version,
+      slot: after.team_status === 'skipped' ? 'once' : after.closing_at,
+      urgent: earlier,
+      closingAt: after.closing_at,
+      channels: ['whatsapp', 'email'],
+      meta: { reason },
+    });
   }
   if (after.team_status === 'submitted') {
     for (const a of await activeUsers(c, ['admin'])) {
-      await queueMessage(c, { recipient: a, tenderId: after.id, type: 'changed_after_submission', text, version: after.version, urgent: true, closingAt: after.closing_at });
+      await queueMessage(c, {
+        recipient: a,
+        tenderId: after.id,
+        type: 'changed_after_submission',
+        text,
+        version: after.version,
+        urgent: true,
+        closingAt: after.closing_at,
+      });
     }
   }
 }
 
 async function onCancelled(c: Queryable, t: TenderRow) {
-  await c.query(`update reminders set state = 'cancelled', handled_at = now(), note = 'tender cancelled' where tender_id = $1 and state = 'pending'`, [t.id]);
-  const text = composeReminder({ type: 'cancelled', title: t.title, tenderNumber: t.tender_number, closingAt: t.closing_at, closingTimeStated: t.closing_time_stated, url: tenderUrl(t.id), now: new Date() });
-  for (const u of await followers(c, t.id)) await queueMessage(c, { recipient: u, tenderId: t.id, type: 'cancelled', text, version: t.version, urgent: true });
+  await c.query(
+    `update reminders set state = 'cancelled', handled_at = now(), note = 'tender cancelled' where tender_id = $1 and state = 'pending'`,
+    [t.id],
+  );
+  const text = composeReminder({
+    type: 'cancelled',
+    title: t.title,
+    tenderNumber: t.tender_number,
+    closingAt: t.closing_at,
+    closingTimeStated: t.closing_time_stated,
+    url: tenderUrl(t.id),
+    now: new Date(),
+  });
+  for (const u of await followers(c, t.id))
+    await queueMessage(c, { recipient: u, tenderId: t.id, type: 'cancelled', text, version: t.version, urgent: true });
 }
 
 /**
@@ -146,11 +225,25 @@ async function onCancelled(c: Queryable, t: TenderRow) {
  * tender + type + due time, so replanning twice is harmless.
  */
 export async function replanReminders(c: Queryable, t: TenderRow) {
-  const sentForThisClosing = await one(c, `select 1 from reminders where tender_id = $1 and state = 'sent' and type like 'closing%' and note = $2 limit 1`, [t.id, t.closing_at?.toISOString() ?? '']);
+  const sentForThisClosing = await one(
+    c,
+    `select 1 from reminders where tender_id = $1 and state = 'sent' and type like 'closing%' and note = $2 limit 1`,
+    [t.id, t.closing_at?.toISOString() ?? ''],
+  );
   const plan = ACTIVE_PURSUIT.includes(t.team_status)
-    ? planReminders({ teamStatus: t.team_status, closingAt: t.closing_at, prebidAt: t.prebid_at, queryDeadlineAt: t.query_deadline_at, now: new Date(), closingReminderAlreadySent: !!sentForThisClosing })
+    ? planReminders({
+        teamStatus: t.team_status,
+        closingAt: t.closing_at,
+        prebidAt: t.prebid_at,
+        queryDeadlineAt: t.query_deadline_at,
+        now: new Date(),
+        closingReminderAlreadySent: !!sentForThisClosing,
+      })
     : [];
-  await c.query(`update reminders set state = 'cancelled', handled_at = now(), note = coalesce(note, 'replanned') where tender_id = $1 and state = 'pending' and type <> 'no_decision'`, [t.id]);
+  await c.query(
+    `update reminders set state = 'cancelled', handled_at = now(), note = coalesce(note, 'replanned') where tender_id = $1 and state = 'pending' and type <> 'no_decision'`,
+    [t.id],
+  );
   for (const r of plan) {
     await c.query(
       `insert into reminders (tender_id, type, due_at, tender_version, audience, note) values ($1,$2,$3,$4,$5,$6)
@@ -159,7 +252,10 @@ export async function replanReminders(c: Queryable, t: TenderRow) {
     );
   }
   if (!['new', 'reviewing'].includes(t.team_status)) {
-    await c.query(`update reminders set state = 'cancelled', handled_at = now() where tender_id = $1 and state = 'pending' and type = 'no_decision'`, [t.id]);
+    await c.query(
+      `update reminders set state = 'cancelled', handled_at = now() where tender_id = $1 and state = 'pending' and type = 'no_decision'`,
+      [t.id],
+    );
   }
 }
 

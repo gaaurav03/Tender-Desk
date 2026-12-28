@@ -18,7 +18,19 @@ const CHILD = join(__dirname, 'sandbox-child.js');
 
 /** Only what the OS and the runtime need to start; Windows needs SystemRoot to load native modules. */
 function sandboxEnv(): NodeJS.ProcessEnv {
-  const keep = ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR', 'HOME', 'USERPROFILE', 'LANG'];
+  const keep = [
+    'PATH',
+    'Path',
+    'SystemRoot',
+    'SYSTEMROOT',
+    'WINDIR',
+    'TEMP',
+    'TMP',
+    'TMPDIR',
+    'HOME',
+    'USERPROFILE',
+    'LANG',
+  ];
   return Object.fromEntries(keep.filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]]));
 }
 
@@ -46,15 +58,35 @@ export async function extractInSandbox(bytes: Uint8Array, name: string, opts: Sa
       if (child.exitCode === null) child.kill('SIGKILL');
       resolve(r);
     };
-    const timer = setTimeout(() => done({ ok: false, reason: 'damaged', message: `Reading took longer than ${Math.round(timeoutMs / 60_000)} minutes and was stopped` }), timeoutMs);
+    const timer = setTimeout(
+      () =>
+        done({
+          ok: false,
+          reason: 'damaged',
+          message: `Reading took longer than ${Math.round(timeoutMs / 60_000)} minutes and was stopped`,
+        }),
+      timeoutMs,
+    );
     child.on('message', (m: { result?: ExtractResult; error?: string }) => {
       if (!m || typeof m !== 'object' || !('result' in m || 'error' in m)) return; // not a reply from the reader
-      done(m.result ?? { ok: false, reason: 'damaged', message: `The file could not be read: ${m.error ?? 'unknown error'}` });
+      done(
+        m.result ?? {
+          ok: false,
+          reason: 'damaged',
+          message: `The file could not be read: ${m.error ?? 'unknown error'}`,
+        },
+      );
     });
     child.on('exit', (code, signal) => {
-      done({ ok: false, reason: 'damaged', message: `The reader stopped (${signal ?? `exit ${code}`})${/heap out of memory/i.test(stderr) ? ': more than the memory limit' : ''}` });
+      done({
+        ok: false,
+        reason: 'damaged',
+        message: `The reader stopped (${signal ?? `exit ${code}`})${/heap out of memory/i.test(stderr) ? ': more than the memory limit' : ''}`,
+      });
     });
-    child.on('error', (e) => done({ ok: false, reason: 'damaged', message: `The reader could not start: ${e.message}` }));
+    child.on('error', (e) =>
+      done({ ok: false, reason: 'damaged', message: `The reader could not start: ${e.message}` }),
+    );
     child.send({ bytes, ocr: opts.ocr, name });
   });
 }

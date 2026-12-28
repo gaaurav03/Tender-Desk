@@ -13,7 +13,8 @@ let passed = 0;
 function ok(cond, label, extra) {
   if (!cond) {
     console.error(`  ✗ ${label}`);
-    if (extra !== undefined) console.error('    ', typeof extra === 'string' ? extra : JSON.stringify(extra).slice(0, 600));
+    if (extra !== undefined)
+      console.error('    ', typeof extra === 'string' ? extra : JSON.stringify(extra).slice(0, 600));
     process.exit(1);
   }
   passed++;
@@ -21,7 +22,11 @@ function ok(cond, label, extra) {
 }
 
 async function session(email) {
-  const r = await fetch(`${API}/auth/dev-login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) });
+  const r = await fetch(`${API}/auth/dev-login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
   if (!r.ok) throw new Error(`sign-in failed for ${email}: ${r.status}`);
   const cookie = r.headers.get('set-cookie').split(';')[0];
   const call = async (method, path, body, form) => {
@@ -32,7 +37,11 @@ async function session(email) {
     });
     const text = await res.text();
     let json = null;
-    try { json = JSON.parse(text); } catch { /* csv or empty */ }
+    try {
+      json = JSON.parse(text);
+    } catch {
+      /* csv or empty */
+    }
     // A server error is never an expected outcome: stop with the request id so the log can be found.
     if (res.status >= 500) throw new Error(`${method} ${path} returned ${res.status}: ${text.slice(0, 300)}`);
     return { status: res.status, body: json, text };
@@ -46,7 +55,8 @@ async function session(email) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const ddmmyyyy = (d) => `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()} 15:00`;
+const ddmmyyyy = (d) =>
+  `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()} 15:00`;
 
 async function main() {
   const users = await (await fetch(`${API}/auth/users`)).json();
@@ -69,7 +79,11 @@ async function main() {
   fd.set('closingAt', '31-02-2027');
   fd.set('sourceLabel', 'Maharashtra portal, daily sweep');
   r = await neha.form('/tenders', fd);
-  ok(r.status === 400 && r.body.fieldErrors?.title && r.body.fieldErrors?.closingAt, 'bad title and impossible date are rejected per field', r.body);
+  ok(
+    r.status === 400 && r.body.fieldErrors?.title && r.body.fieldErrors?.closingAt,
+    'bad title and impossible date are rejected per field',
+    r.body,
+  );
 
   const good = new FormData();
   good.set('title', title);
@@ -91,7 +105,11 @@ async function main() {
   const tid = r.body.id;
 
   r = await neha.form('/tenders', good);
-  ok(r.status === 409 || (r.status === 400 && /duplicate|exists/i.test(r.text)), 'adding the same tender again is caught as a duplicate', { status: r.status, body: r.body });
+  ok(
+    r.status === 409 || (r.status === 400 && /duplicate|exists/i.test(r.text)),
+    'adding the same tender again is caught as a duplicate',
+    { status: r.status, body: r.body },
+  );
 
   console.log('\n2. The pipeline reads and scores it');
   let d;
@@ -100,9 +118,17 @@ async function main() {
     if (d.assessment) break;
     await sleep(1000);
   }
-  ok(!!d.assessment, `assessed by the worker (score ${d.assessment?.total ?? 'none'}, ${d.assessment?.work_type})`, d.tender);
+  ok(
+    !!d.assessment,
+    `assessed by the worker (score ${d.assessment?.total ?? 'none'}, ${d.assessment?.work_type})`,
+    d.tender,
+  );
   ok(d.tender.team_status === 'new', 'starts as New');
-  ok(String(d.tender.value_paise) === "450000000", "45 lakh stored as 45,00,00,000 paise (whole paise, no floats)", d.tender.value_paise);
+  ok(
+    String(d.tender.value_paise) === '450000000',
+    '45 lakh stored as 45,00,00,000 paise (whole paise, no floats)',
+    d.tender.value_paise,
+  );
 
   console.log('\n3. Roles are enforced by the API');
   r = await neha.post(`/tenders/${tid}/status`, { to: 'interested', expectedVersion: d.tender.version });
@@ -116,7 +142,11 @@ async function main() {
   r = await vikram.post(`/tenders/${tid}/status`, { to: 'interested', expectedVersion: d.tender.version });
   ok(r.status === 201 && r.body.teamStatus === 'interested', 'New → Interested', r.body);
   let v = r.body.version;
-  r = await vikram.post(`/tenders/${tid}/status`, { to: 'skipped', expectedVersion: d.tender.version, reasonCode: 'too_small' });
+  r = await vikram.post(`/tenders/${tid}/status`, {
+    to: 'skipped',
+    expectedVersion: d.tender.version,
+    reasonCode: 'too_small',
+  });
   ok(r.status === 409 && r.body.code === 'VERSION_CONFLICT', 'an outdated expectedVersion returns 409', r.body);
 
   d = (await vikram.get(`/tenders/${tid}`)).body;
@@ -136,7 +166,10 @@ async function main() {
   r = await vikram.post(`/tenders/${tid}/status`, { to: 'ready_for_approval', expectedVersion: v });
   ok(r.status === 422, 'Ready for approval with open required items is refused (422)', r.body);
 
-  r = await neha.post(`/tenders/${tid}/checklist`, { title: 'Signed cover letter on company letterhead', required: true });
+  r = await neha.post(`/tenders/${tid}/checklist`, {
+    title: 'Signed cover letter on company letterhead',
+    required: true,
+  });
   ok(r.status === 201 && r.body.id, 'assignee adds their own checklist item', r.body);
 
   d = (await neha.get(`/tenders/${tid}`)).body;
@@ -144,7 +177,11 @@ async function main() {
   const [first, ...rest] = items;
   r = await neha.patch(`/checklist-items/${first.id}`, { expectedVersion: first.version, state: 'waived' });
   ok(r.status === 400, 'waiving without a reason is refused', r.body);
-  r = await neha.patch(`/checklist-items/${first.id}`, { expectedVersion: first.version, state: 'waived', waiveReason: 'Covered by the MSE certificate' });
+  r = await neha.patch(`/checklist-items/${first.id}`, {
+    expectedVersion: first.version,
+    state: 'waived',
+    waiveReason: 'Covered by the MSE certificate',
+  });
   ok(r.status === 200 || r.status === 201, 'waived with a reason', r.body);
   r = await neha.patch(`/checklist-items/${first.id}`, { expectedVersion: first.version, state: 'done' });
   ok(r.status === 409, 'a stale checklist edit returns 409', r.body);
@@ -175,12 +212,19 @@ async function main() {
   r = await vikram.post(`/tenders/${tid}/reminders`, {});
   ok(r.status === 201 && r.body.sent.length === 1, `manual reminder sent to ${r.body?.sent}`, r.body);
   r = await vikram.post(`/tenders/${tid}/reminders`, {});
-  ok(r.status === 201 && r.body.sent.length === 0 && r.body.limited.length === 1, 'second reminder within 2 hours is held back', r.body);
+  ok(
+    r.status === 201 && r.body.sent.length === 0 && r.body.limited.length === 1,
+    'second reminder within 2 hours is held back',
+    r.body,
+  );
 
   console.log('\n8. Approval needs an admin; submission needs the portal reference');
   d = (await vikram.get(`/tenders/${tid}`)).body;
   v = d.tender.version;
-  ok(d.facts.some((f) => f.field === 'emd' && /90,000/.test(f.display)), 'corrected deposit is the current fact');
+  ok(
+    d.facts.some((f) => f.field === 'emd' && /90,000/.test(f.display)),
+    'corrected deposit is the current fact',
+  );
   r = await vikram.post(`/tenders/${tid}/status`, { to: 'ready_for_approval', expectedVersion: v });
   ok(r.status === 201 && r.body.teamStatus === 'ready_for_approval', 'Preparing → Ready for approval', r.body);
   v = r.body.version;
@@ -191,7 +235,12 @@ async function main() {
   v = r.body.version;
   r = await asha.post(`/tenders/${tid}/status`, { to: 'submitted', expectedVersion: v });
   ok(r.status === 422, 'Submitted without the portal reference is refused (422)', r.body);
-  r = await asha.post(`/tenders/${tid}/status`, { to: 'submitted', expectedVersion: v, submissionRef: `MH-SUB-${stamp}`, submittedAt: ddmmyyyy(new Date()) });
+  r = await asha.post(`/tenders/${tid}/status`, {
+    to: 'submitted',
+    expectedVersion: v,
+    submissionRef: `MH-SUB-${stamp}`,
+    submittedAt: ddmmyyyy(new Date()),
+  });
   ok(r.status === 201 && r.body.teamStatus === 'submitted', 'Approved → Submitted with reference', r.body);
   v = r.body.version;
 
@@ -202,9 +251,16 @@ async function main() {
   ok(r.status === 201 && r.body.teamStatus === 'won', 'Submitted → Won', r.body);
 
   d = (await asha.get(`/tenders/${tid}`)).body;
-  const path = d.decisions.map((x) => x.to_status).reverse().join(' → ');
+  const path = d.decisions
+    .map((x) => x.to_status)
+    .reverse()
+    .join(' → ');
   ok(d.decisions.length === 6, `decision history: ${path}`);
-  ok(d.actions.every((a) => !a.allowed), 'no further actions offered after Won', d.actions);
+  ok(
+    d.actions.every((a) => !a.allowed),
+    'no further actions offered after Won',
+    d.actions,
+  );
 
   console.log('\n9. Skip path');
   const list = (await vikram.get('/tenders?teamStatus=new&limit=5')).body;
@@ -248,14 +304,26 @@ async function main() {
 
   d = (await vikram.get(`/tenders/${tid}`)).body;
   dd = (await vikram.get(`/tenders/${dupId}`)).body;
-  ok(d.joined.some((j) => j.id === dupId && j.direction === 'merged_here'), 'kept tender lists the joined one');
+  ok(
+    d.joined.some((j) => j.id === dupId && j.direction === 'merged_here'),
+    'kept tender lists the joined one',
+  );
   ok(d.sightings.length === 2, 'kept tender now has both sightings (hand + alert email)', d.sightings);
-  ok(dd.joined.some((j) => j.id === tid && j.direction === 'merged_into'), 'joined tender points at the kept one');
+  ok(
+    dd.joined.some((j) => j.id === tid && j.direction === 'merged_into'),
+    'joined tender points at the kept one',
+  );
   ok(dd.reminders.length === 0, 'joined tender has no pending reminders left', dd.reminders);
   ok(dd.versions[0].reason === 'merge', 'the join is in its change history');
-  r = await vikram.post(`/tenders/${dupId}/status`, { to: 'skipped', expectedVersion: dd.tender.version, reasonCode: 'too_small' });
+  r = await vikram.post(`/tenders/${dupId}/status`, {
+    to: 'skipped',
+    expectedVersion: dd.tender.version,
+    reasonCode: 'too_small',
+  });
   ok(r.status === 422 && r.body.code === 'JOINED', 'status changes on the joined copy are refused (422)', r.body);
-  const listed = (await vikram.get(`/tenders?view=all&q=${encodeURIComponent(stamp)}&limit=20`)).body.items.map((x) => x.id);
+  const listed = (await vikram.get(`/tenders?view=all&q=${encodeURIComponent(stamp)}&limit=20`)).body.items.map(
+    (x) => x.id,
+  );
   ok(listed.includes(tid) && !listed.includes(dupId), 'the joined copy is hidden from the tenders list');
   r = await vikram.post(`/tenders/${tid}/join`, { mergeId: dupId });
   ok(r.status === 422, 'joining it a second time is refused', r.body);

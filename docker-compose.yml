@@ -6,11 +6,11 @@ services:
       POSTGRES_PASSWORD: tender
       POSTGRES_DB: tender_finder
     ports:
-      - "5433:5432"
+      - '5433:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tender -d tender_finder"]
+      test: ['CMD-SHELL', 'pg_isready -U tender -d tender_finder']
       interval: 3s
       timeout: 3s
       retries: 20

@@ -5,8 +5,28 @@ import type PgBoss from 'pg-boss';
 import { env } from '@tf/config';
 import { closeDb } from '@tf/db';
 import {
-  alertDeadline, assessTender, boss, checkMessage, classifyTender, cleanup, downloadDocuments, handleInbound, JOBS, queueKeywordBatches,
-  queueDueFastChecks, queueNightlyChecks, readDocument, recheckFollowed, recoverInterruptedJobs, runSourceCheck, sendDigest, sendMessage, sendWeeklyFeedbackReview, stopBoss, tick, type CheckType,
+  alertDeadline,
+  assessTender,
+  boss,
+  checkMessage,
+  classifyTender,
+  cleanup,
+  downloadDocuments,
+  handleInbound,
+  JOBS,
+  queueKeywordBatches,
+  queueDueFastChecks,
+  queueNightlyChecks,
+  readDocument,
+  recheckFollowed,
+  recoverInterruptedJobs,
+  runSourceCheck,
+  sendDigest,
+  sendMessage,
+  sendWeeklyFeedbackReview,
+  stopBoss,
+  tick,
+  type CheckType,
 } from '@tf/core';
 
 /** Cron entries. Each gets its own queue so pg-boss keeps one schedule per name. Times are IST. */
@@ -30,7 +50,13 @@ class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly log = new Logger('worker');
 
   private handlers: Record<string, { fn: Handler; concurrency: number }> = {
-    [JOBS.sourceCheck]: { fn: (d) => runSourceCheck(String(d.sourceId), d.checkType as CheckType, { keywordBatch: d.keywordBatch as string[] | undefined }), concurrency: 2 },
+    [JOBS.sourceCheck]: {
+      fn: (d) =>
+        runSourceCheck(String(d.sourceId), d.checkType as CheckType, {
+          keywordBatch: d.keywordBatch as string[] | undefined,
+        }),
+      concurrency: 2,
+    },
     [JOBS.classify]: { fn: (d) => classifyTender(String(d.tenderId)), concurrency: 4 },
     [JOBS.download]: { fn: (d) => downloadDocuments(String(d.tenderId)), concurrency: 2 },
     // Heavy PDF work runs here, never in the API process.
@@ -57,8 +83,17 @@ class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
     const LONG = new Set<string>([JOBS.sourceCheck, JOBS.read, JOBS.download]);
     // Order is priority: people's replies and messages first, then the pipeline, then the scheduled jobs.
     const order: { name: string; fn: Handler; cron: boolean }[] = [
-      ...[JOBS.inbound, JOBS.messageSend, JOBS.classify, JOBS.assess, JOBS.alertDeadline, JOBS.messageCheck, JOBS.download, JOBS.read, JOBS.sourceCheck]
-        .map((name) => ({ name, fn: this.handlers[name]!.fn, cron: false })),
+      ...[
+        JOBS.inbound,
+        JOBS.messageSend,
+        JOBS.classify,
+        JOBS.assess,
+        JOBS.alertDeadline,
+        JOBS.messageCheck,
+        JOBS.download,
+        JOBS.read,
+        JOBS.sourceCheck,
+      ].map((name) => ({ name, fn: this.handlers[name]!.fn, cron: false })),
       ...crons.map((c) => ({ name: c.name, fn: () => c.run(), cron: true })),
     ];
     const slot = async (i: number) => {
@@ -75,7 +110,11 @@ class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
           } catch (e) {
             this.log.error(`${q.name} ${job.id} failed: ${e instanceof Error ? e.message : e}`);
             // Scheduled jobs log and move on, as in the normal mode; pipeline jobs retry with growing delays.
-            await (q.cron ? b.complete(q.name, job.id) : b.fail(q.name, job.id, { message: e instanceof Error ? e.message : String(e) })).catch(() => undefined);
+            await (
+              q.cron
+                ? b.complete(q.name, job.id)
+                : b.fail(q.name, job.id, { message: e instanceof Error ? e.message : String(e) })
+            ).catch(() => undefined);
           }
           break; // back to the top: the most urgent queue goes first again
         }
@@ -103,19 +142,23 @@ class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
     }
     for (const [name, h] of Object.entries(this.handlers)) {
       for (let i = 0; i < h.concurrency; i++) {
-        await b.work(name, { batchSize: 1, pollingIntervalSeconds: 1 }, async (jobs: PgBoss.Job<Record<string, unknown>>[]) => {
-          for (const job of jobs) {
-            const started = Date.now();
-            try {
-              await h.fn(job.data);
-              this.log.debug(`${name} ${job.id} done in ${Date.now() - started} ms`);
-            } catch (e) {
-              // Rethrow so pg-boss retries with growing delays; after five it stays failed for the admin screen.
-              this.log.error(`${name} ${job.id} failed: ${e instanceof Error ? e.message : e}`);
-              throw e;
+        await b.work(
+          name,
+          { batchSize: 1, pollingIntervalSeconds: 1 },
+          async (jobs: PgBoss.Job<Record<string, unknown>>[]) => {
+            for (const job of jobs) {
+              const started = Date.now();
+              try {
+                await h.fn(job.data);
+                this.log.debug(`${name} ${job.id} done in ${Date.now() - started} ms`);
+              } catch (e) {
+                // Rethrow so pg-boss retries with growing delays; after five it stays failed for the admin screen.
+                this.log.error(`${name} ${job.id} failed: ${e instanceof Error ? e.message : e}`);
+                throw e;
+              }
             }
-          }
-        });
+          },
+        );
       }
     }
     for (const c of CRONS(env().DEMO_FAST_SCHEDULES)) {
@@ -136,7 +179,9 @@ class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
     // Run due fast checks and a tick straight away instead of waiting for the first minute.
     await queueDueFastChecks(env().DEMO_FAST_SCHEDULES).catch((e) => this.log.error(`fast checks: ${e}`));
     await tick().catch((e) => this.log.error(`tick: ${e}`));
-    this.log.log(`Worker started (fast checks follow each source's interval${env().DEMO_FAST_SCHEDULES ? ', five times faster for the demo' : ''})`);
+    this.log.log(
+      `Worker started (fast checks follow each source's interval${env().DEMO_FAST_SCHEDULES ? ', five times faster for the demo' : ''})`,
+    );
   }
 
   async onApplicationShutdown() {

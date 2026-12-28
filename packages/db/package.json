@@ -4,5 +4,8 @@
   "private": true,
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "dependencies": {"pg":"^8.13.1","@tf/config":"*"}
+  "dependencies": {
+    "pg": "^8.13.1",
+    "@tf/config": "*"
+  }
 }

@@ -1,7 +1,16 @@
 import * as cheerio from 'cheerio';
 import { parseIndianDateTime } from '@tf/domain';
 import type { PoliteClient, RawPage } from '../http';
-import type { CheckType, HealthResult, ListedTender, PageRequest, ParseResult, TenderDetail, TenderRef, TenderSource } from '../types';
+import type {
+  CheckType,
+  HealthResult,
+  ListedTender,
+  PageRequest,
+  ParseResult,
+  TenderDetail,
+  TenderRef,
+  TenderSource,
+} from '../types';
 
 /**
  * NIC (GePNIC) state portal: public home page feed only (PRD §4 "Approach for NIC portals", step 1).
@@ -28,7 +37,12 @@ export class NicHomeSource implements TenderSource {
    * @param id the source id, one per state portal (for example "mahatenders")
    * @param state the state the portal belongs to, stored on each tender
    */
-  constructor(readonly id: string, private baseUrl: string, private state: string, private http: PoliteClient) {}
+  constructor(
+    readonly id: string,
+    private baseUrl: string,
+    private state: string,
+    private http: PoliteClient,
+  ) {}
 
   private url(path: string) {
     return new URL(path, this.baseUrl.endsWith('/') ? this.baseUrl : `${this.baseUrl}/`).toString();
@@ -55,12 +69,20 @@ export class NicHomeSource implements TenderSource {
     const html = page.body.toString('utf8');
     const $ = cheerio.load(html);
     // The home page itself links to the captcha-protected list; only a captcha form means we were blocked.
-    if ($('form#captchaForm, input[name="captchaText"]').length || /enter the characters shown/i.test($('body').text())) {
+    if (
+      $('form#captchaForm, input[name="captchaText"]').length ||
+      /enter the characters shown/i.test($('body').text())
+    ) {
       return { ok: false, problem: 'captcha', message: 'The portal returned a captcha page' };
     }
-    if ($('input[type="password"]').length) return { ok: false, problem: 'login', message: 'The portal returned a login page' };
+    if ($('input[type="password"]').length)
+      return { ok: false, problem: 'login', message: 'The portal returned a login page' };
     if (!$(NIC_SELECTORS.homeMarker).length && !$(NIC_SELECTORS.detailMarker).length) {
-      return { ok: false, problem: 'markers_missing', message: 'Known page markers are missing; the layout may have changed' };
+      return {
+        ok: false,
+        problem: 'markers_missing',
+        message: 'Known page markers are missing; the layout may have changed',
+      };
     }
     return { ok: true };
   }
@@ -76,7 +98,11 @@ export class NicHomeSource implements TenderSource {
       const raw = r.text().replace(/\s+/g, ' ').trim().slice(0, 500);
       const a = r.find(NIC_SELECTORS.link).first();
       const id = r.find(NIC_SELECTORS.tenderId).text().trim();
-      const chain = r.find(NIC_SELECTORS.orgChain).text().split('||').map((s) => s.trim());
+      const chain = r
+        .find(NIC_SELECTORS.orgChain)
+        .text()
+        .split('||')
+        .map((s) => s.trim());
       const fullTitle = a.attr('data-full-title')?.trim() || null;
       const title = (fullTitle ?? a.text().replace(/^Corrigendum\s+\d+:\s*/i, '')).trim();
       const buyer = chain[0] ?? '';
@@ -110,7 +136,15 @@ export class NicHomeSource implements TenderSource {
     return { tenders: [...byId.values()], rejectedRows, portalTotal: null, nextPage: null, feedRefs };
   }
 
-  private listed(id: string, title: string, fullTitle: string | null, chain: string[], end: { at: Date; timeStated: boolean }, href: string | null, notices: string[]): ListedTender {
+  private listed(
+    id: string,
+    title: string,
+    fullTitle: string | null,
+    chain: string[],
+    end: { at: Date; timeStated: boolean },
+    href: string | null,
+    notices: string[],
+  ): ListedTender {
     const detail = href ? new URL(href, this.baseUrl).toString() : this.url(`tender/${encodeURIComponent(id)}`);
     return {
       sourceRef: id,
@@ -142,7 +176,14 @@ export class NicHomeSource implements TenderSource {
     const end = parseIndianDateTime($(NIC_SELECTORS.closing).text().trim());
     return {
       sourceRef: $(NIC_SELECTORS.tenderId).text().trim() || null,
-      portalStatus: status === 'active' ? 'open' : status === 'closed' ? 'closed' : status === 'cancelled' ? 'cancelled' : 'unknown',
+      portalStatus:
+        status === 'active'
+          ? 'open'
+          : status === 'closed'
+            ? 'closed'
+            : status === 'cancelled'
+              ? 'cancelled'
+              : 'unknown',
       closingAt: end.ok ? end.at : null,
     };
   }

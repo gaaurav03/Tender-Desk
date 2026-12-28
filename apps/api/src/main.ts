@@ -12,7 +12,14 @@ import { TendersController } from './tenders.controller';
 import { SimulatorController, WebhookController } from './whatsapp.controller';
 
 @Module({
-  controllers: [AuthController, TendersController, AdminController, WebhookController, SimulatorController, DemoController],
+  controllers: [
+    AuthController,
+    TendersController,
+    AdminController,
+    WebhookController,
+    SimulatorController,
+    DemoController,
+  ],
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: ErrorFilter },
@@ -23,7 +30,10 @@ class ApiModule {}
 async function main() {
   process.env.APP_NAME = 'tender-finder-api';
   // rawBody keeps the exact bytes for the webhook signature check.
-  const app = await NestFactory.create<NestExpressApplication>(ApiModule, { rawBody: true, logger: ['log', 'warn', 'error'] });
+  const app = await NestFactory.create<NestExpressApplication>(ApiModule, {
+    rawBody: true,
+    logger: ['log', 'warn', 'error'],
+  });
   app.use(requestId);
   app.use(cookieParser());
   app.disable('x-powered-by');
@@ -34,10 +44,19 @@ async function main() {
     // checked in within 5 minutes. So the team hears when collection stops, not only when the site is down.
     const reply = res as { status: (n: number) => { json: (b: unknown) => void } };
     try {
-      const r = await db().query<{ age: number | null }>(`select extract(epoch from now() - (value->>'worker')::timestamptz)::int as age from settings where key = 'heartbeat'`);
+      const r = await db().query<{ age: number | null }>(
+        `select extract(epoch from now() - (value->>'worker')::timestamptz)::int as age from settings where key = 'heartbeat'`,
+      );
       const age = r.rows[0]?.age ?? null; // null: a fresh install whose worker has not started yet
       const workerOk = age === null || age < 300;
-      reply.status(workerOk ? 200 : 503).json({ ok: workerOk, database: 'ok', worker: age === null ? 'starting' : workerOk ? 'ok' : 'stale', workerSecondsSinceCheckIn: age });
+      reply
+        .status(workerOk ? 200 : 503)
+        .json({
+          ok: workerOk,
+          database: 'ok',
+          worker: age === null ? 'starting' : workerOk ? 'ok' : 'stale',
+          workerSecondsSinceCheckIn: age,
+        });
     } catch {
       reply.status(503).json({ ok: false, database: 'unreachable' });
     }

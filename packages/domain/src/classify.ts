@@ -20,7 +20,10 @@ export function classifyTitle(title: string, rules: RulesConfig): TitleResult {
     ...findTerms(title, rules.terms.hardware).map((term) => ({ category: 'hardware' as const, term })),
     ...findTerms(title, rules.terms.resale).map((term) => ({ category: 'resale' as const, term })),
     ...findTerms(title, rules.terms.otherServices).map((term) => ({ category: 'other_services' as const, term })),
-    ...findTerms(title, rules.terms.worksAndGoods ?? []).map((term) => ({ category: 'works_and_goods' as const, term })),
+    ...findTerms(title, rules.terms.worksAndGoods ?? []).map((term) => ({
+      category: 'works_and_goods' as const,
+      term,
+    })),
   ];
   const trimmed = title.trim();
   const generic =
@@ -32,12 +35,23 @@ export function classifyTitle(title: string, rules: RulesConfig): TitleResult {
     const first = nonSoftwareTerms[0]!;
     const workType: WorkType =
       first.category === 'hardware' ? 'hardware' : first.category === 'resale' ? 'licence_resale' : 'other_services';
-    return { outcome: 'reject', workType, rule: `title:${first.category}:"${first.term}"`, softwareTerms, nonSoftwareTerms, generic };
+    return {
+      outcome: 'reject',
+      workType,
+      rule: `title:${first.category}:"${first.term}"`,
+      softwareTerms,
+      nonSoftwareTerms,
+      generic,
+    };
   }
   return {
     outcome: 'read_documents',
     workType: null,
-    rule: generic ? 'title:generic' : softwareTerms.length ? `title:software:"${softwareTerms[0]}"` : 'title:no_clear_terms',
+    rule: generic
+      ? 'title:generic'
+      : softwareTerms.length
+        ? `title:software:"${softwareTerms[0]}"`
+        : 'title:no_clear_terms',
     softwareTerms,
     nonSoftwareTerms,
     generic,
@@ -68,7 +82,8 @@ export function classifyScopeText(scope: string, rules: RulesConfig): WorkTypeJu
   const software = counts.custom_build + counts.support + counts.testing_integration + counts.staffing;
   const nonSoftware = counts.hardware + counts.licence_resale + counts.other_services;
   const total = software + nonSoftware;
-  if (total === 0) return { workType: 'unsure', confidence: 0.3, reason: 'No recognisable scope terms', method: 'document' };
+  if (total === 0)
+    return { workType: 'unsure', confidence: 0.3, reason: 'No recognisable scope terms', method: 'document' };
 
   const nonSoftwareParts = [
     ...findTerms(scope, rules.scope.hardware),
@@ -77,19 +92,39 @@ export function classifyScopeText(scope: string, rules: RulesConfig): WorkTypeJu
   ];
 
   if (software === 0) {
-    const best = (['hardware', 'licence_resale', 'other_services'] as const).reduce((a, b) => (counts[b] > counts[a] ? b : a));
+    const best = (['hardware', 'licence_resale', 'other_services'] as const).reduce((a, b) =>
+      counts[b] > counts[a] ? b : a,
+    );
     const conf = Math.min(0.97, 0.75 + 0.05 * counts[best]);
-    return { workType: best, confidence: conf, reason: `Scope mentions only non-software work (${nonSoftwareParts.slice(0, 3).join(', ')})`, method: 'document' };
+    return {
+      workType: best,
+      confidence: conf,
+      reason: `Scope mentions only non-software work (${nonSoftwareParts.slice(0, 3).join(', ')})`,
+      method: 'document',
+    };
   }
 
   const softwareShare = software / total;
   if (nonSoftware > 0 && softwareShare < 0.35) {
     // Mostly non-software with some software terms. Software in a minor role is still not software work.
-    const best = (['hardware', 'licence_resale', 'other_services'] as const).reduce((a, b) => (counts[b] > counts[a] ? b : a));
-    return { workType: best, confidence: 0.6 + 0.3 * (1 - softwareShare), reason: `Scope is mainly ${best.replace('_', ' ')}; software is incidental`, method: 'document' };
+    const best = (['hardware', 'licence_resale', 'other_services'] as const).reduce((a, b) =>
+      counts[b] > counts[a] ? b : a,
+    );
+    return {
+      workType: best,
+      confidence: 0.6 + 0.3 * (1 - softwareShare),
+      reason: `Scope is mainly ${best.replace('_', ' ')}; software is incidental`,
+      method: 'document',
+    };
   }
   if (nonSoftware > 0 && softwareShare < 0.7) {
-    return { workType: 'mixed', confidence: 0.8, reason: 'Scope combines software with non-software work', nonSoftwareParts, method: 'document' };
+    return {
+      workType: 'mixed',
+      confidence: 0.8,
+      reason: 'Scope combines software with non-software work',
+      nonSoftwareParts,
+      method: 'document',
+    };
   }
 
   // Pure software: pick the sub-type. Staffing wins only when it clearly dominates.
@@ -127,7 +162,12 @@ export function decideWorkType(
   if (input.title.outcome === 'reject' && input.title.workType) {
     return {
       status: 'reject',
-      judgement: { workType: input.title.workType, confidence: 0.95, reason: `Title rule ${input.title.rule}`, method: 'title_rule' },
+      judgement: {
+        workType: input.title.workType,
+        confidence: 0.95,
+        reason: `Title rule ${input.title.rule}`,
+        method: 'title_rule',
+      },
       why: 'Clear non-software terms in the title and no software-work terms',
     };
   }
@@ -135,16 +175,29 @@ export function decideWorkType(
   if (!j) {
     return {
       status: 'review',
-      judgement: { workType: 'unsure', confidence: 0, reason: 'Vague title and no readable document', method: 'listing_check' },
+      judgement: {
+        workType: 'unsure',
+        confidence: 0,
+        reason: 'Vague title and no readable document',
+        method: 'listing_check',
+      },
       why: 'Nothing readable to decide from',
     };
   }
   if (j.workType === 'unsure' || j.confidence < autoScoreConfidence) {
-    return { status: 'review', judgement: j, why: `Confidence ${j.confidence.toFixed(2)} is below ${autoScoreConfidence}` };
+    return {
+      status: 'review',
+      judgement: j,
+      why: `Confidence ${j.confidence.toFixed(2)} is below ${autoScoreConfidence}`,
+    };
   }
   if (isScorable(j.workType)) return { status: 'score', judgement: j, why: j.reason };
   if (j.confidence < aiRejectConfidence) {
-    return { status: 'review', judgement: j, why: `Would reject, but confidence ${j.confidence.toFixed(2)} is below ${aiRejectConfidence}` };
+    return {
+      status: 'review',
+      judgement: j,
+      why: `Would reject, but confidence ${j.confidence.toFixed(2)} is below ${aiRejectConfidence}`,
+    };
   }
   return { status: 'reject', judgement: j, why: j.reason };
 }

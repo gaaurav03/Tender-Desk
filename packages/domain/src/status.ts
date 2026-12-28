@@ -63,29 +63,41 @@ export function checkTransition(c: TransitionContext): TransitionCheck {
       if (c.from === 'interested' && !c.assigneeId) return fail('ASSIGNEE_REQUIRED', 'Assign someone before preparing');
       break;
     case 'ready_for_approval':
-      if ((c.openRequiredItems ?? 0) > 0) return fail('CHECKLIST_OPEN', `${c.openRequiredItems} required checklist item(s) not done or waived`);
+      if ((c.openRequiredItems ?? 0) > 0)
+        return fail('CHECKLIST_OPEN', `${c.openRequiredItems} required checklist item(s) not done or waived`);
       break;
     case 'approved':
       if (role !== 'admin') return fail('ADMIN_ONLY', 'Only an admin can approve');
-      if (c.from === 'submitted' && !c.reason?.trim()) return fail('REASON_REQUIRED', 'Reversing a submission needs a reason');
+      if (c.from === 'submitted' && !c.reason?.trim())
+        return fail('REASON_REQUIRED', 'Reversing a submission needs a reason');
       break;
     case 'submitted':
-      if (!c.submissionRef?.trim() || !c.submittedAt) return fail('SUBMISSION_REF_REQUIRED', "Enter the portal's submission reference and time");
+      if (!c.submissionRef?.trim() || !c.submittedAt)
+        return fail('SUBMISSION_REF_REQUIRED', "Enter the portal's submission reference and time");
       break;
     case 'reviewing':
-      if ((c.from === 'skipped' || c.from === 'missed') && !isOpen) return fail('CLOSED', 'Only an open tender can be reopened');
+      if ((c.from === 'skipped' || c.from === 'missed') && !isOpen)
+        return fail('CLOSED', 'Only an open tender can be reopened');
       break;
   }
   return { ok: true };
 }
 
 /** All transitions from the current status, with the reason a button is disabled (PRD §10). */
-export function availableActions(c: Omit<TransitionContext, 'to'>): { to: TeamStatus; allowed: boolean; code?: string; message?: string }[] {
+export function availableActions(
+  c: Omit<TransitionContext, 'to'>,
+): { to: TeamStatus; allowed: boolean; code?: string; message?: string }[] {
   return TRANSITIONS[c.from]
     .filter((to) => to !== 'missed')
     .map((to) => {
       // Fields the user supplies in the action dialog do not disable the button.
-      const r = checkTransition({ ...c, to, reason: c.reason ?? 'x', submissionRef: c.submissionRef ?? 'x', submittedAt: c.submittedAt ?? c.now });
+      const r = checkTransition({
+        ...c,
+        to,
+        reason: c.reason ?? 'x',
+        submissionRef: c.submissionRef ?? 'x',
+        submittedAt: c.submittedAt ?? c.now,
+      });
       return r.ok ? { to, allowed: true } : { to, allowed: false, code: r.code, message: r.message };
     });
 }

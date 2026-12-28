@@ -39,7 +39,11 @@ export function glossaryTranslate(text: string, glossary: Record<string, string>
     out = out.replace(re, (_m, pre: string) => `${pre} ${glossary[k]} `);
   }
   const untranslated = [...new Set(out.match(INDIC_WORD) ?? [])];
-  const cleaned = out.replace(/\s+/g, ' ').replace(/\s+([,.;:)])/g, '$1').replace(/\(\s+/g, '(').trim();
+  const cleaned = out
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([,.;:)])/g, '$1')
+    .replace(/\(\s+/g, '(')
+    .trim();
   return { text: cleaned, complete: untranslated.length === 0, untranslated };
 }
 

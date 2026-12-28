@@ -5,8 +5,7 @@
  */
 
 export type AmountParse =
-  | { ok: true; paise: number; unit: Unit; text: string }
-  | { ok: false; reason: string; text: string };
+  { ok: true; paise: number; unit: Unit; text: string } | { ok: false; reason: string; text: string };
 
 type Unit = 'rupee' | 'thousand' | 'lakh' | 'crore';
 const UNIT_RUPEES: Record<Unit, bigint> = { rupee: 1n, thousand: 1_000n, lakh: 100_000n, crore: 10_000_000n };

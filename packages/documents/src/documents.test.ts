@@ -8,7 +8,12 @@ import { readDocx, readXlsx } from './office';
 
 describe('EC-27 Word, Excel and ZIP attachments', () => {
   it('EC-27 reads a Word document page by page, following its page breaks', () => {
-    const pages = readDocx(makeDocx([['Scope of Work', 'Develop a hostel management web application.'], ['Support', 'Three years of maintenance.']]));
+    const pages = readDocx(
+      makeDocx([
+        ['Scope of Work', 'Develop a hostel management web application.'],
+        ['Support', 'Three years of maintenance.'],
+      ]),
+    );
     expect(pages).toEqual([
       { page: 1, text: 'Scope of Work\nDevelop a hostel management web application.' },
       { page: 2, text: 'Support\nThree years of maintenance.' },
@@ -16,7 +21,17 @@ describe('EC-27 Word, Excel and ZIP attachments', () => {
   });
 
   it('EC-27 reads an Excel sheet with each value labelled by its column heading', () => {
-    const pages = readXlsx(makeXlsx([{ name: 'BOQ', rows: [['Item', 'Estimated cost (Rs lakh)'], ['Web application', 18]] }]));
+    const pages = readXlsx(
+      makeXlsx([
+        {
+          name: 'BOQ',
+          rows: [
+            ['Item', 'Estimated cost (Rs lakh)'],
+            ['Web application', 18],
+          ],
+        },
+      ]),
+    );
     expect(pages).toHaveLength(1);
     expect(pages[0]!.label).toBe('BOQ');
     // EC-33: the unit is only in the heading, and it travels with the number.
@@ -24,7 +39,10 @@ describe('EC-27 Word, Excel and ZIP attachments', () => {
   });
 
   it('EC-27 unpacks a ZIP and labels each page with the file it came from', async () => {
-    const zip = makeZip({ 'scope.docx': makeDocx([['Scope of Work', 'Mobile app for citizens.']]), 'boq.xlsx': makeXlsx([{ name: 'Sheet1', rows: [['Item'], ['App']] }]) });
+    const zip = makeZip({
+      'scope.docx': makeDocx([['Scope of Work', 'Mobile app for citizens.']]),
+      'boq.xlsx': makeXlsx([{ name: 'Sheet1', rows: [['Item'], ['App']] }]),
+    });
     const r = await extractDocument(zip);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -79,7 +97,14 @@ describe('PRD §12 document sandbox', () => {
   const child = join(__dirname, '..', 'dist', 'sandbox-child.js');
   it.skipIf(!existsSync(child))('blocks network access inside the reader process', async () => {
     const { execFileSync } = await import('node:child_process');
-    const out = execFileSync(process.execPath, ['-e', `require(${JSON.stringify(child)}); fetch('http://example.com').then(() => console.log('reached'), (e) => console.log(e.message))`], { encoding: 'utf8', env: { ...process.env, WATCH_REPORT_DEPENDENCIES: '' } });
+    const out = execFileSync(
+      process.execPath,
+      [
+        '-e',
+        `require(${JSON.stringify(child)}); fetch('http://example.com').then(() => console.log('reached'), (e) => console.log(e.message))`,
+      ],
+      { encoding: 'utf8', env: { ...process.env, WATCH_REPORT_DEPENDENCIES: '' } },
+    );
     expect(out.trim()).toBe('Network access is disabled inside the document sandbox');
   });
 });

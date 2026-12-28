@@ -21,8 +21,12 @@ export function fromIST(y: number, mon: number, d: number, h = 0, mi = 0, s = 0)
 export function istParts(at: Date) {
   const t = new Date(at.getTime() + IST_OFFSET_MS);
   return {
-    year: t.getUTCFullYear(), month: t.getUTCMonth() + 1, day: t.getUTCDate(),
-    hour: t.getUTCHours(), minute: t.getUTCMinutes(), weekday: t.getUTCDay(), // 0 = Sunday
+    year: t.getUTCFullYear(),
+    month: t.getUTCMonth() + 1,
+    day: t.getUTCDate(),
+    hour: t.getUTCHours(),
+    minute: t.getUTCMinutes(),
+    weekday: t.getUTCDay(), // 0 = Sunday
   };
 }
 
@@ -44,18 +48,29 @@ export function parseIndianDateTime(text: string): DateParse {
   // ISO with explicit zone: trust it.
   if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/.test(raw)) {
     const at = new Date(raw);
-    return isNaN(at.getTime()) ? { ok: false, reason: 'invalid date', text } : { ok: true, at, timeStated: true, flags: [], text };
+    return isNaN(at.getTime())
+      ? { ok: false, reason: 'invalid date', text }
+      : { ok: true, at, timeStated: true, flags: [], text };
   }
 
   let y: number, mo: number, d: number;
   let rest: string;
   let m: RegExpMatchArray | null;
   if ((m = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](.*))?$/))) {
-    y = +m[1]!; mo = +m[2]!; d = +m[3]!; rest = m[4] ?? '';
+    y = +m[1]!;
+    mo = +m[2]!;
+    d = +m[3]!;
+    rest = m[4] ?? '';
   } else if ((m = raw.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:[ ,T]+(.*))?$/))) {
-    d = +m[1]!; mo = +m[2]!; y = +m[3]!; rest = m[4] ?? '';
+    d = +m[1]!;
+    mo = +m[2]!;
+    y = +m[3]!;
+    rest = m[4] ?? '';
   } else if ((m = raw.match(/^(\d{1,2})[- ]([A-Za-z]{3,9})[- ,]+(\d{4})(?:[ ,]+(.*))?$/))) {
-    d = +m[1]!; mo = MONTHS.indexOf(m[2]!.slice(0, 3).toLowerCase()) + 1; y = +m[3]!; rest = m[4] ?? '';
+    d = +m[1]!;
+    mo = MONTHS.indexOf(m[2]!.slice(0, 3).toLowerCase()) + 1;
+    y = +m[3]!;
+    rest = m[4] ?? '';
     if (mo === 0) return { ok: false, reason: 'unknown month', text };
   } else {
     return { ok: false, reason: 'unrecognised date format', text };

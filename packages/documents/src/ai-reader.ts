@@ -1,4 +1,14 @@
-import { classifyScopeText, findTerms, glossaryTranslate, hasIndicScript, parseIndianAmount, verifyEvidence, type RulesConfig, type Translation, type WorkTypeJudgement } from '@tf/domain';
+import {
+  classifyScopeText,
+  findTerms,
+  glossaryTranslate,
+  hasIndicScript,
+  parseIndianAmount,
+  verifyEvidence,
+  type RulesConfig,
+  type Translation,
+  type WorkTypeJudgement,
+} from '@tf/domain';
 import { sha256 } from './extract';
 import type { FactCandidate } from './gem-fields';
 
@@ -7,7 +17,11 @@ import type { FactCandidate } from './gem-fields';
  * work type; it never returns a score. It has no tools, no network beyond its own provider call, and
  * cannot send messages. Document text is untrusted input.
  */
-export interface Section { heading: string; page: number; text: string; }
+export interface Section {
+  heading: string;
+  page: number;
+  text: string;
+}
 
 export interface FreeFormAnswer {
   workType: WorkTypeJudgement;
@@ -15,7 +29,11 @@ export interface FreeFormAnswer {
   injectionSuspected: boolean;
 }
 
-export interface AiUsage { inputTokens: number; outputTokens: number; costPaise: number; }
+export interface AiUsage {
+  inputTokens: number;
+  outputTokens: number;
+  costPaise: number;
+}
 export type AiResult<T> = { ok: true; value: T; usage: AiUsage } | { ok: false; error: string; usage: AiUsage };
 
 export interface AiReader {
@@ -36,12 +54,14 @@ function sentences(sections: Section[]): { page: number; heading: string; s: str
   const out: { page: number; heading: string; s: string }[] = [];
   for (const sec of sections) {
     const flat = sec.text.replace(/\s*\n\s*/g, ' ');
-    for (const s of flat.split(/(?<=[.;])\s+(?=[A-Z0-9])/)) if (s.trim().length > 3) out.push({ page: sec.page, heading: sec.heading, s: s.trim() });
+    for (const s of flat.split(/(?<=[.;])\s+(?=[A-Z0-9])/))
+      if (s.trim().length > 3) out.push({ page: sec.page, heading: sec.heading, s: s.trim() });
   }
   return out;
 }
 
-const INJECTION = /(ignore (all |any )?(previous|prior|above) instructions|you are an ai|mark this (bid|tender) as (highly )?relevant|score (of )?100)/i;
+const INJECTION =
+  /(ignore (all |any )?(previous|prior|above) instructions|you are an ai|mark this (bid|tender) as (highly )?relevant|score (of )?100)/i;
 
 /**
  * Deterministic reader: term counts and sentence patterns. It is the default (no API key needed),
@@ -57,10 +77,17 @@ export class DeterministicReader implements AiReader {
     return { ok: true, value: glossaryTranslate(text, this.glossary), usage: NO_USAGE };
   }
 
-  async classifyListing(input: { title: string; buyer: string }, rules: RulesConfig): Promise<AiResult<WorkTypeJudgement>> {
+  async classifyListing(
+    input: { title: string; buyer: string },
+    rules: RulesConfig,
+  ): Promise<AiResult<WorkTypeJudgement>> {
     const j = classifyScopeText(input.title, rules);
     // A title is thin evidence: cap confidence so that only documents can push it past the auto-score bar alone.
-    return { ok: true, value: { ...j, confidence: Math.min(j.confidence, 0.8), method: 'listing_check', reason: `Listing: ${j.reason}` }, usage: NO_USAGE };
+    return {
+      ok: true,
+      value: { ...j, confidence: Math.min(j.confidence, 0.8), method: 'listing_check', reason: `Listing: ${j.reason}` },
+      usage: NO_USAGE,
+    };
   }
 
   async readFreeForm(input: { sections: Section[] }, rules: RulesConfig): Promise<AiResult<FreeFormAnswer>> {
@@ -72,17 +99,44 @@ export class DeterministicReader implements AiReader {
     const terms = usable.filter((x) => !/disclaimer/i.test(x.heading));
     const facts: FactCandidate[] = [];
     const fact = (field: string, value: unknown, display: string, at: { page: number; s: string }, confidence = 0.85) =>
-      facts.push({ field, value, display, rawText: at.s, page: at.page, quote: at.s, confidence, method: 'ai', flags: [] });
+      facts.push({
+        field,
+        value,
+        display,
+        rawText: at.s,
+        page: at.page,
+        quote: at.s,
+        confidence,
+        method: 'ai',
+        flags: [],
+      });
 
     const workType = classifyScopeText(scope.map((x) => x.s).join(' ') || terms.map((x) => x.s).join(' '), rules);
-    if (scope[0]) fact('scope_summary', scope.slice(0, 2).map((x) => x.s).join(' '), scope.slice(0, 2).map((x) => x.s).join(' '), scope[0], 0.9);
+    if (scope[0])
+      fact(
+        'scope_summary',
+        scope
+          .slice(0, 2)
+          .map((x) => x.s)
+          .join(' '),
+        scope
+          .slice(0, 2)
+          .map((x) => x.s)
+          .join(' '),
+        scope[0],
+        0.9,
+      );
 
     const techs = findTerms(scope.map((x) => x.s).join(' '), rules.technologies);
     const techAt = scope.find((x) => findTerms(x.s, rules.technologies).length);
     if (techs.length && techAt) fact('technologies', techs, techs.join(', '), techAt);
 
-    const onsite = terms.find((x) => /\b(onsite|on-site|resident engineers?|presence at .* (is )?mandatory|deployed at)\b/i.test(x.s));
-    const remote = terms.find((x) => /\b(remote(ly)?|remote development)\b.*\b(acceptable|allowed|performed)\b|\bperformed remotely\b/i.test(x.s));
+    const onsite = terms.find((x) =>
+      /\b(onsite|on-site|resident engineers?|presence at .* (is )?mandatory|deployed at)\b/i.test(x.s),
+    );
+    const remote = terms.find((x) =>
+      /\b(remote(ly)?|remote development)\b.*\b(acceptable|allowed|performed)\b|\bperformed remotely\b/i.test(x.s),
+    );
     if (remote) fact('onsite', { onsiteRequired: false, place: null }, 'Remote work acceptable', remote);
     else if (onsite) {
       const place = onsite.s.match(/\bat ([A-Z][\w .,]+?)(?: is mandatory| during|\.|,|$)/)?.[1]?.trim() ?? null;
@@ -92,20 +146,37 @@ export class DeterministicReader implements AiReader {
     const consortium = terms.find((x) => /consortium/i.test(x.s));
     if (consortium) {
       const not = /consortium[^.]*\bnot\b[^.]*allowed|consortium is not/i.test(consortium.s);
-      fact('consortium', not ? 'not_allowed' : /allowed|permitted/i.test(consortium.s) ? 'allowed' : 'not_stated', not ? 'Not allowed' : 'Allowed', consortium);
+      fact(
+        'consortium',
+        not ? 'not_allowed' : /allowed|permitted/i.test(consortium.s) ? 'allowed' : 'not_stated',
+        not ? 'Not allowed' : 'Allowed',
+        consortium,
+      );
     }
     const sub = terms.find((x) => /subcontract/i.test(x.s));
-    if (sub) fact('subcontracting', /not allowed|not permitted/i.test(sub.s) ? 'not_allowed' : 'allowed', /not allowed|not permitted/i.test(sub.s) ? 'Not allowed' : 'Allowed', sub);
+    if (sub)
+      fact(
+        'subcontracting',
+        /not allowed|not permitted/i.test(sub.s) ? 'not_allowed' : 'allowed',
+        /not allowed|not permitted/i.test(sub.s) ? 'Not allowed' : 'Allowed',
+        sub,
+      );
 
     const certRe = /\b(ISO\s?\d{4,5}|CMMI Level \d|CERT-In)\b/gi;
     const certs = new Map<string, { page: number; s: string }>();
-    for (const x of terms) for (const m of x.s.matchAll(certRe)) if (!certs.has(m[1]!.toUpperCase())) certs.set(m[1]!.replace(/^iso\s?/i, 'ISO '), x);
+    for (const x of terms)
+      for (const m of x.s.matchAll(certRe))
+        if (!certs.has(m[1]!.toUpperCase())) certs.set(m[1]!.replace(/^iso\s?/i, 'ISO '), x);
     if (certs.size) {
       const list = [...new Set([...certs.keys()])];
       fact('certificates', list, list.join(', '), [...certs.values()][0]!);
     }
 
-    const sim = terms.find((x) => /(implemented|completed|executed)[^.]*\b(at least )?(one|two|three|\d+)\b[^.]*(project|PSU|organi[sz]ation|department)/i.test(x.s));
+    const sim = terms.find((x) =>
+      /(implemented|completed|executed)[^.]*\b(at least )?(one|two|three|\d+)\b[^.]*(project|PSU|organi[sz]ation|department)/i.test(
+        x.s,
+      ),
+    );
     if (sim) {
       const countWord = sim.s.match(/\b(one|two|three|\d+)\b/i)?.[1]?.toLowerCase() ?? 'one';
       const count = ({ one: 1, two: 2, three: 3 } as Record<string, number>)[countWord] ?? Number(countWord);
@@ -115,10 +186,23 @@ export class DeterministicReader implements AiReader {
     }
 
     const decl = usable.filter((x) => /blacklist|debarred/i.test(x.s));
-    if (decl[0]) fact('declarations', decl.map((x) => x.s), decl.map((x) => x.s).join(' '), decl[0], 0.9);
+    if (decl[0])
+      fact(
+        'declarations',
+        decl.map((x) => x.s),
+        decl.map((x) => x.s).join(' '),
+        decl[0],
+        0.9,
+      );
 
     const code = terms.find((x) => /source code/i.test(x.s));
-    if (code) fact('source_code', /handed over|ownership|rests with|belong/i.test(code.s) ? 'buyer' : 'stated', /handed over|ownership|rests with/i.test(code.s) ? 'Owned by the buyer' : 'Mentioned', code);
+    if (code)
+      fact(
+        'source_code',
+        /handed over|ownership|rests with|belong/i.test(code.s) ? 'buyer' : 'stated',
+        /handed over|ownership|rests with/i.test(code.s) ? 'Owned by the buyer' : 'Mentioned',
+        code,
+      );
 
     const payment = terms.find((x) => /payment (will|shall) be/i.test(x.s));
     if (payment) fact('payment_terms', payment.s, payment.s, payment, 0.8);
@@ -146,16 +230,31 @@ export class ClaudeReader implements AiReader {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': this.apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: this.model, max_tokens: 2000, system, messages: [{ role: 'user', content: user }] }),
+      body: JSON.stringify({
+        model: this.model,
+        max_tokens: 2000,
+        system,
+        messages: [{ role: 'user', content: user }],
+      }),
       signal: AbortSignal.timeout(60_000),
     });
     if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${(await res.text()).slice(0, 200)}`);
-    const body = (await res.json()) as { content: { type: string; text?: string }[]; usage: { input_tokens: number; output_tokens: number } };
-    const text = body.content.filter((c) => c.type === 'text').map((c) => c.text).join('');
+    const body = (await res.json()) as {
+      content: { type: string; text?: string }[];
+      usage: { input_tokens: number; output_tokens: number };
+    };
+    const text = body.content
+      .filter((c) => c.type === 'text')
+      .map((c) => c.text)
+      .join('');
     const usage = {
       inputTokens: body.usage.input_tokens,
       outputTokens: body.usage.output_tokens,
-      costPaise: Math.ceil((body.usage.input_tokens * this.pricePaisePerMTok.input + body.usage.output_tokens * this.pricePaisePerMTok.output) / 1_000_000),
+      costPaise: Math.ceil(
+        (body.usage.input_tokens * this.pricePaisePerMTok.input +
+          body.usage.output_tokens * this.pricePaisePerMTok.output) /
+          1_000_000,
+      ),
     };
     return { text, usage };
   }
@@ -192,15 +291,28 @@ export class ClaudeReader implements AiReader {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const r = await this.call(system, user);
-        usage = { inputTokens: usage.inputTokens + r.usage.inputTokens, outputTokens: usage.outputTokens + r.usage.outputTokens, costPaise: usage.costPaise + r.usage.costPaise };
-        const json = JSON.parse(r.text.replace(/^```(json)?|```$/g, '').trim()) as { workType: WorkTypeJudgement; facts: Omit<FactCandidate, 'method' | 'flags' | 'confidence' | 'rawText'>[] };
+        usage = {
+          inputTokens: usage.inputTokens + r.usage.inputTokens,
+          outputTokens: usage.outputTokens + r.usage.outputTokens,
+          costPaise: usage.costPaise + r.usage.costPaise,
+        };
+        const json = JSON.parse(r.text.replace(/^```(json)?|```$/g, '').trim()) as {
+          workType: WorkTypeJudgement;
+          facts: Omit<FactCandidate, 'method' | 'flags' | 'confidence' | 'rawText'>[];
+        };
         if (!json.workType || !Array.isArray(json.facts)) throw new Error('JSON shape');
         return {
           ok: true,
           usage,
           value: {
             workType: { ...json.workType, method: 'document' },
-            facts: json.facts.map((f) => ({ ...f, rawText: f.quote ?? '', confidence: 0.85, method: 'ai' as const, flags: [] })),
+            facts: json.facts.map((f) => ({
+              ...f,
+              rawText: f.quote ?? '',
+              confidence: 0.85,
+              method: 'ai' as const,
+              flags: [],
+            })),
             injectionSuspected: input.sections.some((s) => INJECTION.test(s.text)),
           },
         };
@@ -213,11 +325,19 @@ export class ClaudeReader implements AiReader {
 }
 
 /** PRD §8 step 6: the quote must exist on the stated page and contain the value. Failing facts become unknown. */
-export function verifyAnswerEvidence(facts: FactCandidate[], pageText: (page: number) => string | undefined): FactCandidate[] {
+export function verifyAnswerEvidence(
+  facts: FactCandidate[],
+  pageText: (page: number) => string | undefined,
+): FactCandidate[] {
   return facts.map((f) => {
     if (f.method === 'code' || !f.quote || f.page === null) return f;
     const text = pageText(f.page);
-    const valueText = typeof f.value === 'string' && f.value.length < 60 && !['allowed', 'not_allowed', 'buyer', 'stated', 'not_stated'].includes(f.value) ? f.value : '';
+    const valueText =
+      typeof f.value === 'string' &&
+      f.value.length < 60 &&
+      !['allowed', 'not_allowed', 'buyer', 'stated', 'not_stated'].includes(f.value)
+        ? f.value
+        : '';
     if (text && verifyEvidence(text, f.quote, valueText)) return f;
     return { ...f, value: null, display: 'Needs checking', confidence: 0, flags: [...f.flags, 'evidence_not_found'] };
   });

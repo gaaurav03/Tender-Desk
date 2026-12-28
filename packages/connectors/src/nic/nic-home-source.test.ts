@@ -7,7 +7,14 @@ import { isPossibleGap } from '../feed-gap';
 import { PoliteClient, type RawPage } from '../http';
 
 const FIX = join(__dirname, '..', '..', 'fixtures');
-const raw = (body: string | Buffer, status = 200): RawPage => ({ url: 'http://localhost:4100/nic/mahatenders/', status, fetchedAt: new Date(), contentType: 'text/html', body: Buffer.from(body), hash: 'x' });
+const raw = (body: string | Buffer, status = 200): RawPage => ({
+  url: 'http://localhost:4100/nic/mahatenders/',
+  status,
+  fetchedAt: new Date(),
+  contentType: 'text/html',
+  body: Buffer.from(body),
+  hash: 'x',
+});
 const file = (f: string) => raw(readFileSync(join(FIX, f)));
 const http = new PoliteClient({ userAgent: 't', approvedHosts: ['localhost'], allowPrivateHosts: true });
 const nic = new NicHomeSource('mahatenders', 'http://localhost:4100/nic/mahatenders', 'Maharashtra', http);
@@ -22,7 +29,11 @@ describe('NIC home page feed (saved pages)', () => {
     expect(r.rejectedRows).toHaveLength(0);
     expect(r.nextPage).toBeNull();
     const pmc = r.tenders.find((t) => t.tenderNumber === '2026_PMC_904211_1')!;
-    expect(pmc).toMatchObject({ buyer: 'Pune Municipal Corporation', department: 'Information Technology Department', state: 'Maharashtra' });
+    expect(pmc).toMatchObject({
+      buyer: 'Pune Municipal Corporation',
+      department: 'Information Technology Department',
+      state: 'Maharashtra',
+    });
     // The list cuts titles short; the full title comes from the link.
     expect(pmc.title).toBe('Development of Mobile Application and Web Portal for Citizen Grievance Redressal');
     expect(pmc.documentUrl).toBe('http://localhost:4100/nic/mahatenders/tender/2026_PMC_904211_1/document.pdf');
@@ -51,7 +62,11 @@ describe('NIC home page feed (saved pages)', () => {
       <span class="org-chain">Zilla Parishad Satara||Rural Development Department||Satara</span></td><td class="tender-id">2026_X_1_1</td><td class="ref-no">ZP/1</td><td class="closing-date">12-Jan-2027 03:00 PM</td></tr></table></div>`;
     const r = nic.parsePage(raw(html));
     expect(r.tenders).toHaveLength(1);
-    expect(r.tenders[0]).toMatchObject({ tenderNumber: '2026_X_1_1', buyer: 'Zilla Parishad Satara', title: 'Web Portal for Zilla Parishad' });
+    expect(r.tenders[0]).toMatchObject({
+      tenderNumber: '2026_X_1_1',
+      buyer: 'Zilla Parishad Satara',
+      title: 'Web Portal for Zilla Parishad',
+    });
     expect(r.tenders[0]!.changeNoticeUrls).toHaveLength(1);
   });
 
@@ -70,7 +85,10 @@ describe('NIC home page feed (saved pages)', () => {
   });
 
   it('a changed layout is a failure, not an empty feed', () => {
-    expect(nic.checkHealth(raw('<html><body><div id="new-design">Welcome</div></body></html>'))).toMatchObject({ ok: false, problem: 'markers_missing' });
+    expect(nic.checkHealth(raw('<html><body><div id="new-design">Welcome</div></body></html>'))).toMatchObject({
+      ok: false,
+      problem: 'markers_missing',
+    });
   });
 });
 
@@ -96,7 +114,10 @@ describe('Gujarat nProcure list (saved pages)', () => {
   });
 
   it('keeps the listed value as paise, and "-" as unknown rather than zero', () => {
-    const all = [...guj.parsePage(file('nprocure/list-page1.html'), req).tenders, ...guj.parsePage(file('nprocure/list-page2.html'), { ...req, page: 2 }).tenders];
+    const all = [
+      ...guj.parsePage(file('nprocure/list-page1.html'), req).tenders,
+      ...guj.parsePage(file('nprocure/list-page2.html'), { ...req, page: 2 }).tenders,
+    ];
     const ifms = all.find((t) => t.tenderNumber === '521407')!;
     expect(ifms.listedValue).toEqual({ paise: 24_000_000_00, text: '2,40,00,000.00' });
     expect(ifms).toMatchObject({ buyer: 'Gujarat Urban Development Mission', state: 'Gujarat' });

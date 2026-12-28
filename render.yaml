@@ -7,17 +7,17 @@ services:
     name: tender-finder
     runtime: docker
     plan: free
-    region: singapore            # closest Render region to Supabase's Mumbai region
+    region: singapore # closest Render region to Supabase's Mumbai region
     healthCheckPath: /login
     envVars:
-      - key: DATABASE_URL        # Supabase "Session pooler" string, ending in ?sslmode=no-verify (README)
+      - key: DATABASE_URL # Supabase "Session pooler" string, ending in ?sslmode=no-verify (README)
         sync: false
-      - key: WEB_URL             # the https://....onrender.com address, for links in WhatsApp messages
+      - key: WEB_URL # the https://....onrender.com address, for links in WhatsApp messages
         sync: false
       - key: SESSION_SECRET
         generateValue: true
-      - key: DEMO_SIGN_IN        # person-picker sign-in; company SSO is not set up
-        value: "true"
+      - key: DEMO_SIGN_IN # person-picker sign-in; company SSO is not set up
+        value: 'true'
       # Free instances lose their disk on every restart: documents, uploads and the sample portal's own
       # state live in the database instead. Raw portal pages stay on the disk (debugging copies only).
       - key: FILE_STORE
@@ -26,14 +26,14 @@ services:
         value: db
       # 512 MB for everything: heap caps per process. OCR fits (measured peak about 450 MB).
       - key: MEMORY_LIMIT_MB
-        value: "512"
+        value: '512'
       - key: OCR_ENABLED
-        value: "true"
+        value: 'true'
       # Supabase's free session pooler allows about 15 connections in all: 5 + 2 per process, and the
       # worker runs 2 jobs at a time so a small pool never starves.
       - key: DB_POOL_MAX
-        value: "5"
+        value: '5'
       - key: PGBOSS_POOL_MAX
-        value: "2"
+        value: '2'
       - key: WORKER_SLOTS
-        value: "2"
+        value: '2'

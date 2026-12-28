@@ -9,8 +9,18 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildWebhookPayload } from '@tf/messaging';
 import { closeDb, db, one, q, tx } from '@tf/db';
 import {
-  acceptWebhook, addManualTender, assessTender, boss, changeTeamStatus, handleInbound, queueMessage, readDocument, sendMessage, stopBoss,
-  type Actor, type UserRow,
+  acceptWebhook,
+  addManualTender,
+  assessTender,
+  boss,
+  changeTeamStatus,
+  handleInbound,
+  queueMessage,
+  readDocument,
+  sendMessage,
+  stopBoss,
+  type Actor,
+  type UserRow,
 } from './index';
 
 const PDF = readFileSync(join(__dirname, '..', '..', 'connectors', 'fixtures', 'gem', 'bid-gicre.pdf'));
@@ -43,7 +53,9 @@ async function newTender(by: Actor, opts: { files?: { name: string; body: Buffer
 async function inbound(from: string, buttonId: string) {
   const providerId = `wamid.ITEST.${uniq()}`;
   const accepted = await acceptWebhook(buildWebhookPayload({ from, id: providerId, buttonId }));
-  const row = await one<{ id: number }>(db(), 'select id from inbound_messages where provider_message_id = $1', [providerId]);
+  const row = await one<{ id: number }>(db(), 'select id from inbound_messages where provider_message_id = $1', [
+    providerId,
+  ]);
   return { accepted, id: row?.id ?? null, providerId };
 }
 
@@ -66,11 +78,20 @@ describe('repeat safety', () => {
     await readDocument(docs[0]!.id);
     await readDocument(docs[0]!.id);
     await assessTender(t.id);
-    const level = (await one<{ alert_level: string }>(db(), 'select alert_level from tenders where id = $1', [t.id]))!.alert_level;
-    const after1 = await q<{ recipient_id: string }>(db(), `select recipient_id from messages where tender_id = $1 and type = 'new_tender'`, [t.id]);
+    const level = (await one<{ alert_level: string }>(db(), 'select alert_level from tenders where id = $1', [t.id]))!
+      .alert_level;
+    const after1 = await q<{ recipient_id: string }>(
+      db(),
+      `select recipient_id from messages where tender_id = $1 and type = 'new_tender'`,
+      [t.id],
+    );
     await assessTender(t.id);
     await assessTender(t.id);
-    const after3 = await q<{ recipient_id: string }>(db(), `select recipient_id from messages where tender_id = $1 and type = 'new_tender'`, [t.id]);
+    const after3 = await q<{ recipient_id: string }>(
+      db(),
+      `select recipient_id from messages where tender_id = $1 and type = 'new_tender'`,
+      [t.id],
+    );
 
     expect(after3).toHaveLength(after1.length);
     expect(new Set(after3.map((m) => m.recipient_id)).size).toBe(after3.length);
@@ -78,16 +99,32 @@ describe('repeat safety', () => {
     expect(level).toBe('instant');
     const people = (await one<{ n: number }>(db(), 'select count(*)::int as n from users where active', []))!.n;
     expect(after1).toHaveLength(people);
-    const pages = (await one<{ n: number }>(db(), 'select count(*)::int as n from document_pages where document_id = $1', [docs[0]!.id]))!.n;
+    const pages = (await one<{ n: number }>(
+      db(),
+      'select count(*)::int as n from document_pages where document_id = $1',
+      [docs[0]!.id],
+    ))!.n;
     expect(pages).toBeGreaterThan(0);
-    const dupPages = await q(db(), 'select page from document_pages where document_id = $1 group by page having count(*) > 1', [docs[0]!.id]);
+    const dupPages = await q(
+      db(),
+      'select page from document_pages where document_id = $1 group by page having count(*) > 1',
+      [docs[0]!.id],
+    );
     expect(dupPages).toHaveLength(0);
   });
 
   it('a second message with the same send key is refused by the database', async () => {
     const vikram = await actor('vikram@northwind.example');
     const t = await newTender(vikram);
-    const m = { recipient: vikram, tenderId: t.id, type: 'manual_reminder', text: 'Test', version: 1, slot: 'itest', urgent: true };
+    const m = {
+      recipient: vikram,
+      tenderId: t.id,
+      type: 'manual_reminder',
+      text: 'Test',
+      version: 1,
+      slot: 'itest',
+      urgent: true,
+    };
     const first = await tx((c) => queueMessage(c, m));
     const second = await tx((c) => queueMessage(c, m));
     expect(first).toHaveLength(1);
@@ -97,11 +134,29 @@ describe('repeat safety', () => {
   it('sending the same message twice calls the provider once', async () => {
     const vikram = await actor('vikram@northwind.example');
     const t = await newTender(vikram);
-    const [id] = await tx((c) => queueMessage(c, { recipient: vikram, tenderId: t.id, type: 'manual_reminder', text: 'Twice', version: 1, slot: 'send-twice', urgent: true }));
+    const [id] = await tx((c) =>
+      queueMessage(c, {
+        recipient: vikram,
+        tenderId: t.id,
+        type: 'manual_reminder',
+        text: 'Twice',
+        version: 1,
+        slot: 'send-twice',
+        urgent: true,
+      }),
+    );
     await Promise.all([sendMessage(id!), sendMessage(id!)]);
-    const first = (await one<{ provider_id: string; attempts: number; state: string }>(db(), 'select provider_id, attempts, state from messages where id = $1', [id]))!;
+    const first = (await one<{ provider_id: string; attempts: number; state: string }>(
+      db(),
+      'select provider_id, attempts, state from messages where id = $1',
+      [id],
+    ))!;
     await sendMessage(id!);
-    const again = (await one<{ provider_id: string; attempts: number }>(db(), 'select provider_id, attempts from messages where id = $1', [id]))!;
+    const again = (await one<{ provider_id: string; attempts: number }>(
+      db(),
+      'select provider_id, attempts from messages where id = $1',
+      [id],
+    ))!;
     expect(['accepted', 'delivered']).toContain(first.state); // the simulator reports delivery at once
     expect(first.attempts).toBe(1);
     expect(again).toEqual({ provider_id: first.provider_id, attempts: 1 });
@@ -116,7 +171,9 @@ describe('WhatsApp replies', () => {
     const payload = buildWebhookPayload({ from: vikram.phone!, id: providerId, buttonId: `int:${t.id}` });
     expect(await acceptWebhook(payload)).toBe(1);
     expect(await acceptWebhook(payload)).toBe(0);
-    const row = (await one<{ id: number }>(db(), 'select id from inbound_messages where provider_message_id = $1', [providerId]))!;
+    const row = (await one<{ id: number }>(db(), 'select id from inbound_messages where provider_message_id = $1', [
+      providerId,
+    ]))!;
     await handleInbound(row.id);
     await handleInbound(row.id);
     const decisions = await q(db(), 'select to_status from decisions where tender_id = $1', [t.id]);
@@ -132,12 +189,23 @@ describe('WhatsApp replies', () => {
       const b = await inbound(rohan.phone!, `skr:${t.id}:too_small`);
       await Promise.all([handleInbound(a.id!), handleInbound(b.id!)]);
 
-      const decisions = await q<{ to_status: string; user_id: string }>(db(), 'select to_status, user_id from decisions where tender_id = $1', [t.id]);
+      const decisions = await q<{ to_status: string; user_id: string }>(
+        db(),
+        'select to_status, user_id from decisions where tender_id = $1',
+        [t.id],
+      );
       expect(decisions, `round ${round}`).toHaveLength(1);
       const winner = decisions[0]!.user_id === vikram.id ? vikram : rohan;
       const loser = winner === vikram ? rohan : vikram;
-      const told = await q<{ body: { text: string } }>(db(), `select body from messages where recipient_id = $1 and tender_id = $2 and type = 'reply'`, [loser.id, t.id]);
-      expect(told.some((m) => m.body.text.includes(`${winner.name} already marked it`)), `round ${round}: the second person is told who decided`).toBe(true);
+      const told = await q<{ body: { text: string } }>(
+        db(),
+        `select body from messages where recipient_id = $1 and tender_id = $2 and type = 'reply'`,
+        [loser.id, t.id],
+      );
+      expect(
+        told.some((m) => m.body.text.includes(`${winner.name} already marked it`)),
+        `round ${round}: the second person is told who decided`,
+      ).toBe(true);
     }
   });
 
@@ -159,7 +227,13 @@ describe('dashboard decisions', () => {
     const t = await newTender(vikram);
     const results = await Promise.allSettled([
       changeTeamStatus(vikram, { tenderId: t.id, to: 'interested', expectedVersion: t.version, channel: 'dashboard' }),
-      changeTeamStatus(rohan, { tenderId: t.id, to: 'skipped', expectedVersion: t.version, reason: 'too_small', channel: 'dashboard' }),
+      changeTeamStatus(rohan, {
+        tenderId: t.id,
+        to: 'skipped',
+        expectedVersion: t.version,
+        reason: 'too_small',
+        channel: 'dashboard',
+      }),
     ]);
     const ok = results.filter((r) => r.status === 'fulfilled');
     const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');

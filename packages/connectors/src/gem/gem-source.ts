@@ -1,7 +1,16 @@
 import * as cheerio from 'cheerio';
 import { parseIndianDateTime } from '@tf/domain';
 import type { PoliteClient, RawPage } from '../http';
-import type { CheckType, HealthResult, ListedTender, PageRequest, ParseResult, TenderDetail, TenderRef, TenderSource } from '../types';
+import type {
+  CheckType,
+  HealthResult,
+  ListedTender,
+  PageRequest,
+  ParseResult,
+  TenderDetail,
+  TenderRef,
+  TenderSource,
+} from '../types';
 
 /**
  * GeM bid listing connector. Selectors and markers are kept here and nowhere else (PRD §12).
@@ -30,7 +39,10 @@ export const GEM_SELECTORS = {
 export class GemSource implements TenderSource {
   readonly id = 'gem';
   readonly listing = 'paged' as const;
-  constructor(private baseUrl: string, private http: PoliteClient) {}
+  constructor(
+    private baseUrl: string,
+    private http: PoliteClient,
+  ) {}
 
   /** PRD §5: the fast check reads service bids newest first with no keyword; keyword checks catch products, custom and BOQ bids. */
   planRequests(checkType: CheckType, searchTerms: string[]): PageRequest[] {
@@ -66,10 +78,15 @@ export class GemSource implements TenderSource {
     const html = page.body.toString('utf8');
     // A captcha or login page often comes back with status 200 (EC-07).
     if (/captcha/i.test(html)) return { ok: false, problem: 'captcha', message: 'The portal returned a captcha page' };
-    if (/<input[^>]+type=["']?password/i.test(html) || /id=["']loginForm/i.test(html)) return { ok: false, problem: 'login', message: 'The portal returned a login page' };
+    if (/<input[^>]+type=["']?password/i.test(html) || /id=["']loginForm/i.test(html))
+      return { ok: false, problem: 'login', message: 'The portal returned a login page' };
     const $ = cheerio.load(html);
     if (!$(GEM_SELECTORS.listMarker).length && !$(GEM_SELECTORS.detailMarker).length) {
-      return { ok: false, problem: 'markers_missing', message: 'Known page markers are missing; the layout may have changed' };
+      return {
+        ok: false,
+        problem: 'markers_missing',
+        message: 'Known page markers are missing; the layout may have changed',
+      };
     }
     return { ok: true };
   }
@@ -121,12 +138,18 @@ export class GemSource implements TenderSource {
         closingTimeStated: end.timeStated,
         url: docHref ? new URL(docHref, this.baseUrl).toString() : this.listUrl(request),
         documentUrl: docHref ? new URL(docHref, this.baseUrl).toString() : null,
-        changeNoticeUrls: c.find(GEM_SELECTORS.corrigendum).map((__, a) => new URL($(a).attr('href')!, this.baseUrl).toString()).get(),
+        changeNoticeUrls: c
+          .find(GEM_SELECTORS.corrigendum)
+          .map((__, a) => new URL($(a).attr('href')!, this.baseUrl).toString())
+          .get(),
       });
     });
     const totalAttr = $(GEM_SELECTORS.total).attr('data-total');
-    const totalText = $(GEM_SELECTORS.total).text().match(/of\s+([\d,]+)\s+records/i)?.[1];
-    const portalTotal = totalAttr !== undefined ? Number(totalAttr) : totalText ? Number(totalText.replace(/,/g, '')) : null;
+    const totalText = $(GEM_SELECTORS.total)
+      .text()
+      .match(/of\s+([\d,]+)\s+records/i)?.[1];
+    const portalTotal =
+      totalAttr !== undefined ? Number(totalAttr) : totalText ? Number(totalText.replace(/,/g, '')) : null;
     const hasNext = $(GEM_SELECTORS.next).length > 0;
     return { tenders, rejectedRows, portalTotal, nextPage: hasNext ? { ...request, page: request.page + 1 } : null };
   }
@@ -138,7 +161,16 @@ export class GemSource implements TenderSource {
     const end = parseIndianDateTime($('.end_date').text().trim());
     return {
       sourceRef: $('.bid_no').text().trim() || null,
-      portalStatus: status === 'active' ? 'open' : status === 'closed' ? 'closed' : status === 'cancelled' ? 'cancelled' : status === 'upcoming' ? 'upcoming' : 'unknown',
+      portalStatus:
+        status === 'active'
+          ? 'open'
+          : status === 'closed'
+            ? 'closed'
+            : status === 'cancelled'
+              ? 'cancelled'
+              : status === 'upcoming'
+                ? 'upcoming'
+                : 'unknown',
       closingAt: end.ok ? end.at : null,
     };
   }

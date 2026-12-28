@@ -1,7 +1,16 @@
 import * as cheerio from 'cheerio';
 import { parseIndianAmount, parseIndianDateTime } from '@tf/domain';
 import type { PoliteClient, RawPage } from '../http';
-import type { CheckType, HealthResult, ListedTender, PageRequest, ParseResult, TenderDetail, TenderRef, TenderSource } from '../types';
+import type {
+  CheckType,
+  HealthResult,
+  ListedTender,
+  PageRequest,
+  ParseResult,
+  TenderDetail,
+  TenderRef,
+  TenderSource,
+} from '../types';
 
 /**
  * Gujarat nProcure: a public active-tender list with up to 150 rows a page and, on many rows, an
@@ -29,7 +38,10 @@ export const NPROCURE_SELECTORS = {
 export class NprocureSource implements TenderSource {
   readonly id = 'nprocure';
   readonly listing = 'paged' as const;
-  constructor(private baseUrl: string, private http: PoliteClient) {}
+  constructor(
+    private baseUrl: string,
+    private http: PoliteClient,
+  ) {}
 
   private url(path: string) {
     return new URL(path, this.baseUrl.endsWith('/') ? this.baseUrl : `${this.baseUrl}/`).toString();
@@ -54,10 +66,16 @@ export class NprocureSource implements TenderSource {
 
   checkHealth(page: RawPage): HealthResult {
     const $ = cheerio.load(page.body.toString('utf8'));
-    if ($('form#captchaForm, input[name="captchaText"]').length) return { ok: false, problem: 'captcha', message: 'The portal returned a captcha page' };
-    if ($('input[type="password"]').length) return { ok: false, problem: 'login', message: 'The portal returned a login page' };
+    if ($('form#captchaForm, input[name="captchaText"]').length)
+      return { ok: false, problem: 'captcha', message: 'The portal returned a captcha page' };
+    if ($('input[type="password"]').length)
+      return { ok: false, problem: 'login', message: 'The portal returned a login page' };
     if (!$(NPROCURE_SELECTORS.listMarker).length && !$(NPROCURE_SELECTORS.detailMarker).length) {
-      return { ok: false, problem: 'markers_missing', message: 'Known page markers are missing; the layout may have changed' };
+      return {
+        ok: false,
+        problem: 'markers_missing',
+        message: 'Known page markers are missing; the layout may have changed',
+      };
     }
     return { ok: true };
   }
@@ -104,7 +122,10 @@ export class NprocureSource implements TenderSource {
         closingTimeStated: end.timeStated,
         url: href ? new URL(href, this.baseUrl).toString() : this.url(`tender/${id}`),
         documentUrl: doc ? new URL(doc, this.baseUrl).toString() : null,
-        changeNoticeUrls: r.find(NPROCURE_SELECTORS.corrigendum).map((__, a) => new URL($(a).attr('href')!, this.baseUrl).toString()).get(),
+        changeNoticeUrls: r
+          .find(NPROCURE_SELECTORS.corrigendum)
+          .map((__, a) => new URL($(a).attr('href')!, this.baseUrl).toString())
+          .get(),
         listedValue: amount?.ok ? { paise: amount.paise, text: valueText } : null,
       });
     });
@@ -124,7 +145,14 @@ export class NprocureSource implements TenderSource {
     const end = parseIndianDateTime($(NPROCURE_SELECTORS.closing).text().trim());
     return {
       sourceRef: $('.tender-id').text().trim() || null,
-      portalStatus: status === 'active' ? 'open' : status === 'closed' ? 'closed' : status === 'cancelled' ? 'cancelled' : 'unknown',
+      portalStatus:
+        status === 'active'
+          ? 'open'
+          : status === 'closed'
+            ? 'closed'
+            : status === 'cancelled'
+              ? 'cancelled'
+              : 'unknown',
       closingAt: end.ok ? end.at : null,
     };
   }
