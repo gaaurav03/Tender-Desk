@@ -1,10 +1,12 @@
 import 'reflect-metadata';
 import { Module, type LogLevel } from '@nestjs/common';
-import { APP_FILTER, APP_GUARD, NestFactory } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import { db } from '@tf/db';
-import { AdminController, AuthController } from './admin.controller';
+import { AdminController } from './admin.controller';
+import { AuthController } from './auth.controller';
+import { GuestRedactInterceptor } from './guest-redact';
 import { AuthGuard, ErrorFilter, requestId } from './http';
 import { DEFAULT_LIMITS, rateLimiter, type RateLimits } from './rate-limit';
 import { DemoController } from './demo.controller';
@@ -23,6 +25,7 @@ import { SimulatorController, WebhookController } from './whatsapp.controller';
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: ErrorFilter },
+    { provide: APP_INTERCEPTOR, useClass: GuestRedactInterceptor },
   ],
 })
 class ApiModule {}

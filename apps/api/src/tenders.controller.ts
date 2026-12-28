@@ -48,7 +48,18 @@ import {
   type TeamStatus,
   type WorkType,
 } from '@tf/domain';
-import { CurrentUser, fileToken, MinRole, parse, readFileToken, Public, type SessionUser } from './http';
+import {
+  AllowGuest,
+  CurrentUser,
+  CurrentViewer,
+  fileToken,
+  MinRole,
+  parse,
+  readFileToken,
+  Public,
+  type SessionUser,
+  type Viewer,
+} from './http';
 import { exportRows, homeSummary, listTenders, ListQuery, tenderDetail } from './queries';
 
 interface Upload {
@@ -60,13 +71,15 @@ const UPLOAD_LIMITS = { limits: { fileSize: 200 * 1024 * 1024, files: 10 } };
 
 @Controller()
 export class TendersController {
+  @AllowGuest()
   @Get('home')
-  home(@CurrentUser() user: SessionUser) {
+  home(@CurrentViewer() user: Viewer) {
     return homeSummary(user);
   }
 
+  @AllowGuest()
   @Get('tenders')
-  list(@Query() query: unknown, @CurrentUser() user: SessionUser) {
+  list(@Query() query: unknown, @CurrentViewer() user: Viewer) {
     return listTenders(parse(ListQuery, query), user);
   }
 
@@ -120,8 +133,9 @@ export class TendersController {
     res.send('\uFEFF' + [head.join(','), ...lines].join('\r\n'));
   }
 
+  @AllowGuest()
   @Get('tenders/:id')
-  async detail(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: SessionUser) {
+  async detail(@Param('id', ParseUUIDPipe) id: string, @CurrentViewer() user: Viewer) {
     const d = await tenderDetail(id, user);
     if (!d) throw new DomainError('NOT_FOUND', 'Tender not found', 404);
     return d;
@@ -526,6 +540,7 @@ export class TendersController {
   // ---------- documents ----------
 
   /** Returns a link that expires in 10 minutes. */
+  @AllowGuest()
   @Get('documents/:id/link')
   async docLink(@Param('id', ParseUUIDPipe) id: string) {
     const d = await one<{ storage_key: string | null }>(db(), 'select storage_key from documents where id = $1', [id]);
@@ -566,6 +581,7 @@ export class TendersController {
   }
 
   /** Page text for the evidence viewer (never raw portal HTML). */
+  @AllowGuest()
   @Get('documents/:id/pages/:page')
   async page(@Param('id', ParseUUIDPipe) id: string, @Param('page') page: string) {
     const n = z.coerce.number().int().positive().parse(page);
@@ -595,6 +611,7 @@ export class TendersController {
   // ---------- review queue ----------
 
   /** Oldest and closest to closing first. */
+  @AllowGuest()
   @Get('review-queue')
   @MinRole('reviewer')
   async review() {

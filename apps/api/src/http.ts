@@ -44,6 +44,25 @@ const PUBLIC_KEY = 'public';
 /** Minimum role. Admin ⊃ Reviewer ⊃ Member. */
 export const MinRole = (role: Role) => SetMetadata(ROLES_KEY, role);
 export const Public = () => SetMetadata(PUBLIC_KEY, true);
+const GUEST_KEY = 'allowGuest';
+/** The metadata names, for the route-table test that lists who may call each route. */
+export const ACCESS_KEYS = { roles: ROLES_KEY, public: PUBLIC_KEY, guest: GUEST_KEY } as const;
+/**
+ * A route a guest may call. Guests are refused everywhere else (deny by default). 'read' routes are reads;
+ * 'sample-portal' is the one exception that changes something: publishing a held-back sample tender on the
+ * stand-in portal, so a visitor can watch the pipeline work (D-013). It never touches team data.
+ */
+export type GuestScope = 'read' | 'sample-portal';
+export const AllowGuest = (scope: GuestScope = 'read') => SetMetadata(GUEST_KEY, scope);
+
+/** Who is looking: a signed-in person or a guest. Read routes that guests may call take this. */
+export interface Viewer {
+  id: string;
+  name: string;
+  role: Role | 'guest';
+}
+/** Matches no row: a guest owns, follows and is assigned nothing. */
+export const GUEST_ID = '00000000-0000-0000-0000-000000000000';
 const RANK: Record<Role, number> = { member: 1, reviewer: 2, admin: 3 };
 export const atLeast = (have: Role, need: Role) => RANK[have] >= RANK[need];
 
@@ -65,7 +84,9 @@ export class AuthGuard implements CanActivate {
   constructor(private reflector: Reflector) {}
   async canActivate(ctx: ExecutionContext) {
     const isPublic = this.reflector.getAllAndOverride<boolean>(PUBLIC_KEY, [ctx.getHandler(), ctx.getClass()]);
-    const req = ctx.switchToHttp().getRequest<Request & { user?: SessionUser; session?: SessionRow }>();
+    const req = ctx
+      .switchToHttp()
+      .getRequest<Request & { user?: SessionUser; viewer?: Viewer; session?: SessionRow }>();
     const changes = !SAFE_METHODS.has(req.method);
     // CSRF, part 1: a browser always sends Origin on a cross-site POST. Refuse one from another site, including
     // on public routes such as sign-in. Server-to-server calls (the WhatsApp webhook) send no Origin.
@@ -74,7 +95,30 @@ export class AuthGuard implements CanActivate {
     }
     if (isPublic) return true;
     const session = await findSession(req);
-    if (!session || !session.user_id) throw new DomainError('UNAUTHENTICATED', 'Sign in to continue', 401);
+    if (!session) throw new DomainError('UNAUTHENTICATED', 'Sign in to continue', 401);
+    if (session.role === 'guest' || !session.user_id) {
+      if (!env().GUEST_ACCESS) {
+        await revokeSession(db(), session.id, 'guest_access_off');
+        throw new DomainError('UNAUTHENTICATED', 'Guest access is off. Sign in to continue.', 401);
+      }
+      const scope = this.reflector.getAllAndOverride<GuestScope | undefined>(GUEST_KEY, [
+        ctx.getHandler(),
+        ctx.getClass(),
+      ]);
+      if (!scope || (changes && scope !== 'sample-portal')) {
+        throw new DomainError('GUEST', 'Guests can look around but not change anything. Sign in to do that.', 403);
+      }
+      if (changes && !csrfMatches(session.id, req.get(CSRF_HEADER))) {
+        throw new DomainError(
+          'CSRF',
+          'Your session token is missing or out of date. Reload the page and try again.',
+          403,
+        );
+      }
+      req.viewer = { id: GUEST_ID, name: 'Guest', role: 'guest' };
+      req.session = session;
+      return true;
+    }
     // CSRF, part 2: every change carries the session's token in a header, which another site cannot read.
     if (changes && !csrfMatches(session.id, req.get(CSRF_HEADER))) {
       throw new DomainError(
@@ -98,6 +142,7 @@ export class AuthGuard implements CanActivate {
       throw new DomainError('UNAUTHENTICATED', 'Your role has changed. Sign in again.', 401);
     }
     req.user = { id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role };
+    req.viewer = { id: u.id, name: u.name, role: u.role };
     req.session = session;
     const need = this.reflector.getAllAndOverride<Role | undefined>(ROLES_KEY, [ctx.getHandler(), ctx.getClass()]);
     if (need && !atLeast(u.role, need)) throw new DomainError('FORBIDDEN', `This needs the ${need} role`, 403);
@@ -105,8 +150,18 @@ export class AuthGuard implements CanActivate {
   }
 }
 
-export const CurrentUser = createParamDecorator(
-  (_d: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest<{ user: SessionUser }>().user,
+export const CurrentUser = createParamDecorator((_d: unknown, ctx: ExecutionContext) => {
+  const user = ctx.switchToHttp().getRequest<{ user?: SessionUser }>().user;
+  // Only a route open to guests can run without a user, and such routes take @CurrentViewer instead.
+  if (!user) throw new DomainError('FORBIDDEN', 'Sign in to do that', 403);
+  return user;
+});
+/** The signed-in person, or undefined for a guest. */
+export const MaybeUser = createParamDecorator(
+  (_d: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest<{ user?: SessionUser }>().user,
+);
+export const CurrentViewer = createParamDecorator(
+  (_d: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest<{ viewer: Viewer }>().viewer,
 );
 
 // ---------- validation ----------

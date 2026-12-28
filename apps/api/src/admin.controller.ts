@@ -1,5 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query, Req, Res } from '@nestjs/common';
-import type { Request, Response } from 'express';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import {
   accuracyReport,
@@ -27,88 +26,11 @@ import {
   targetsReport,
   type Settings,
 } from '@tf/core';
-import { demoSignIn } from '@tf/config';
 import { audit, db, one, q, tx } from '@tf/db';
 import type { CompanyProfileData, Role, RulesConfig } from '@tf/domain';
-import { CurrentUser, MinRole, parse, Public, type SessionUser } from './http';
-import { clearSessionCookies, findSession, revokeSession, revokeUserSessions, startSession } from './sessions';
+import { AllowGuest, CurrentUser, CurrentViewer, MinRole, parse, type SessionUser, type Viewer } from './http';
+import { revokeUserSessions } from './sessions';
 import { sourceHealth } from './queries';
-
-@Controller()
-export class AuthController {
-  /** Development sign-in: pick an invited user. Production uses company SSO with two-step verification. */
-  @Public()
-  @Get('auth/users')
-  async signInUsers() {
-    // The person picker's list exists only while demo sign-in is on (local development and tests).
-    if (!demoSignIn()) throw new DomainError('NOT_FOUND', 'Not found', 404);
-    return q(
-      db(),
-      `select id, name, email, role from users where active order by case role when 'admin' then 1 when 'reviewer' then 2 else 3 end, name`,
-    );
-  }
-
-  @Public()
-  @Post('auth/dev-login')
-  async devLogin(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    if (!demoSignIn()) throw new DomainError('DISABLED', 'Demo sign-in is off. Use company sign-in.', 403);
-    const b = parse(z.object({ email: z.string().email() }), body);
-    const u = await one<{ id: string; role: Role }>(
-      db(),
-      'select id, role from users where lower(email) = lower($1) and active',
-      [b.email],
-    );
-    // Only invited users can enter.
-    if (!u) throw new DomainError('NOT_INVITED', 'This email is not invited. Ask an admin.', 403);
-    await startSession(res, req, { userId: u.id, role: u.role, method: 'demo' });
-    await audit(db(), {
-      userId: u.id,
-      action: 'auth.sign_in',
-      recordType: 'user',
-      recordId: u.id,
-      after: { method: 'demo' },
-    });
-    return { ok: true };
-  }
-
-  /** Ends this session on the server, not only in the browser. */
-  @Public()
-  @Post('auth/logout')
-  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const s = await findSession(req);
-    if (s) {
-      await revokeSession(db(), s.id, 'signed_out');
-      if (s.user_id)
-        await audit(db(), { userId: s.user_id, action: 'auth.sign_out', recordType: 'user', recordId: s.user_id });
-    }
-    clearSessionCookies(res);
-    return { ok: true };
-  }
-
-  @Get('me')
-  async me(@CurrentUser() user: SessionUser) {
-    const failing = (await sourceHealth()).filter((s) => s.health === 'failing').length;
-    const review = (await one<{ n: number }>(db(), `select count(*)::int as n from review_items where state = 'open'`))!
-      .n;
-    const heartbeat = await one<{ value: { worker: string } }>(
-      db(),
-      `select value from settings where key = 'heartbeat'`,
-    );
-    return { user, badges: { review, failingSources: failing }, workerSeenAt: heartbeat?.value.worker ?? null };
-  }
-
-  /** Admins manage people and see every field. Everyone else needs names only, to assign work (S-02). */
-  @Get('users')
-  async users(@CurrentUser() user: SessionUser) {
-    if (user.role !== 'admin') {
-      return q(db(), `select id, name, role from users where active order by name`);
-    }
-    return q(
-      db(),
-      `select id, name, email, phone, role, active, quiet_start, quiet_end, whatsapp_consent, whatsapp_opted_out_at, alert_prefs from users order by active desc, name`,
-    );
-  }
-}
 
 const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2027-03-31');
 const Registration = z.object({
@@ -152,6 +74,7 @@ const Profile = z
 export class AdminController {
   // ---------- sources ----------
 
+  @AllowGuest()
   @Get('sources')
   @MinRole('member')
   async sources() {
@@ -302,6 +225,7 @@ export class AdminController {
 
   // ---------- company profile ----------
 
+  @AllowGuest()
   @Get('company-profile')
   @MinRole('member')
   async profile() {
@@ -350,6 +274,7 @@ export class AdminController {
 
   // ---------- rules ----------
 
+  @AllowGuest()
   @Get('rules')
   @MinRole('member')
   async rules() {
@@ -548,9 +473,10 @@ export class AdminController {
 
   // ---------- reports (PRD §14 phase 3) and the weekly feedback review (PRD §7) ----------
 
+  @AllowGuest()
   @Get('reports')
   @MinRole('reviewer')
-  async reports(@Query('days') daysRaw?: string) {
+  async reports(@CurrentViewer() viewer: Viewer, @Query('days') daysRaw?: string) {
     const days = Math.min(365, Math.max(7, Number(daysRaw) || 30));
     const [feedback, sources, skips, results, accuracy] = await Promise.all([
       feedbackReview(daysRaw ? days : 7), // the review is weekly unless a period is chosen
@@ -559,10 +485,13 @@ export class AdminController {
       resultsReport(days),
       accuracyReport(8),
     ]);
-    return { days, feedback, sources, skips, results, accuracy };
+    // Team notes stay inside the team: a guest sees the counts, not what people wrote (D-013).
+    const shown = viewer.role === 'guest' ? withoutNotes(feedback) : feedback;
+    return { days, feedback: shown, sources, skips, results, accuracy };
   }
 
   /** PRD §1 targets, measured the way the PRD says, and the §12 monitoring list. */
+  @AllowGuest()
   @Get('reports/targets')
   @MinRole('reviewer')
   async targets() {
@@ -645,4 +574,9 @@ function validRules(body: unknown): RulesConfig {
     body,
   );
   return r as unknown as RulesConfig;
+}
+
+/** Blanks every free-text `reason` in a report, at any depth. */
+function withoutNotes<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value, (k, v: unknown) => (k === 'reason' ? null : v))) as T;
 }

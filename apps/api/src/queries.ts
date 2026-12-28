@@ -1,15 +1,7 @@
 import { z } from 'zod';
 import { db, one, q } from '@tf/db';
-import {
-  availableActions,
-  DAY,
-  startOfISTDay,
-  TEAM_STATUSES,
-  WORK_TYPES,
-  type Role,
-  type TeamStatus,
-} from '@tf/domain';
-import type { SessionUser } from './http';
+import { availableActions, DAY, startOfISTDay, TEAM_STATUSES, WORK_TYPES, type TeamStatus } from '@tf/domain';
+import type { Viewer } from './http';
 
 // ---------- list ----------
 
@@ -52,7 +44,7 @@ const SORTS = {
 } as const;
 
 /** WHERE clause shared by the list, the counters and CSV export. */
-export function buildWhere(f: ListQuery, user: SessionUser) {
+export function buildWhere(f: ListQuery, user: Viewer) {
   const where: string[] = [`not coalesce((t.flags ->> 'mergedInto') is not null, false)`];
   const params: unknown[] = [];
   const p = (v: unknown) => `$${params.push(v)}`;
@@ -97,7 +89,7 @@ const LIST_COLUMNS = `t.id, t.tender_number, t.title, t.buyer, t.state, t.value_
   (select string_agg(distinct s.source_id, ',') from tender_sightings s where s.tender_id = t.id) as sources,
   (select count(*)::int from review_items r where r.tender_id = t.id and r.state = 'open') as open_reviews`;
 
-export async function listTenders(f: ListQuery, user: SessionUser) {
+export async function listTenders(f: ListQuery, user: Viewer) {
   const { where, params, p } = buildWhere(f, user);
   const sort = SORTS[f.sort];
   let keyset = '';
@@ -128,7 +120,7 @@ export async function listTenders(f: ListQuery, user: SessionUser) {
   return { items: items.map(({ sort_key: _s, ...r }) => r), nextCursor, total };
 }
 
-export async function exportRows(f: ListQuery, user: SessionUser) {
+export async function exportRows(f: ListQuery, user: Viewer) {
   const { where, params } = buildWhere(f, user);
   const sort = SORTS[f.sort];
   return q<Record<string, unknown>>(
@@ -140,7 +132,7 @@ export async function exportRows(f: ListQuery, user: SessionUser) {
 
 // ---------- detail ----------
 
-export async function tenderDetail(id: string, user: SessionUser) {
+export async function tenderDetail(id: string, user: Viewer) {
   const c = db();
   const t = await one<
     Record<string, unknown> & {
@@ -257,9 +249,32 @@ export async function tenderDetail(id: string, user: SessionUser) {
   const openRequired = (checklist as { required: boolean; state: string }[]).filter(
     (x) => x.required && x.state === 'todo',
   ).length;
+  // A guest sees the tender and its evidence, but no internal notes, message log, feedback or actions (D-013).
+  if (user.role === 'guest') {
+    return {
+      tender: t,
+      sightings,
+      assessment,
+      facts,
+      documents,
+      checklist,
+      comments: [],
+      versions,
+      decisions,
+      reminders,
+      reviews,
+      followers: [],
+      related,
+      messages: [],
+      feedback: [],
+      joined,
+      actions: [],
+      readOnly: true,
+    };
+  }
   const actions = availableActions({
     from: t.team_status,
-    actor: { role: user.role as Role },
+    actor: { role: user.role },
     channel: 'dashboard',
     assigneeId: t.assignee_id,
     openRequiredItems: openRequired,
@@ -290,7 +305,7 @@ export async function tenderDetail(id: string, user: SessionUser) {
 
 // ---------- home ----------
 
-export async function homeSummary(user: SessionUser) {
+export async function homeSummary(user: Viewer) {
   const c = db();
   const today = startOfISTDay(new Date());
   const ist = new Date(Date.now() + 5.5 * 3_600_000);

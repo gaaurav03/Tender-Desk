@@ -43,9 +43,15 @@ Fixes S-01, S-02, S-03, S-05 and C-10 from [the review](review-2026-12-28.md). D
 ### Guest role
 
 - `POST /auth/guest` starts a guest session (no user row, role `guest`).
-- **Deny by default**: a guest may call only routes marked `@AllowGuest()`, all of them reads.
-- Guest responses carry no email, phone or message content. Names of team members are shown as roles
-  ("Reviewer"), not names.
+- Off unless `GUEST_ACCESS=true` (on for the hosted demo). Turning it off ends every guest session at its next
+  request. A guest session lasts a day.
+- **Deny by default**: a guest may call only routes marked `@AllowGuest()`, all of them reads, with one exception:
+  `@AllowGuest('sample-portal')` on `POST /demo/portal`, limited to publishing held-back sample tenders on the
+  stand-in portal, so a visitor can watch the pipeline work. CSRF applies; drills and date moves stay refused.
+- Guest responses carry no email, phone, message, comment, follower or feedback content. An interceptor replaces
+  every person-name field with "A team member" on every guest response, so a new route cannot leak names.
+- A route-table test lists every route's access (public, guest, minimum role) and calls each closed route as a
+  guest, expecting 403. A new route fails it until its access is decided.
 - The dashboard hides every action for a guest and shows a banner saying the view is read-only.
 
 ### Demo sign-in

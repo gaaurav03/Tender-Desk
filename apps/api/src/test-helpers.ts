@@ -49,3 +49,21 @@ export async function signIn(app: INestApplication, email: string): Promise<Sign
   if (r.status >= 300) throw new Error(`sign-in failed for ${email}: ${r.status} ${JSON.stringify(r.body)}`);
   return { agent, csrf: cookieValue(r.headers['set-cookie'], 'tf_csrf') };
 }
+
+/** Start a guest session, like the "Look around as a guest" button. */
+export async function enterAsGuest(app: INestApplication): Promise<Signed> {
+  const agent = request.agent(app.getHttpServer());
+  const r = await agent.post('/auth/guest').set('origin', 'http://localhost:3000');
+  if (r.status >= 300) throw new Error(`guest sign-in failed: ${r.status} ${JSON.stringify(r.body)}`);
+  return { agent, csrf: cookieValue(r.headers['set-cookie'], 'tf_csrf') };
+}
+
+/** Change settings for the running app: the compiled app reads them through the same @tf/config module. */
+export function setEnv(vars: Record<string, string | undefined>) {
+  for (const [k, v] of Object.entries(vars)) {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  (require('@tf/config') as typeof import('@tf/config')).resetEnv();
+}
