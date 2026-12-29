@@ -22,9 +22,12 @@ let langDir: string | null = null;
  * model also carries legacy-engine data this engine never reads (23 MB in memory against about 3 MB),
  * which alone decides whether OCR fits on a 512 MB host.
  */
+/** Where OCR keeps its language data: the only folder the document sandbox may write to. */
+export const tessdataRoot = () => join(process.cwd(), 'var', 'tessdata');
+
 function languageFolder(): string {
   if (langDir) return langDir;
-  const dir = join(process.cwd(), 'var', 'tessdata', 'best_int');
+  const dir = join(tessdataRoot(), 'best_int');
   mkdirSync(dir, { recursive: true });
   for (const lang of ['eng', 'hin']) {
     const target = join(dir, `${lang}.traineddata.gz`);
