@@ -260,12 +260,21 @@ export function readChangeNotice(pages: ExtractedPage[]): FactCandidate[] {
 export function freeFormSections(pages: ExtractedPage[]): { heading: string; page: number; text: string }[] {
   const HEADINGS =
     /^(Scope of Work|Buyer Added Bid Specific Terms and Conditions|Additional Terms|Qualification Criteria|Payment Terms|Disclaimer|Eligibility Criteria)\s*$/i;
+  // EC-28: a section ends where a new part of the document starts, or 8 pages after its heading, so a 500-page
+  // document sends its relevant sections to the AI reader, not everything after the last heading.
+  const NEW_PART =
+    /^(Annexure|Appendix|Schedule|Section\s+\d|Chapter|Part\s+[IVX\d]|Bill of Quantities|Technical Specifications?)\b/i;
+  const MAX_PAGES = 8;
   const out: { heading: string; page: number; text: string }[] = [];
   let cur: { heading: string; page: number; text: string } | null = null;
+  let start = 0;
   for (const { page, line } of linesOf(pages)) {
     if (HEADINGS.test(line)) {
       cur = { heading: line, page, text: '' };
+      start = page;
       out.push(cur);
+    } else if (cur && (NEW_PART.test(line) || page - start >= MAX_PAGES)) {
+      cur = null;
     } else if (cur) {
       if (page !== cur.page) {
         cur = { heading: cur.heading, page, text: '' };
