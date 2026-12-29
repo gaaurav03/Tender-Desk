@@ -25,6 +25,7 @@ import {
   sendMessage,
   sendWeeklyFeedbackReview,
   stopBoss,
+  sweepStuckWork,
   tick,
   type CheckType,
 } from '@tf/core';
@@ -36,6 +37,8 @@ const CRONS = (demo: boolean) => [
   { name: 'cron.keyword', cron: demo ? '*/10 * * * *' : '*/30 * * * *', run: () => queueKeywordBatches() },
   { name: 'cron.nightly', cron: '0 1 * * *', run: () => queueNightlyChecks() },
   { name: 'cron.tick', cron: '* * * * *', run: () => tick() },
+  // C-05: documents and tenders whose job died are queued again, or failed after their last try.
+  { name: 'cron.sweep', cron: '*/5 * * * *', run: () => sweepStuckWork() },
   { name: 'cron.digest.morning', cron: '0 9 * * *', run: () => sendDigest('morning') },
   { name: 'cron.digest.evening', cron: '0 17 * * *', run: () => sendDigest('evening') },
   { name: 'cron.recheck', cron: '*/10 * * * *', run: () => recheckFollowed() },

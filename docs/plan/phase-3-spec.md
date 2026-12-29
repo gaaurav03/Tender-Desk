@@ -39,7 +39,7 @@ Two pull requests, so each can be reviewed on its own:
   assessed with what was read; the facts the document would have given stay unknown ("Needs checking").
 - **A sweeper** (every 5 minutes): a document `pending` or `reading` with no live lease for over 30 minutes is
   re-queued, or failed after its attempts; a tender in `listed` or `documents` for over an hour with nothing pending is
-  queued for the next step. Each finding is logged and counted on the health page.
+  queued for the next step. Each sweep that finds something logs what it did.
 - **Test:** a reader that always throws. After the retries, the tender is assessed, the document is `failed`, and a
   review item says why.
 

@@ -331,18 +331,61 @@ export async function readDocument(documentId: string) {
 
 async function readDocumentLocked(documentId: string) {
   const c = db();
-  const doc = await one<{
-    id: string;
-    tender_id: string;
-    kind: string;
-    storage_key: string;
-    read_status: string;
-    hash: string;
-    file_name: string;
-    parent_document_id: string | null;
-  }>(c, 'select * from documents where id = $1', [documentId]);
-  if (!doc || doc.read_status === 'read') return;
-  await c.query(`update documents set read_status = 'reading' where id = $1`, [documentId]);
+  const doc = await one<DocumentRow>(c, 'select * from documents where id = $1', [documentId]);
+  // A read that failed for good stays failed; a person replaces the file with a readable copy.
+  if (!doc || doc.read_status === 'read' || doc.read_status === 'failed') return;
+  const started = (await one<{ read_attempts: number }>(
+    c,
+    `update documents set read_status = 'reading', read_attempts = read_attempts + 1, read_started_at = now()
+     where id = $1 returning read_attempts`,
+    [documentId],
+  ))!;
+  try {
+    await readAndSave(doc);
+  } catch (e) {
+    // C-05: retry a few times (the queue backs off between tries), then stop and let the tender move on.
+    if (started.read_attempts < MAX_READ_ATTEMPTS) {
+      await c.query(`update documents set read_status = 'pending' where id = $1 and read_status = 'reading'`, [
+        documentId,
+      ]);
+      throw e;
+    }
+    const reason = e instanceof Error ? e.message : String(e);
+    await tx((t) =>
+      failDocument(t, doc.tender_id, documentId, `Could not be read after ${MAX_READ_ATTEMPTS} tries: ${reason}`),
+    );
+  }
+}
+
+/** Tries before a document is failed for good (C-05). */
+export const MAX_READ_ATTEMPTS = 3;
+
+/**
+ * C-05: a document that cannot be read no longer holds up its tender. It is marked failed, a person is asked
+ * for a readable copy, and the tender is assessed with what was read. What this document would have said
+ * stays unknown ("Needs checking"), never zero.
+ */
+export async function failDocument(c: Queryable, tenderId: string, documentId: string, reason: string) {
+  const text = reason.slice(0, 300);
+  await c.query(`update documents set read_status = 'failed', error = $2 where id = $1`, [documentId, text]);
+  await openReview(c, tenderId, 'unreadable_document', { documentId, reason: text });
+  await enqueue(c, JOBS.assess, { tenderId }, { singletonKey: `assess:${tenderId}` });
+}
+
+interface DocumentRow {
+  id: string;
+  tender_id: string;
+  kind: string;
+  storage_key: string;
+  read_status: string;
+  hash: string;
+  file_name: string;
+  parent_document_id: string | null;
+}
+
+async function readAndSave(doc: DocumentRow) {
+  const c = db();
+  const documentId = doc.id;
   const bytes = await svc().files.get(doc.storage_key);
   // PRD §12: documents open in a separate process with no network, 2 GB memory and a 5-minute limit.
   const ex = await extractInSandbox(new Uint8Array(bytes), doc.file_name, { ocr: env().OCR_ENABLED });
