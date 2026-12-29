@@ -79,7 +79,7 @@ Fixes S-04, S-06 to S-11 and the rest of S-12 from [the review](review-2026-12-2
 ### Settings (S-10)
 
 - One zod schema per settings key (`ai`, `whatsapp`, `schedules`, `health`, `alerts`), `.strict()`, with real ranges
-  (for example a schedule between 1 and 1440 minutes, a monthly AI budget from 0 to 1,00,000 rupees). The same schema
+  (for example a schedule interval up to a week, a daily AI spending cap from 0 to 1,00,000 rupees). The same schema
   checks the stored value on read, falling back to the default for a bad key.
 - Unknown keys and unknown fields: 400 with a field error. Each save is audited with only the fields that changed.
 

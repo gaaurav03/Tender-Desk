@@ -4,6 +4,48 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 29 Dec 2026: Phase 2b, hardening (S-04, S-06 to S-10, S-12)
+
+Branch `phase-2/hardening`. The spec is [phase-2-spec.md](phase-2-spec.md). One commit per item.
+
+**Done**
+- S-10 settings: one strict zod schema per group (`packages/core/src/settings.ts`), checked on save and on read. A bad
+  stored value falls back to the default with a warning. The audit entry lists only the fields that changed.
+- S-07 database: `DATABASE_SSL` (`off`, `require`, `verify` with `DATABASE_CA_CERT`). Production refuses a remote
+  database without TLS. Every connection gets a statement timeout (30 s by default; migrations have none), and the
+  pool has connect and idle timeouts.
+- S-08 downloads: the connection itself checks the resolved address, so a host that resolves to a public address for
+  the check and a private one for the connection is refused. Private, local, link-local and IPv4-mapped IPv6 ranges are
+  refused. Ports other than 80 and 443 and URLs with credentials are refused. Downloads are capped while they stream,
+  not after.
+- S-04 uploads: multer streams to a temporary folder (cleaned on every request and at start-up), with a size cap
+  (`UPLOAD_MAX_MB`, 25) and at most 5 files. The type is checked against the file's first bytes, not its name. A
+  document is served only after it has been read cleanly; failed or unreadable files say so instead.
+- S-06 headers: the dashboard sends a nonce-based CSP (`strict-dynamic`), HSTS on HTTPS, `X-Frame-Options: DENY`, a
+  permissions policy and COOP. The API sends `default-src 'none'`, `nosniff`, `no-referrer`, CORP and HSTS. Served
+  documents get their own CSP: images sandboxed, PDFs allowed only as an object.
+- S-09 reader sandbox: the child process runs under Node's permission model. It may read only the code and the OCR
+  data folder, and write only the OCR cache. Memory limits are set. Node 22.13 or newer is required (`engines`).
+- S-12 CodeQL: three more backtracking regexes rewritten. On hostile input they took 18 s, 17 s and 71 s and now take
+  milliseconds. The Word and Excel readers capture text instead of stripping tags. The local file store refuses keys
+  outside its folder, sibling folders included.
+
+**Checked**
+- Unit tests 150, integration tests 92 (new: settings, uploads, security headers, database timeouts, reader sandbox).
+  Lint 0 errors, format clean, typecheck, `npm audit --audit-level=high` clean.
+- The DNS-rebinding test fails if the connection-time check is removed.
+- The scanned-document OCR drill passes under the permission model.
+- In a browser: a PDF opens under its CSP. The production build puts the nonce on every script, and the home and add
+  pages work. The add page shows the limits from the API.
+
+**Found for later**
+- The hosted `DATABASE_URL` uses `sslmode=no-verify` (Supabase pooler). This counts as `require`: encrypted, but the
+  certificate is not checked. Moving to `verify` needs Supabase's CA certificate in `DATABASE_CA_CERT`.
+
+**Next:** phase 3, worker correctness (C-01 to C-07, pg-boss 11).
+
+---
+
 ## 29 Dec 2026: Phase 2a, dependency upgrades (S-11)
 
 Branch `phase-2/dependencies`. Phase 2 is split in two pull requests so the upgrades can be reviewed apart from the
