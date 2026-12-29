@@ -75,3 +75,13 @@ describe('S-10 settings are checked against a schema on every write', () => {
     expect(r.body.settings.alerts.helpEveryHours).toBe(24);
   });
 });
+
+describe('C-04 the team can see which reader handles documents', () => {
+  it('C-04 with no ANTHROPIC_API_KEY, Settings and the health check say the rule-based reader is in use', async () => {
+    const s = await admin.agent.get('/settings');
+    expect(s.status).toBe(200);
+    expect(s.body.reader).toEqual({ kind: 'rules', model: null });
+    const h = await admin.agent.get('/health');
+    expect(h.body.documentReader).toBe('rules');
+  });
+});

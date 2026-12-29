@@ -387,6 +387,12 @@ const METHOD: Record<string, string> = {
   change_notice: 'Change notice',
 };
 
+/** C-04: the rule-based reader stands in for the AI when no key is set; its facts say so. */
+const methodLabel = (f: { method: string; flags?: unknown }) =>
+  f.method === 'ai' && Array.isArray(f.flags) && f.flags.includes('rule_reader')
+    ? 'Read by rules, quote verified'
+    : (METHOD[f.method] ?? f.method);
+
 export function FactsPanel({
   d,
   onEvidence,
@@ -473,7 +479,7 @@ export function FactsPanel({
                               {f.file_name ?? 'Document'}, page {f.page}
                             </>
                           ) : (
-                            (METHOD[f.method] ?? f.method)
+                            methodLabel(f)
                           )}
                         </span>
                       </button>
@@ -497,7 +503,7 @@ export function FactsPanel({
                     )}
                   </div>
                   <div className="flex items-start gap-2 sm:justify-end">
-                    <span className="text-[11.5px] text-faint">{METHOD[f.method] ?? f.method}</span>
+                    <span className="text-[11.5px] text-faint">{methodLabel(f)}</span>
                     {canReview && (
                       <Button
                         size="sm"

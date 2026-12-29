@@ -15,6 +15,8 @@ import {
   aiSpentTodayPaise,
   assessTender,
   boss,
+  callAiWithBudget,
+  currentRules,
   overrideServices,
   readDocument,
   setSetting,
@@ -36,6 +38,7 @@ class FakeAi implements AiReader {
   constructor(
     private mode: 'down' | 'costly',
     costPaise = 0,
+    private delayMs = 0,
   ) {
     this.promptVersion = `fake-${uniq()}`; // fresh per test, so no cached answer is reused
     this.cost = costPaise;
@@ -43,6 +46,7 @@ class FakeAi implements AiReader {
   private cost: number;
   private async wrap<T>(r: Promise<AiResult<T>>): Promise<AiResult<T>> {
     this.calls++;
+    if (this.delayMs) await new Promise((done) => setTimeout(done, this.delayMs));
     if (this.mode === 'down')
       return {
         ok: false,
@@ -60,6 +64,9 @@ class FakeAi implements AiReader {
   }
   translate(t: string) {
     return this.wrap(this.inner.translate(t));
+  }
+  async worstCaseCostPaise() {
+    return this.cost;
   }
 }
 
@@ -125,6 +132,14 @@ describe('PRD drill: AI provider unavailable', () => {
       [tenderId],
     );
     expect(closing?.certainty).toBe('certain'); // code-read fields do not depend on the AI
+    // C-04: what the rule-based reader found says so; the page shows "Read by rules", not "Read by AI".
+    const ruleRead = await q<{ flags: string[] }>(
+      db(),
+      `select flags from facts where tender_id = $1 and method = 'ai' and superseded_by is null`,
+      [tenderId],
+    );
+    expect(ruleRead.length).toBeGreaterThan(0);
+    expect(ruleRead.every((f) => f.flags.includes('rule_reader'))).toBe(true);
     const alerts = await one<{ n: number }>(
       db(),
       `select count(*)::int n from messages where tender_id = $1 and type = 'new_tender'`,
@@ -137,8 +152,9 @@ describe('PRD drill: AI provider unavailable', () => {
 describe('PRD drill: AI spending cap reached', () => {
   it('pauses AI reading, keeps assessing and alerting, and tells the admin', async () => {
     const spentBefore = await aiSpentTodayPaise();
-    // One paid read costs 100 rupees and the cap leaves room for less than that.
-    await setSetting(db(), 'ai', { dailyCapPaise: spentBefore + 5_000 }, null);
+    // One paid read costs at most 100 rupees and the cap leaves room for exactly one (C-02: the worst case is
+    // reserved before the call, so the second read is refused before it reaches the provider).
+    await setSetting(db(), 'ai', { dailyCapPaise: spentBefore + 10_000 }, null);
     const fake = new FakeAi('costly', 10_000);
     restore = overrideServices({ ai: fake });
 
@@ -177,6 +193,45 @@ describe('PRD drill: AI spending cap reached', () => {
       `select count(*)::int n from users where active and role = 'admin'`,
     ))!.n;
     expect(told.filter((m) => m.text.includes('cap reached')).length).toBe(admins);
+  });
+
+  it('C-02 20 reads at the same moment never take the day past the cap', async () => {
+    const spentBefore = await aiSpentTodayPaise();
+    await setSetting(db(), 'ai', { dailyCapPaise: spentBefore + 5 * 1_000 }, null); // room for 5 calls of 10 rupees
+    const fake = new FakeAi('costly', 1_000, 300); // slow, so all 20 are in flight together
+    restore = overrideServices({ ai: fake });
+    const rules = await currentRules();
+    const runs = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        callAiWithBudget('free_form', { tenderId: null, documentId: null }, { drill: uniq(), i }, (reader) =>
+          reader.readFreeForm({ sections: [{ heading: 'Scope', page: 1, text: `Develop a web portal ${i}.` }] }, rules),
+        ),
+      ),
+    );
+    expect(runs.every((r) => r.value !== null)).toBe(true); // every read got an answer, paid or from rules
+    expect(fake.calls).toBe(5); // only 5 reached the paid provider
+    expect(await aiSpentTodayPaise()).toBeLessThanOrEqual(spentBefore + 5 * 1_000);
+  });
+
+  it('C-02 a reservation waits while another one is checking the cap', async () => {
+    const fake = new FakeAi('costly', 1_000);
+    restore = overrideServices({ ai: fake });
+    const rules = await currentRules();
+    const other = await db().connect();
+    try {
+      await other.query('begin');
+      await other.query(`select pg_advisory_xact_lock(hashtext('ai.daily-cap'))`); // another reservation in progress
+      const run = callAiWithBudget('free_form', { tenderId: null, documentId: null }, { drill: uniq() }, (reader) =>
+        reader.readFreeForm({ sections: [{ heading: 'Scope', page: 1, text: 'Develop a web portal.' }] }, rules),
+      );
+      await new Promise((done) => setTimeout(done, 300));
+      expect(fake.calls).toBe(0); // still waiting for the cap check
+      await other.query('commit');
+      await run;
+      expect(fake.calls).toBe(1);
+    } finally {
+      other.release();
+    }
   });
 
   it('serves a repeated input from the answer cache instead of paying again (PRD §12)', async () => {

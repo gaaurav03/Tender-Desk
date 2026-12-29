@@ -61,6 +61,11 @@ export async function sweepStuckWork(): Promise<SweepResult> {
     result.tendersRequeued++;
   }
 
+  // AI calls reserved by a process that died: kept, and still counted at their worst case, but no longer "running".
+  await db().query(
+    `update ai_calls set state = 'abandoned' where state = 'reserved' and created_at < now() - interval '15 minutes'`,
+  );
+
   // Leases left by processes that died; an expired lease blocks nothing, this only keeps the table small.
   await db().query(`delete from job_leases where expires_at < now() - interval '1 day'`);
 

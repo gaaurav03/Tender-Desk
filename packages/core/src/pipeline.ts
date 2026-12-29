@@ -24,9 +24,6 @@ import {
 import {
   extractInSandbox,
   freeFormSections,
-  inputHash,
-  type AiReader,
-  type AiResult,
   readChangeNotice,
   readGemFields,
   sha256,
@@ -36,8 +33,9 @@ import {
 } from '@tf/documents';
 import { composeTenderAlert } from '@tf/messaging';
 import { applyTenderChanges, getTender, replanReminders, scheduleNoDecision, type TenderRow } from './changes';
-import { aiSpentTodayPaise, currentProfile, currentRules, enqueue, JOBS, svc, tenderUrl } from './infra';
+import { currentProfile, currentRules, enqueue, JOBS, svc, tenderUrl } from './infra';
 import { getSettings } from './settings';
+import { callAiWithBudget } from './ai-budget';
 import { env } from '@tf/config';
 import { upsertSimpleFact } from './ingest';
 import { activeUsers, queueMessage } from './notify';
@@ -80,6 +78,8 @@ export async function ensureTitleTranslation(tenderId: string) {
 
 export interface TitleTranslation {
   translation: Translation;
+  /** True when the glossary, not an AI model, made it. */
+  byRules: boolean;
   /** The cost log row, when the provider was called (not for a cached answer). */
   callId: string | null;
 }
@@ -87,10 +87,10 @@ export interface TitleTranslation {
 /** The AI step of a translation. Never call it inside a transaction. */
 export async function translateTitle(title: string, tenderId: string | null): Promise<TitleTranslation | null> {
   if (!hasIndicScript(title)) return null;
-  const r = await callAiWithBudget(db(), 'translate', { tenderId, documentId: null }, title, (reader) =>
+  const r = await callAiWithBudget('translate', { tenderId, documentId: null }, title, (reader) =>
     reader.translate(title),
   );
-  return r.value ? { translation: r.value, callId: r.callId } : null;
+  return r.value ? { translation: r.value, callId: r.callId, byRules: r.byRules } : null;
 }
 
 /**
@@ -100,7 +100,7 @@ export async function translateTitle(title: string, tenderId: string | null): Pr
 export async function saveTitleTranslation(
   c: Queryable,
   tenderId: string,
-  { translation: tr, callId }: TitleTranslation,
+  { translation: tr, callId, byRules }: TitleTranslation,
 ) {
   if (callId)
     await c.query('update ai_calls set tender_id = $1 where id = $2 and tender_id is null', [tenderId, callId]);
@@ -108,7 +108,7 @@ export async function saveTitleTranslation(
   await upsertSimpleFact(c, tenderId, {
     field: 'title_translation',
     value: tr,
-    method: svc().ai.provider === 'deterministic' ? 'code' : 'ai',
+    method: byRules ? 'code' : 'ai',
     rank: 2,
     confidence: tr.complete ? 0.9 : 0.6,
     display: tr.complete ? tr.text : `${tr.text} (partial: ${tr.untranslated.length} word(s) not in the glossary)`,
@@ -442,10 +442,12 @@ async function readAndSave(doc: DocumentRow) {
   );
   let aiFacts: FactCandidate[] = [];
   let judgement: WorkTypeJudgement | null = null;
+  let readByRules = false;
   let injection = false;
   if (doc.kind !== 'corrigendum') {
     const sections = freeFormSections(ex.pages);
-    const answer = await readFreeFormWithBudget(doc.tender_id, documentId, sections, rules);
+    const { value: answer, byRules } = await readFreeFormWithBudget(doc.tender_id, documentId, sections, rules);
+    readByRules = byRules;
     if (answer) {
       aiFacts = verifyAnswerEvidence(answer.facts, (p) => ex.pages[p - 1]?.text);
       judgement = answer.workType;
@@ -473,6 +475,7 @@ async function readAndSave(doc: DocumentRow) {
         quote: scopeQuote?.quote ?? null,
         documentId,
         confidence: judgement.confidence,
+        flags: readByRules ? ['rule_reader'] : [],
       });
     }
     if (injection)
@@ -504,74 +507,15 @@ async function readAndSave(doc: DocumentRow) {
   await enqueue(null, JOBS.assess, { tenderId: doc.tender_id }, { singletonKey: `assess:${doc.tender_id}` });
 }
 
-/**
- * Every AI call goes through here: the daily cap, the provider-down fallback, the answer cache and the
- * cost log (PRD §8, §12). At the cap, or when the provider fails, reading continues on the rule-based reader.
- */
-async function callAiWithBudget<T>(
-  // A pool, never a transaction: nothing may be held while the provider answers (C-01).
-  c: Queryable,
-  kind: 'free_form' | 'translate',
-  ids: { tenderId: string | null; documentId: string | null },
-  input: unknown,
-  call: (reader: AiReader) => Promise<AiResult<T>>,
-): Promise<{ value: T | null; callId: string | null }> {
-  const s = await getSettings(c);
-  const ai = svc().ai;
-  const spent = await aiSpentTodayPaise(c);
-  const useFallback = ai.provider === 'deterministic' || s.ai.paused || spent >= s.ai.dailyCapPaise;
-  const reader = useFallback ? svc().fallbackAi : ai;
-  const hash = inputHash({
-    kind,
-    input,
-    provider: reader.provider,
-    model: reader.model,
-    promptVersion: reader.promptVersion,
-  });
-  const cached = await one<{ result: T }>(
-    c,
-    `select result from ai_calls where input_hash = $1 and prompt_version = $2 and ok and result is not null`,
-    [hash, reader.promptVersion],
-  );
-  if (cached) return { value: cached.result, callId: null };
-  const r = await call(reader);
-  const logged = await one<{ id: string }>(
-    c,
-    `insert into ai_calls (tender_id, document_id, provider, model, prompt_version, input_hash, input_tokens, output_tokens, cost_paise, ok, error, result, kind)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) on conflict do nothing returning id`,
-    [
-      ids.tenderId,
-      ids.documentId,
-      reader.provider,
-      reader.model,
-      reader.promptVersion,
-      hash,
-      r.usage.inputTokens,
-      r.usage.outputTokens,
-      r.usage.costPaise,
-      r.ok,
-      r.ok ? null : r.error,
-      r.ok ? JSON.stringify(r.value) : null,
-      kind,
-    ],
-  );
-  const callId = logged?.id ?? null;
-  if (!r.ok && reader !== svc().fallbackAi) {
-    const fb = await call(svc().fallbackAi); // provider down: keep going on rules
-    return { value: fb.ok ? fb.value : null, callId };
-  }
-  return { value: r.ok ? r.value : null, callId };
-}
-
 const readFreeFormWithBudget = (
   tenderId: string,
   documentId: string,
   sections: { heading: string; page: number; text: string }[],
   rules: RulesConfig,
 ) =>
-  callAiWithBudget(db(), 'free_form', { tenderId, documentId }, sections, (reader) =>
+  callAiWithBudget('free_form', { tenderId, documentId }, sections, (reader) =>
     reader.readFreeForm({ sections }, rules),
-  ).then((r) => r.value);
+  );
 
 interface CurrentFact {
   id: string;

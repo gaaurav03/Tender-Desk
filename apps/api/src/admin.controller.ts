@@ -8,6 +8,7 @@ import {
   createRecallSample,
   currentProfile,
   currentRules,
+  activeReader,
   DomainError,
   feedbackReview,
   getSettings,
@@ -313,7 +314,7 @@ export class AdminController {
       db(),
       `select channel, state, count(*)::int as n from messages where created_at > now() - interval '30 days' group by channel, state order by channel, state`,
     );
-    return { settings: s, aiSpentTodayPaise: spentToday, aiCalls: calls, messages };
+    return { settings: s, aiSpentTodayPaise: spentToday, aiCalls: calls, messages, reader: activeReader() };
   }
 
   /** S-10: one strict schema per group, real ranges, unknown keys and fields refused. */

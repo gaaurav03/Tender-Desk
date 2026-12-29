@@ -38,6 +38,9 @@ class WatchingAi implements AiReader {
   translate(t: string) {
     return this.watch(this.inner.translate(t));
   }
+  async worstCaseCostPaise() {
+    return 0;
+  }
 }
 
 const neha = async () => (await one<Actor>(db(), `select * from users where email = 'neha@northwind.example'`))!;

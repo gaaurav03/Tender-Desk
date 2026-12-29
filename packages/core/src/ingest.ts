@@ -550,6 +550,7 @@ export async function upsertSimpleFact(
     certainty?: string;
     userId?: string | null;
     reason?: string | null;
+    flags?: string[];
   },
 ) {
   const cur = await one<{ id: string; value: unknown }>(
@@ -560,8 +561,8 @@ export async function upsertSimpleFact(
   if (cur && sameValue(cur.value, f.value) && f.method !== 'person') return cur.id;
   const id = (await one<{ id: string }>(c, 'select gen_random_uuid() as id'))!.id;
   await c.query(
-    `insert into facts (id, tender_id, document_id, field, value, display, raw_text, page, quote, confidence, method, certainty, source_rank, superseded_by, corrected_by, correction_reason)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$1,$14,$15)`,
+    `insert into facts (id, tender_id, document_id, field, value, display, raw_text, page, quote, confidence, method, certainty, source_rank, superseded_by, corrected_by, correction_reason, flags)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$1,$14,$15,$16)`,
     [
       id,
       tenderId,
@@ -578,6 +579,7 @@ export async function upsertSimpleFact(
       f.rank,
       f.userId ?? null,
       f.reason ?? null,
+      JSON.stringify(f.flags ?? []),
     ],
   );
   if (cur) await c.query('update facts set superseded_by = $2 where id = $1', [cur.id, id]);
