@@ -4,6 +4,33 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 29 Dec 2026: Phase 3b, AI and edits (C-02, C-03, C-04, C-06, C-07)
+
+Branch `phase-3/ai-and-edits`. The spec is [phase-3-spec.md](phase-3-spec.md).
+
+**Done**
+- C-02: the worst-case cost of an AI call is reserved under a lock before the call and settled after it. The cap
+  counts reservations at their estimate. The sweeper marks a reservation left by a dead process as abandoned.
+- C-03: the Claude reader uses the official SDK with structured outputs and a zod schema for each of the ten
+  free-form fields. Cut-off, refused or invalid answers fall back to the rule-based reader, with the reason logged.
+- C-04: Claude is used when a key is set, at the prices in Settings. Settings and `/health` name the active reader;
+  facts read by rules say "Read by rules, quote verified". Decision D-023.
+- C-06: an hourly job re-scores open tenders whose time-left band has changed since they were assessed.
+- C-07: one table-driven test covers the edit routes. Fixed: 404s for missing tenders and sources, required
+  `expectedVersion` on assign and fact corrections, audit entries for feedback, comments, follow, reassess and
+  checklist items, and stale-version checks on rules and company profile saves.
+- The old pg-boss 10 schema is dropped (migration 011).
+
+**Checked**
+- Unit tests 162, integration tests 134. New: 20 reads at once with room for 5 make exactly 5 calls; a reservation
+  waits while another holds the cap lock (fails with the lock removed); 12 reader tests against a stand-in API
+  (refusal, cut-off, schema failure, wrong field); the re-score job; 24 edit route cases; abandoned reservations.
+- `npm run journey` passes (61 checks) against the running stack.
+
+**Next:** phase 4, performance and code size (C-08, C-09).
+
+---
+
 ## 29 Dec 2026: Phase 3a, connections and stuck work (C-01, C-05, pg-boss 11)
 
 Branch `phase-3/pipeline`. The spec is [phase-3-spec.md](phase-3-spec.md); phase 3 is split in two pull requests.

@@ -164,3 +164,19 @@ Format: **context** (what forced a choice), **decision**, **consequences** (what
 - **Consequences:** jobs waiting in the old queue at the moment of the deploy are not carried over. Every job is safe
   to run twice and the sweeper finds stuck work, so the cost is a delay of a few minutes. The old `pgboss` schema is
   dropped by a migration in phase 3b, once no version 10 process can be running.
+
+### D-023: Claude through the official SDK, with the cost reserved before each call
+- **Context:** C-02, C-03, C-04. The old adapter called the HTTP API by hand, parsed the answer loosely and checked
+  the spend cap after reading it, so parallel calls could all pass the cap.
+- **Decision:** the reader uses `@anthropic-ai/sdk` with structured outputs (`output_config.format`) built from a zod
+  schema, and checks the answer again with the same schema, so a bad answer still has its token use logged. Only an
+  `end_turn` answer is used; `max_tokens`, `refusal` and `schema_enforcement_failed` fall back to the rule-based
+  reader. Before a call, the worst-case cost (input from the text length, plus the full output allowance, at the
+  prices in Settings) is reserved as an `ai_calls` row under a transaction-scoped lock; the call itself runs outside
+  any transaction; the row is then settled with the real cost. The default model stays `claude-sonnet-5-5`.
+- **Not done:** the API's server-side refusal fallback (`fallbacks`). It retries on another model with other prices,
+  which the reservation does not cover, and the rule-based reader already handles a refusal. It can be added later
+  with the reservation priced at the dearer of the two models.
+- **Consequences:** a reservation is usually much larger than the real cost, so near the cap a call may be refused
+  that would have fitted. That errs on the side of the cap. A reservation left by a process that died is marked
+  abandoned after 15 minutes and still counts at its estimate for the rest of the day.
