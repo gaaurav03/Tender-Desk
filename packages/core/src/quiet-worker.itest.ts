@@ -116,4 +116,17 @@ describe('D-027 a quiet worker on a small host', () => {
     );
     expect(moved.outcome).toBe('changed');
   });
+
+  it('D-027 an unchanged listing still opens an upcoming tender once its start has passed', async () => {
+    const l = { ...listed(), startAt: new Date(Date.now() + 1500) };
+    const { tenderId } = await saveListing(SOURCE, l, { quiet: true, runStartedAt: new Date() });
+    const status = async () =>
+      (await one<{ portal_status: string }>(db(), 'select portal_status from tenders where id = $1', [tenderId]))!
+        .portal_status;
+    expect(await status()).toBe('upcoming');
+
+    await new Promise((r) => setTimeout(r, 2000));
+    await saveListing(SOURCE, { ...l }, { quiet: false, runStartedAt: new Date() });
+    expect(await status()).toBe('open');
+  });
 });
