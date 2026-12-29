@@ -15,6 +15,7 @@ import {
 } from '@tf/domain';
 import { follow, getTender, replanReminders, type TenderRow } from './changes';
 import { currentProfile, currentRules, enqueue, JOBS, svc } from './infra';
+import { MANUAL_SOURCE_ID } from './sources';
 import { upsertSimpleFact } from './ingest';
 import { applyTitleChecks, saveTitleTranslation, translateTitle } from './pipeline';
 import { checkUpload } from './uploads';
@@ -69,7 +70,7 @@ export async function findDuplicates(input: {
     title: input.title,
     closingAt: input.closingAt,
     valuePaise: input.valuePaise,
-    sourceId: 'manual',
+    sourceId: MANUAL_SOURCE_ID,
   };
   const exact: typeof rows = [];
   const similar: typeof rows = [];
@@ -80,7 +81,9 @@ export async function findDuplicates(input: {
       title: r.title,
       closingAt: r.closing_at,
       valuePaise: r.value_paise,
-      sourceId: 'gem',
+      // A hand-added tender is a new listing, so every stored tender counts as another listing of it (rule 2):
+      // the same number and buyer is a match, even when the stored one was also added by hand.
+      sourceId: `stored:${r.id}`,
     };
     if (input.tenderNumber && duplicateVerdict(me, other) === 'same') exact.push(r);
     else if (duplicateVerdict(me, other) === 'suggest') similar.push(r);
@@ -139,8 +142,14 @@ export async function addManualTender(actor: Actor, input: ManualTenderInput, fi
       ],
     ))!;
     await c.query(
-      `insert into tender_sightings (tender_id, source_id, source_ref, url, last_listing) values ($1,'manual',$2,$3,$4)`,
-      [t.id, `${t.id}`, input.portalUrl ?? null, JSON.stringify({ addedBy: actor.name, source: input.sourceLabel })],
+      `insert into tender_sightings (tender_id, source_id, source_ref, url, last_listing) values ($1,$5,$2,$3,$4)`,
+      [
+        t.id,
+        `${t.id}`,
+        input.portalUrl ?? null,
+        JSON.stringify({ addedBy: actor.name, source: input.sourceLabel }),
+        MANUAL_SOURCE_ID,
+      ],
     );
     await c.query(
       `insert into tender_versions (tender_id, version, changes, reason, actor_id) values ($1,1,$2,'added_by_hand',$3)`,

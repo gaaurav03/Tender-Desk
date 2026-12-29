@@ -2,11 +2,12 @@ import { env } from '@tf/config';
 import { closeDb, db, one, q } from '@tf/db';
 import { normalizeTenderNumber } from '@tf/domain';
 import { extractInSandbox, readGemFields } from '@tf/documents';
-import { boss, stopBoss } from './infra';
+import { boss, stopBoss, svc } from './infra';
 import { getSettings, setSetting } from './settings';
 import { runSourceCheck } from './ingest';
 import { activeUsers, checkMessage, queueMessage, sendMessage } from './notify';
 import { recheckFollowed } from './scheduler';
+import { DRILL_SOURCE_ID } from './sources';
 
 /**
  * Failure drills from PRD §13, run against the fake GeM server.
@@ -34,7 +35,7 @@ import { recheckFollowed } from './scheduler';
  * system paused it: resuming is a person's decision, with a written reason.
  */
 const GEM = env().GEM_BASE_URL;
-const SOURCE = 'gem';
+const SOURCE = DRILL_SOURCE_ID;
 
 async function control(path: string, body: object = {}) {
   const r = await fetch(`${GEM}/__control/${path}`, {
@@ -445,7 +446,9 @@ async function documentsDrill() {
  */
 async function gapDrill() {
   const pool = db();
-  const src = 'mahatenders';
+  // A source that lists as a short feed (a NIC home page), where a gap between two checks can happen.
+  const src = Object.values(svc().sources).find((s) => s.listing === 'feed')?.id;
+  if (!src) throw new Error('No source lists as a feed; the gap drill needs one.');
   const s = await one<{ status: string; paused_reason: string | null }>(
     pool,
     'select status, paused_reason from sources where id = $1',
@@ -508,7 +511,7 @@ async function main() {
       ok = await failureDrill(cmd);
       break;
     case 'publish':
-      if (arg && arg !== 'gem')
+      if (arg && arg !== DRILL_SOURCE_ID)
         console.log(await control('state-publish', { portal: arg, count: arg2 ? Number(arg2) : 1 }));
       else console.log(await control('publish'));
       console.log('The next fast check (or "Run now" on the Sources page) picks it up.');

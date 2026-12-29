@@ -1,6 +1,7 @@
 import { db, q, QUEUE_SCHEMA, tx } from '@tf/db';
 import { reviewFeedback, type FeedbackItem, type FeedbackReview } from '@tf/domain';
 import { svc } from './infra';
+import { MANUAL_SOURCE_ID, sourcesWith } from './sources';
 import { notifyAdmins } from './notify';
 import { DomainError } from './workflow';
 
@@ -80,7 +81,7 @@ export async function sourcesReport(days = 30): Promise<SourceReport[]> {
     `with firsts as (
        select distinct on (s.tender_id) s.tender_id, s.source_id from tender_sightings s order by s.tender_id, s.first_seen_at
      ), manual as (
-       select t.id as tender_id, 'manual' as source_id from tenders t where not exists (select 1 from tender_sightings s where s.tender_id = t.id)
+       select t.id as tender_id, $2::text as source_id from tenders t where not exists (select 1 from tender_sightings s where s.tender_id = t.id)
      ), origin as (select * from firsts union all select * from manual)
      select src.id as "sourceId", src.name, src.status,
             count(t.id)::int as listings,
@@ -94,7 +95,7 @@ export async function sourcesReport(days = 30): Promise<SourceReport[]> {
        left join tenders t on t.id = o.tender_id and t.first_seen_at >= now() - make_interval(days => $1) and not (t.flags ? 'mergedInto') and not t.is_reverse_auction
       group by src.id, src.name, src.status
       order by listings desc, src.name`,
-    [days],
+    [days, MANUAL_SOURCE_ID],
   );
 }
 
@@ -245,11 +246,11 @@ export async function targetsReport(days = 7): Promise<TargetsReport> {
             percentile_cont(0.95) within group (order by extract(epoch from t.first_seen_at - t.start_at)) p95,
             avg((t.first_seen_at - t.start_at <= interval '25 minutes')::int)::float within_share
        from tenders t
-      where exists (select 1 from tender_sightings s where s.tender_id = t.id and s.source_id = 'gem')
+      where exists (select 1 from tender_sightings s where s.tender_id = t.id and s.source_id = any($2))
         and t.first_seen_at > ${since} and t.flags->>'foundInImport' is null and not t.is_reverse_auction
         and t.start_at is not null and t.start_at <= t.first_seen_at
         and t.work_type in ('custom_build','support','testing_integration','staffing','mixed')`,
-      [days],
+      [days, sourcesWith('listsStartTime')],
     )
   )[0]!;
   // First seen to the first WhatsApp alert the provider accepted. Alerts held for quiet hours are counted apart.
