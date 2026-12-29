@@ -217,3 +217,22 @@ Format: **context** (what forced a choice), **decision**, **consequences** (what
   a few characters over stays as written.
 - **Consequences:** 277 lines of strings remain over 120 (94 in the stand-in): product text, test names, CSS classes,
   sample data and XML. New SQL is wrapped by hand; review catches it, the linter does not.
+
+### D-027: A quiet worker on a host that bills outbound traffic
+- **Context:** On 29 Dec Render suspended the free demo for the rest of the month. Its free plan includes 5 GB of
+  outbound traffic a month, and the database is at another provider (Supabase), so every query counts. The service
+  sent about 9.7 GB in three days, around the clock with nobody visiting: about 150 MB an hour. Measured locally
+  through a byte-counting proxy (`scripts/db-traffic.mjs`): each of the 2 small-host job slots fetched from all
+  ~21 queues once a second, pg-boss's housekeeping ran a 4 KB statement per queue each minute, and every portal check
+  rewrote and locked every listed tender, because the "unchanged" test compared jsonb text whose keys PostgreSQL
+  reorders.
+- **Decision:** In small-host mode a slot asks one short query which queues have a job ready (`readyQueues`, on
+  pg-boss's own partial index) and fetches only from those. An idle slot waits 1, 2, 4 ... seconds up to
+  `WORKER_IDLE_MAX_SECONDS` (10), and 1 second again once a job runs. pg-boss housekeeping runs every 5 minutes there,
+  and its pool keeps connections for 2 minutes (each new one is a TLS handshake). A listing is compared with sorted
+  keys; unchanged, it writes only its last-seen time and does not lock the tender. Normal mode is unchanged.
+- **Consequences:** Measured for 5 minutes with the sample portal, API and worker running: to the database 85.8 → 3.7
+  MB an hour (about 2.6 GB a month), from it 45 → 3.6 MB an hour. A new job waits up to 10 seconds when the worker
+  has been idle, and a crashed job is retried up to 5 minutes later (a restart still retries it at once).
+  `readyQueues` reads pg-boss's job table directly, as `recoverInterruptedJobs` already did, so a pg-boss upgrade
+  must recheck it; its test fails if the table or states change.

@@ -4,6 +4,32 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 29 Dec 2026: The demo used up Render's free traffic (D-027)
+
+Branch `phase-8/quiet-worker`, ahead of phase 5b because the allowance resets on 1 Jan.
+
+**What happened:** Render suspended the demo at 12:56 UTC for "Monthly Quota Exceeded". Instance hours (about 69 of
+750) and build minutes (under 60 of 500) were fine; outbound traffic was about 9.7 GB against 5 GB included, at a
+flat 150 MB an hour, night included. The database is at Supabase, so every query counts as outbound traffic.
+
+**Found by measuring** (`scripts/db-traffic.mjs`, a proxy that counts bytes per SQL statement):
+- each small-host job slot fetched from all ~21 queues every second, empty or not;
+- pg-boss housekeeping ran a 4 KB statement per queue every minute;
+- every portal check rewrote and locked every listed tender: the "unchanged" test compared jsonb text, and
+  PostgreSQL reorders jsonb keys, so nothing ever looked unchanged.
+
+**Done:** one query for the queues with work, idle waits growing to 10 seconds, housekeeping every 5 minutes in
+small-host mode, pooled connections kept for 2 minutes, and listings compared with sorted keys. With the sample portal,
+API and worker running for 5 minutes: to the database 85.8 → 3.7 MB an hour, from it 45 → 3.6 MB an hour.
+
+**Checked:** tests named D-027 (the queue check skips jobs not yet due; an unchanged listing does not wait for a
+locked tender, and that test fails on the old code). Unit 185, integration 178, lint, format and typecheck clean.
+
+**Next:** the demo comes back when Render resets the allowance (1 Jan); then deploy and run the smoke test. Phase 5b
+meanwhile, all local.
+
+---
+
 ## 29 Dec 2026: Phase 5a, every edge case has a test (T-01)
 
 Branch `phase-5/edge-cases`. The spec is [phase-5-spec.md](phase-5-spec.md).
