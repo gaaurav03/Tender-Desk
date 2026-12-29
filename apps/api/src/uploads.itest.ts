@@ -1,9 +1,10 @@
 import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeDb, db, one } from '@tf/db';
 import { signIn, startApi, USERS, type Signed } from './test-helpers';
-import { uploadDir } from './uploads';
+import { uploadDir, uploadPath } from './uploads';
 
 let app: INestApplication;
 let member: Signed;
@@ -113,5 +114,14 @@ describe('S-04 uploads', () => {
     const file = await member.agent.get(link.replace(/^\/api/, ''));
     expect(file.status).toBe(409);
     expect(file.body.message).toMatch(/could not be read safely/);
+  });
+});
+
+describe('S-04 temporary upload paths', () => {
+  it('S-04 reads and removes only files named by the server in the upload folder', () => {
+    const name = '0b8f3c1e-6a2d-4f5b-9c7e-1d2a3b4c5d6e';
+    expect(uploadPath({ originalname: 'a.pdf', path: join(uploadDir(), name), size: 1 })).toBe(join(uploadDir(), name));
+    for (const path of ['/etc/passwd', `${uploadDir()}/../secret`, `${uploadDir()}/notes.txt`, ''])
+      expect(() => uploadPath({ originalname: 'a.pdf', path, size: 1 }), path).toThrow('Not a temporary upload');
   });
 });

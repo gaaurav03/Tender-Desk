@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve, sep } from 'node:path';
 import { diskStorage } from 'multer';
 import { env } from '@tf/config';
 import { uploadMaxBytes } from '@tf/core';
@@ -34,12 +34,26 @@ export function uploadOptions(maxFiles: number) {
   };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * The file's place in the upload folder, rebuilt from our own folder and the random name we gave it. The path on the
+ * request object is not trusted as it stands, even though multer made it.
+ */
+export function uploadPath(f: DiskUpload): string {
+  const root = uploadDir();
+  const name = basename(f.path);
+  const p = resolve(root, name);
+  if (!UUID.test(name) || !p.startsWith(root + sep)) throw new Error('Not a temporary upload');
+  return p;
+}
+
 export async function readUploads(files: DiskUpload[] | undefined) {
-  return Promise.all((files ?? []).map(async (f) => ({ name: f.originalname, body: await readFile(f.path) })));
+  return Promise.all((files ?? []).map(async (f) => ({ name: f.originalname, body: await readFile(uploadPath(f)) })));
 }
 
 export async function removeUploads(files: (DiskUpload | undefined)[] | undefined) {
-  await Promise.all((files ?? []).map((f) => (f ? rm(f.path, { force: true }) : undefined)));
+  await Promise.all((files ?? []).map((f) => (f ? rm(uploadPath(f), { force: true }) : undefined)));
 }
 
 /** Removes temporary uploads older than an hour: left by a process that stopped in the middle of a request. */
