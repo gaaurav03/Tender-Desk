@@ -523,6 +523,7 @@ export function FactsPanel({
       <CorrectFactDialog
         fact={editing}
         tenderId={d.tender.id}
+        tenderVersion={d.tender.version}
         onClose={() => setEditing(null)}
         onSaved={() => {
           setEditing(null);
@@ -536,11 +537,13 @@ export function FactsPanel({
 function CorrectFactDialog({
   fact,
   tenderId,
+  tenderVersion,
   onClose,
   onSaved,
 }: {
   fact: Fact | null;
   tenderId: string;
+  tenderVersion: number;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -561,7 +564,11 @@ function CorrectFactDialog({
     try {
       await run(
         'fact',
-        () => api(`/tenders/${tenderId}/facts/${field}`, { method: 'PATCH', json: { input, reason } }),
+        () =>
+          api(`/tenders/${tenderId}/facts/${field}`, {
+            method: 'PATCH',
+            json: { input, reason, expectedVersion: tenderVersion },
+          }),
         'Correction saved. Re-scoring the tender.',
       );
       setInput('');

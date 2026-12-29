@@ -162,7 +162,7 @@ async function main() {
   console.log('\n5. Interested → Preparing needs an assignee');
   r = await vikram.post(`/tenders/${tid}/status`, { to: 'preparing', expectedVersion: v });
   ok(r.status === 422, 'Preparing without an assignee is refused (422)', r.body);
-  r = await vikram.post(`/tenders/${tid}/assign`, { assigneeId: id('Neha Kulkarni') });
+  r = await vikram.post(`/tenders/${tid}/assign`, { assigneeId: id('Neha Kulkarni'), expectedVersion: v });
   ok(r.status === 201, 'assigned to Neha', r.body);
   v = r.body.version;
   r = await vikram.post(`/tenders/${tid}/status`, { to: 'preparing', expectedVersion: v });
@@ -201,9 +201,14 @@ async function main() {
   console.log('\n7. Comments, fact correction, feedback, manual reminder');
   r = await neha.post(`/tenders/${tid}/comments`, { body: 'Turnover certificate uploaded to the shared drive.' });
   ok(r.status === 201, 'member comments', r.body);
-  r = await vikram.patch(`/tenders/${tid}/facts/emd`, { input: '90,000', reason: '' });
+  v = (await vikram.get(`/tenders/${tid}`)).body.tender.version;
+  r = await vikram.patch(`/tenders/${tid}/facts/emd`, { input: '90,000', reason: '', expectedVersion: v });
   ok(r.status === 400, 'a correction without a reason is refused', r.body);
-  r = await vikram.patch(`/tenders/${tid}/facts/emd`, { input: '₹90,000', reason: 'EMD confirmed on the portal page' });
+  r = await vikram.patch(`/tenders/${tid}/facts/emd`, {
+    input: '₹90,000',
+    reason: 'EMD confirmed on the portal page',
+    expectedVersion: v,
+  });
   ok(r.status === 200 || r.status === 201, 'reviewer corrects the deposit', r.body);
   // The correction re-assesses the tender; a deposit now known adds an EMD item to the checklist.
   let emdItem;

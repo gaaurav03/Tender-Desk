@@ -146,7 +146,7 @@ function ProfileTab() {
         () =>
           api<{ version: number; reassessing: number }>('/company-profile', {
             method: 'PUT',
-            json: { data: draft, note },
+            json: { data: draft, note, expectedVersion: p.data!.version },
           }),
         (r) => `Profile v${r.version} saved. Re-scoring ${r.reassessing} open tenders.`,
       );
@@ -580,7 +580,11 @@ function RulesTab() {
   const save = async () => {
     await run(
       'save',
-      () => api<{ version: number }>('/rules', { method: 'PUT', json: { rules: draft, note } }),
+      () =>
+        api<{ version: number }>('/rules', {
+          method: 'PUT',
+          json: { rules: draft, note, expectedVersion: r.data!.rules.version },
+        }),
       (x) => `Rules v${x.version} saved`,
     ).catch(() => undefined);
     setNote('');

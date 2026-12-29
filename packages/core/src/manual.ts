@@ -432,7 +432,8 @@ export async function joinTenders(actor: Actor, keepId: string, mergeId: string)
 export async function splitTender(actor: Actor, mergedId: string) {
   return tx(async (c) => {
     const t = await getTender(c, mergedId, true);
-    if (!t?.flags?.mergedInto) throw new DomainError('NOT_MERGED', 'This tender was not joined to another', 422);
+    if (!t) throw new DomainError('NOT_FOUND', 'Tender not found', 404);
+    if (!t.flags?.mergedInto) throw new DomainError('NOT_MERGED', 'This tender was not joined to another', 422);
     const flags = t.flags as { mergedInto: string; mergedSightings?: number[]; stageBeforeMerge?: string };
     await c.query('update tender_sightings set tender_id = $1 where id = any($2)', [
       mergedId,
@@ -546,11 +547,17 @@ export async function previewRules(candidate: RulesConfig) {
   };
 }
 
-export async function saveRules(actor: Actor, candidate: RulesConfig, note: string) {
+export async function saveRules(actor: Actor, candidate: RulesConfig, note: string, expectedVersion?: number) {
   if (!note.trim())
     throw new DomainError('VALIDATION', 'Describe the change', 400, { fieldErrors: { note: 'Required' } });
   return tx(async (c) => {
+    // Serialise saves so two admins cannot both build on the same version.
+    await c.query(`select pg_advisory_xact_lock(hashtext('rules.save'))`);
     const cur = await currentRules(c);
+    if (expectedVersion !== undefined && expectedVersion !== cur.version)
+      throw new DomainError('VERSION_CONFLICT', `Someone saved rules v${cur.version} since you opened them`, 409, {
+        currentVersion: cur.version,
+      });
     const version = cur.version + 1;
     await c.query('insert into rules_versions (version, data, created_by, note) values ($1,$2,$3,$4)', [
       version,
