@@ -1,54 +1,9 @@
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll } from 'vitest';
 import { closeDb } from '@tf/db';
 import request from 'supertest';
-import { enterAsGuest, setEnv, signIn, startApi, USERS } from './test-helpers';
-
-/**
- * Who may call each route, read from the decorators of the compiled controllers. A new route fails this test
- * until someone decides its access and adds it here, so nothing becomes public or guest-readable by accident.
- */
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const http = require('../dist/http.js') as typeof import('./http');
-// Every compiled controller file, found rather than listed, so a new controller file is covered without an edit.
-const CONTROLLER_FILES = readdirSync(join(__dirname, '..', 'dist')).filter((f) => f.endsWith('.controller.js'));
-const CONTROLLERS = CONTROLLER_FILES.flatMap((f) =>
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  Object.values(require(`../dist/${f}`) as Record<string, unknown>).filter(
-    (v): v is new () => object => typeof v === 'function',
-  ),
-);
-const METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'];
-
-interface Route {
-  route: string;
-  access: string;
-}
-function routeTable(): Route[] {
-  const out: Route[] = [];
-  for (const C of CONTROLLERS) {
-    const prefix = String(Reflect.getMetadata('path', C) ?? '/').replace(/^\/?/, '/');
-    for (const name of Object.getOwnPropertyNames(C.prototype)) {
-      const fn = (C.prototype as Record<string, unknown>)[name];
-      if (name === 'constructor' || typeof fn !== 'function') continue;
-      const path = Reflect.getMetadata('path', fn) as string | undefined;
-      if (path === undefined) continue;
-      const method = METHODS[Reflect.getMetadata('method', fn) as number] ?? '?';
-      const meta = (key: string) => Reflect.getMetadata(key, fn) ?? Reflect.getMetadata(key, C);
-      const full = `${prefix}/${path}`.replace(/\/+/g, '/').replace(/(.)\/$/, '$1');
-      const access = meta(http.ACCESS_KEYS.public)
-        ? 'public'
-        : [meta(http.ACCESS_KEYS.guest) ? `guest:${meta(http.ACCESS_KEYS.guest)}` : null, meta(http.ACCESS_KEYS.roles)]
-            .filter(Boolean)
-            .join(' ') || 'member';
-      out.push({ route: `${method} ${full}`, access });
-    }
-  }
-  return out.sort((a, b) => a.route.localeCompare(b.route));
-}
+import { enterAsGuest, routeTable, setEnv, signIn, startApi, USERS } from './test-helpers';
 
 const PUBLIC = [
   'GET /auth/google/callback', // checks the signed state cookie, then Google's signed ID token
