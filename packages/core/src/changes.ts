@@ -30,6 +30,7 @@ export interface TenderRow {
   is_reverse_auction: boolean;
   is_limited: boolean;
   parent_tender_id: string | null;
+  latest_assessment_id: string | null;
   portal_url: string | null;
   quiet_import: boolean;
   flags: Record<string, unknown>;

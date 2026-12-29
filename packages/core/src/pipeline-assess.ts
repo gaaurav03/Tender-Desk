@@ -16,7 +16,8 @@ import {
   type WorkTypeJudgement,
 } from '@tf/domain';
 import { getTender, type TenderRow } from './changes';
-import { currentProfile, currentRules } from './infra';
+import { currentProfile, currentRules, tenderUrl } from './infra';
+import { queueMessage, type UserRow } from './notify';
 import { FactMap, currentFacts, saveRejection, openReview } from './pipeline-shared';
 import { dispatchAlert } from './pipeline-alert';
 
@@ -221,6 +222,7 @@ export async function assessTender(tenderId: string, opts: { preliminary?: boole
         decision.status === 'review' ? 'review' : 'assessed',
       ],
     );
+    await tellAssigneeIfNowIneligible(c, t, a.id, elig);
     if (decision.status === 'review') {
       await openReview(c, t.id, 'unsure_work_type', {
         why: decision.why,
@@ -370,4 +372,32 @@ export async function alertDeadline(tenderId: string) {
   const t = await getTender(db(), tenderId);
   if (!t || t.pipeline_stage !== 'documents') return;
   await assessTender(tenderId, { preliminary: true });
+}
+
+/**
+ * EC-18: a change notice read since the last assessment turned eligibility to Fail. The assignee is told once for
+ * this assessment. A rules or profile edit that flips eligibility messages nobody: a person made that change and saw
+ * its preview.
+ */
+async function tellAssigneeIfNowIneligible(c: Queryable, t: TenderRow, assessmentId: string, elig: EligibilityResult) {
+  if (elig.overall !== 'fail' || !t.eligibility || t.eligibility === 'fail' || !t.assignee_id) return;
+  const notice = await one<{ n: number }>(
+    c,
+    `select count(*)::int as n from documents d where d.tender_id = $1 and d.kind = 'corrigendum'
+      and d.read_at > coalesce((select created_at from assessments where id = $2), '-infinity'::timestamptz)`,
+    [t.id, t.latest_assessment_id],
+  );
+  if (!notice?.n) return;
+  const assignee = await one<UserRow>(c, 'select * from users where id = $1 and active', [t.assignee_id]);
+  if (!assignee) return;
+  const failed = elig.checks.filter((x) => x.result === 'fail').map((x) => `${x.label}: ${x.requirement}`);
+  await queueMessage(c, {
+    recipient: assignee,
+    tenderId: t.id,
+    type: 'eligibility_failed',
+    version: t.version,
+    slot: assessmentId,
+    channels: ['whatsapp', 'email'],
+    text: `*Now appears not eligible after a change notice*\n${t.title} (${t.tender_number})\n${failed.join('\n')}\n${tenderUrl(t.id)}`,
+  });
 }
