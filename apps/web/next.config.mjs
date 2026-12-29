@@ -11,6 +11,7 @@ const nextConfig = {
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${API}/:path*` }];
   },
+  // Headers for every response, static files included. The CSP and HSTS are per request, in src/proxy.ts (S-06).
   async headers() {
     return [
       {
@@ -18,7 +19,9 @@ const nextConfig = {
         headers: [
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'same-origin' },
-          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
         ],
       },
     ];

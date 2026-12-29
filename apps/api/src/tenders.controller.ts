@@ -62,6 +62,7 @@ import {
   type Viewer,
 } from './http';
 import { exportRows, homeSummary, listTenders, ListQuery, tenderDetail } from './queries';
+import { documentCsp } from './security-headers';
 import { readUploads, removeUploads, uploadOptions, type DiskUpload } from './uploads';
 
 /**
@@ -594,6 +595,7 @@ export class TendersController {
       d.mime ?? ''
     ];
     res.setHeader('content-type', type ?? 'application/octet-stream');
+    if (type) res.setHeader('content-security-policy', documentCsp(type));
     res.setHeader(
       'content-disposition',
       `${type ? 'inline' : 'attachment'}; filename="${d.file_name.replace(/["\r\n]/g, '')}"`,
