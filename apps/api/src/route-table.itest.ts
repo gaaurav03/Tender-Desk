@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll } from 'vitest';
@@ -11,9 +13,11 @@ import { enterAsGuest, setEnv, signIn, startApi, USERS } from './test-helpers';
  */
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const http = require('../dist/http.js') as typeof import('./http');
-const CONTROLLERS = ['auth', 'tenders', 'admin', 'users', 'whatsapp', 'demo'].flatMap((f) =>
+// Every compiled controller file, found rather than listed, so a new controller file is covered without an edit.
+const CONTROLLER_FILES = readdirSync(join(__dirname, '..', 'dist')).filter((f) => f.endsWith('.controller.js'));
+const CONTROLLERS = CONTROLLER_FILES.flatMap((f) =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  Object.values(require(`../dist/${f}.controller.js`) as Record<string, unknown>).filter(
+  Object.values(require(`../dist/${f}`) as Record<string, unknown>).filter(
     (v): v is new () => object => typeof v === 'function',
   ),
 );

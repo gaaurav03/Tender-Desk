@@ -6,12 +6,17 @@ import cookieParser from 'cookie-parser';
 import { activeReader } from '@tf/core';
 import { db } from '@tf/db';
 import { AdminController } from './admin.controller';
+import { ReportsController } from './reports.controller';
+import { SourcesController } from './sources.controller';
 import { AuthController } from './auth.controller';
 import { GuestRedactInterceptor } from './guest-redact';
 import { AuthGuard, ErrorFilter, requestId } from './http';
 import { DEFAULT_LIMITS, rateLimiter, type RateLimits } from './rate-limit';
 import { DemoController } from './demo.controller';
 import { TendersController } from './tenders.controller';
+import { TenderWorkController } from './tender-work.controller';
+import { DocumentsController } from './documents.controller';
+import { ReviewQueueController } from './review-queue.controller';
 import { UsersController } from './users.controller';
 import { SimulatorController, WebhookController } from './whatsapp.controller';
 import { sweepUploadDir } from './uploads';
@@ -21,7 +26,12 @@ import { securityHeaders } from './security-headers';
   controllers: [
     AuthController,
     TendersController,
+    TenderWorkController,
+    DocumentsController,
+    ReviewQueueController,
     AdminController,
+    SourcesController,
+    ReportsController,
     UsersController,
     WebhookController,
     SimulatorController,
