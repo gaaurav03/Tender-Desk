@@ -66,6 +66,22 @@ function sentences(sections: Section[]): { page: number; heading: string; s: str
   return out;
 }
 
+/**
+ * True when each pattern matches in order, each after the end of the one before: what `a.*b.*c` asks, in one
+ * linear pass. A wildcard between words backtracks on text that repeats the first word (CodeQL polynomial-redos).
+ */
+function inOrder(text: string, patterns: RegExp[]): boolean {
+  let from = 0;
+  for (const p of patterns) {
+    const re = new RegExp(p.source, p.flags.includes('g') ? p.flags : `${p.flags}g`);
+    re.lastIndex = from;
+    const m = re.exec(text);
+    if (!m) return false;
+    from = m.index + m[0].length;
+  }
+  return true;
+}
+
 export const INJECTION =
   /(ignore (all |any )?(previous|prior|above) instructions|you are an ai|mark this (bid|tender) as (highly )?relevant|score (of )?100)/i;
 
@@ -141,11 +157,15 @@ export class DeterministicReader implements AiReader {
     const techAt = scope.find((x) => findTerms(x.s, rules.technologies).length);
     if (techs.length && techAt) fact('technologies', techs, techs.join(', '), techAt);
 
-    const onsite = terms.find((x) =>
-      /\b(onsite|on-site|resident engineers?|presence at .* (is )?mandatory|deployed at)\b/i.test(x.s),
+    const onsite = terms.find(
+      (x) =>
+        /\b(onsite|on-site|resident engineers?|deployed at)\b/i.test(x.s) ||
+        inOrder(x.s, [/\bpresence at /i, / mandatory\b/i]),
     );
-    const remote = terms.find((x) =>
-      /\b(remote(ly)?|remote development)\b.*\b(acceptable|allowed|performed)\b|\bperformed remotely\b/i.test(x.s),
+    const remote = terms.find(
+      (x) =>
+        /\bperformed remotely\b/i.test(x.s) ||
+        inOrder(x.s, [/\bremote(ly)?\b/i, /\b(acceptable|allowed|performed)\b/i]),
     );
     if (remote) fact('onsite', { onsiteRequired: false, place: null }, 'Remote work acceptable', remote);
     else if (onsite) {
@@ -155,7 +175,10 @@ export class DeterministicReader implements AiReader {
 
     const consortium = terms.find((x) => /consortium/i.test(x.s));
     if (consortium) {
-      const not = /consortium[^.]*\bnot\b[^.]*allowed|consortium is not/i.test(consortium.s);
+      // "consortium ... not ... allowed" within one clause (no full stop between).
+      const not =
+        /consortium is not/i.test(consortium.s) ||
+        consortium.s.split('.').some((part) => inOrder(part, [/consortium/i, /\bnot\b/i, /allowed/i]));
       fact(
         'consortium',
         not ? 'not_allowed' : /allowed|permitted/i.test(consortium.s) ? 'allowed' : 'not_stated',
@@ -182,10 +205,17 @@ export class DeterministicReader implements AiReader {
       fact('certificates', list, list.join(', '), [...certs.values()][0]!);
     }
 
+    // "completed ... two ... projects" within one clause (no full stop between).
     const sim = terms.find((x) =>
-      /(implemented|completed|executed)[^.]*\b(at least )?(one|two|three|\d+)\b[^.]*(project|PSU|organi[sz]ation|department)/i.test(
-        x.s,
-      ),
+      x.s
+        .split('.')
+        .some((part) =>
+          inOrder(part, [
+            /(implemented|completed|executed)/i,
+            /\b(one|two|three|\d+)\b/i,
+            /(project|PSU|organi[sz]ation|department)/i,
+          ]),
+        ),
     );
     if (sim) {
       const countWord = sim.s.match(/\b(one|two|three|\d+)\b/i)?.[1]?.toLowerCase() ?? 'one';
