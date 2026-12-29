@@ -13,6 +13,8 @@ export * from './manual';
 export * from './joins';
 export * from './rules';
 export * from './reports';
+export * from './targets';
+export * from './recall-sample';
 export * from './sweeper';
 export * from './ai-budget';
 export * from './sources';
