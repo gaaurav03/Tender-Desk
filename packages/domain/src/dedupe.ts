@@ -58,3 +58,36 @@ export function duplicateVerdict(a: DupCandidate, b: DupCandidate): 'same' | 'su
   if (titleSimilarity(a.title, b.title) >= 0.6 && datesClose && valuesClose) return 'suggest';
   return 'different';
 }
+
+/** Words a buyer adds when publishing a cancelled tender again; they say nothing about the work. */
+const REISSUE_WORDS =
+  /\b(re-?tender(ed)?|re-?issued?|re-?invited?|re-?bid|fresh|(2nd|second|3rd|third) (call|attempt))\b/gi;
+
+export interface ReissueCandidate {
+  id: string;
+  tenderNumber: string;
+  buyer: string;
+  title: string;
+  cancelledAt: Date;
+}
+
+/**
+ * EC-20: the cancelled tender a new one reissues, if any. Same buyer, a different number, a title that is the same
+ * once words like "re-tender" are taken out, and cancelled within the last 180 days. The closest title wins.
+ */
+export function reissueOf(
+  fresh: { tenderNumber: string; buyer: string; title: string },
+  cancelled: ReissueCandidate[],
+  now: Date,
+): ReissueCandidate | null {
+  const clean = (t: string) => t.replace(REISSUE_WORDS, ' ');
+  let best: { c: ReissueCandidate; sim: number } | null = null;
+  for (const c of cancelled) {
+    if (normalizeBuyer(c.buyer) !== normalizeBuyer(fresh.buyer)) continue;
+    if (normalizeTenderNumber(c.tenderNumber) === normalizeTenderNumber(fresh.tenderNumber)) continue;
+    if (now.getTime() - c.cancelledAt.getTime() > 180 * DAY) continue;
+    const sim = titleSimilarity(clean(c.title), clean(fresh.title));
+    if (sim >= 0.8 && (!best || sim > best.sim)) best = { c, sim };
+  }
+  return best?.c ?? null;
+}
