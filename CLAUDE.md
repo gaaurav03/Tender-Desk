@@ -80,6 +80,8 @@ Code:
 ## Environment notes
 
 - Windows with Git Bash and PowerShell. In Git Bash, set `MSYS_NO_PATHCONV=1` before passing `/paths` to programs.
+- Run tests through `npm test` / `npm run test:integration`, not bare `npx vitest`: `scripts/vitest.mjs` starts Vitest
+  from the folder's real spelling, because a lower-case drive letter (`d:\`) makes every test file fail to load.
 - The C: drive is nearly full. Keep temporary files and browser profiles under `var/` on D:.
 - Ports: API 4300 (4000 is used by another project), portal 4100, PostgreSQL 5433.
 - Do not touch other projects' Docker containers.
