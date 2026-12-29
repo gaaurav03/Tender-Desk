@@ -62,6 +62,11 @@ export function unzipWithLimits(
   });
 }
 
+/** The text of every <t> run in a piece of spreadsheet XML, joined. Captured, never tag-stripped (S-12). */
+function textRuns(xml: string): string {
+  return [...xml.matchAll(/<t(?: [^>]*)?>([^<]*)<\/t>/g)].map((m) => m[1]).join('');
+}
+
 const decodeXml = (s: string) =>
   s
     .replace(/&lt;/g, '<')
@@ -86,10 +91,9 @@ export function readDocx(bytes: Uint8Array): TextPage[] {
     // A table row's cells become one line, separated by " | ", so labels stay next to their values.
     const breaksBefore = (para.match(/<w:br [^>]*w:type="page"[^>]*\/>|<w:lastRenderedPageBreak\/>/g) ?? []).length;
     for (let i = 0; i < breaksBefore && pages[pages.length - 1]!.length; i++) pages.push([]);
+    // The text is the captured run content, which cannot contain '<', so no tag stripping is needed (S-12).
     const text = decodeXml(
-      (para.match(/<w:t(?: [^>]*)?>[^<]*<\/w:t>|<w:tab\/>/g) ?? [])
-        .map((r) => (r === '<w:tab/>' ? '\t' : r.replace(/<[^>]+>/g, '')))
-        .join(''),
+      [...para.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>|<w:tab\/>/g)].map((m) => m[1] ?? '\t').join(''),
     );
     if (text.trim()) pages[pages.length - 1]!.push(text.trim());
   }
@@ -118,9 +122,7 @@ export function readXlsx(bytes: Uint8Array): TextPage[] {
       /^xl\/worksheets\/sheet\d+\.xml$/.test(f.name),
   });
   const shared = z['xl/sharedStrings.xml']
-    ? (strFromU8(z['xl/sharedStrings.xml']).match(/<si>[\s\S]*?<\/si>/g) ?? []).map((si) =>
-        decodeXml((si.match(/<t(?: [^>]*)?>[^<]*<\/t>/g) ?? []).map((t) => t.replace(/<[^>]+>/g, '')).join('')),
-      )
+    ? (strFromU8(z['xl/sharedStrings.xml']).match(/<si>[\s\S]*?<\/si>/g) ?? []).map((si) => decodeXml(textRuns(si)))
     : [];
   const workbook = z['xl/workbook.xml'] ? strFromU8(z['xl/workbook.xml']) : '';
   const rels = z['xl/_rels/workbook.xml.rels'] ? strFromU8(z['xl/_rels/workbook.xml.rels']) : '';
@@ -146,7 +148,7 @@ export function readXlsx(bytes: Uint8Array): TextPage[] {
           type === 's' && v !== undefined
             ? (shared[Number(v)] ?? '')
             : inline
-              ? decodeXml(inline.replace(/<[^>]+>/g, ''))
+              ? decodeXml(textRuns(inline))
               : v !== undefined
                 ? decodeXml(v)
                 : '';
