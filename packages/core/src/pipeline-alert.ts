@@ -68,7 +68,8 @@ export async function dispatchAlert(c: Queryable, t: TenderRow, a: AlertCtx) {
     const s = await currentRules(c);
     const lastHour = (await one<{ n: number }>(
       c,
-      `select count(distinct tender_id)::int as n from messages where type = 'new_tender' and created_at > now() - interval '1 hour'`,
+      `select count(distinct tender_id)::int as n from messages where type = 'new_tender'
+        and created_at > now() - interval '1 hour'`,
     ))!.n;
     const urgent =
       !!fresh.closing_at && fresh.closing_at.getTime() - Date.now() < s.thresholds.closingSoonHours * 3_600_000;

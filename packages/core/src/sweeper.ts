@@ -51,7 +51,8 @@ export async function sweepStuckWork(): Promise<SweepResult> {
      where t.pipeline_stage in ('listed', 'documents') and not t.is_reverse_auction
        and t.first_seen_at < now() - ($1 || ' minutes')::interval
        and (t.closing_at is null or t.closing_at > now())
-       and not exists (select 1 from documents d where d.tender_id = t.id and d.read_status in ('pending', 'downloading', 'reading'))`,
+       and not exists (select 1 from documents d where d.tender_id = t.id
+         and d.read_status in ('pending', 'downloading', 'reading'))`,
     [STAGE_STALE_MINUTES],
   );
   for (const t of tenders) {

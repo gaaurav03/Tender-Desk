@@ -28,7 +28,8 @@ export interface UploadedFile {
   body: Buffer;
 }
 
-/** Finds existing tenders before saving (PRD §10 "Add tender"). Same number + buyer is a match; similar ones are suggestions. */
+/** Finds existing tenders before saving (PRD §10 "Add tender"). Same number + buyer is a match; similar ones are
+ * suggestions. */
 export async function findDuplicates(input: {
   title: string;
   buyer: string;
@@ -110,7 +111,8 @@ export async function addManualTender(actor: Actor, input: ManualTenderInput, fi
   return tx(async (c) => {
     const t = (await one<TenderRow>(
       c,
-      `insert into tenders (tender_number, tender_number_norm, title, buyer, buyer_norm, state, value_paise, value_text, closing_at, closing_time_stated,
+      `insert into tenders (tender_number, tender_number_norm, title, buyer, buyer_norm, state, value_paise, value_text,
+        closing_at, closing_time_stated,
          portal_status, portal_url, added_by, pipeline_stage, flags)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'open',$11,$12,'listed',$13) returning *`,
       [
@@ -167,7 +169,8 @@ export async function addManualTender(actor: Actor, input: ManualTenderInput, fi
     }
     for (const f of checked) {
       await c.query(
-        `insert into documents (tender_id, kind, file_name, hash, size_bytes, mime, storage_key, read_status, uploaded_by)
+        `insert into documents (tender_id, kind, file_name, hash, size_bytes, mime, storage_key, read_status,
+          uploaded_by)
          values ($1,'upload',$2,$3,$4,$5,$6,'pending',$7) on conflict (tender_id, hash) do nothing`,
         [t.id, f.name, f.hash, f.size, f.kind, f.storageKey, actor.id],
       );
@@ -219,7 +222,8 @@ export async function uploadDocument(actor: Actor, tenderId: string, file: Uploa
         [replacesId, tenderId],
       );
     await c.query(
-      `update review_items set state = 'resolved', resolution = 'readable copy uploaded', resolved_by = $2, resolved_at = now() where tender_id = $1 and kind = 'unreadable_document' and state = 'open'`,
+      `update review_items set state = 'resolved', resolution = 'readable copy uploaded', resolved_by = $2, resolved_at
+        = now() where tender_id = $1 and kind = 'unreadable_document' and state = 'open'`,
       [tenderId, actor.id],
     );
     await enqueue(c, JOBS.read, { documentId: doc.id }, { singletonKey: `read:${doc.id}` });
@@ -276,7 +280,8 @@ export async function resolveReviewItem(
         certainty: 'certain',
       });
       await c.query(
-        `update tenders set pipeline_stage = 'assessed' where id = $1 and pipeline_stage in ('review','documents','listed')`,
+        `update tenders set pipeline_stage = 'assessed' where id = $1
+          and pipeline_stage in ('review','documents','listed')`,
         [item.tender_id],
       );
     });
@@ -328,7 +333,8 @@ export async function resolveReviewItem(
   await tx(async (c) => {
     const done = await one(
       c,
-      `update review_items set state = 'resolved', resolution = $2, resolved_by = $3, resolved_at = now() where id = $1 and state = 'open' returning id`,
+      `update review_items set state = 'resolved', resolution = $2, resolved_by = $3, resolved_at = now() where id = $1
+        and state = 'open' returning id`,
       [itemId, action, actor.id],
     );
     if (!done) throw new DomainError('ALREADY_RESOLVED', 'Someone already handled this item', 409);

@@ -3,3 +3,5 @@
 599c8087c2ea4d79bca2552a5a50f25220f15bea
 # style: second Prettier pass on two files
 0e47d0ccaae2994258f119c08eb543fc7f4e6a57
+# style: wrap SQL and comments to 120 columns (C-09, D-026)
+8383f0e1ac85510ac2e46b4ebf3b20cfbbc89804

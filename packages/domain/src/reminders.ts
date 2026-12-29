@@ -76,7 +76,8 @@ export function planReminders(t: {
   return out;
 }
 
-/** Unique send key: tender, version, type, recipient, plus the slot (due time) so two reminders of a type never collide. */
+/** Unique send key: tender, version, type, recipient, plus the slot (due time) so two reminders of a type never
+ * collide. */
 export function makeSendKey(p: {
   tenderId: string;
   version: number | string;

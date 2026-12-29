@@ -72,7 +72,8 @@ async function fetchDocument(
     // Unique on tender + hash: the same document under a new name is not read again (EC-30).
     const row = await one<{ id: string }>(
       c,
-      `insert into documents (tender_id, kind, file_name, url, hash, size_bytes, mime, storage_key, read_status, parent_document_id)
+      `insert into documents (tender_id, kind, file_name, url, hash, size_bytes, mime, storage_key, read_status,
+        parent_document_id)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) on conflict (tender_id, hash) do nothing returning id`,
       [
         tenderId,
@@ -99,7 +100,8 @@ async function fetchDocument(
   } catch (e) {
     // EC-29: link expired or blocked. Show "Document needs manual download" with an upload button.
     await c.query(
-      `insert into documents (tender_id, kind, file_name, url, read_status, error, parent_document_id) values ($1,$2,$3,$4,'needs_manual',$5,$6)`,
+      `insert into documents (tender_id, kind, file_name, url, read_status, error, parent_document_id)
+        values ($1,$2,$3,$4,'needs_manual',$5,$6)`,
       [
         tenderId,
         kind,
@@ -139,7 +141,8 @@ const LEASE_MS = 2 * 60_000;
 
 const MUST_BE_EVIDENCED = new Set(['closing_at', 'estimated_value', 'emd', 'turnover_requirement']);
 
-/** document.read: text page by page, standard fields with code, free-form sections with the AI reader, evidence verified. */
+/** document.read: text page by page, standard fields with code, free-form sections with the AI reader, evidence
+ * verified. */
 export async function readDocument(documentId: string) {
   // One reader per document at a time. A second run (retry, seed and worker together) skips. The lease holds
   // no connection while the file is read or the AI answers; if a reader dies, its lease expires (C-01).
@@ -220,7 +223,9 @@ async function readAndSave(doc: DocumentRow) {
     for (const p of ex.pages) {
       await t.query(
         `insert into document_pages (document_id, page, text, method, label, confidence) values ($1,$2,$3,$4,$5,$6)
-         on conflict (document_id, page) do update set text = excluded.text, method = excluded.method, label = excluded.label, confidence = excluded.confidence`,
+         on conflict (document_id, page) do update
+           set text = excluded.text, method = excluded.method, label = excluded.label, confidence =
+           excluded.confidence`,
         [documentId, p.page, p.text, p.method, p.label ?? null, p.confidence ?? null],
       );
     }
@@ -368,7 +373,8 @@ async function saveFact(c: Queryable, tenderId: string, documentId: string, f: F
   const insert = async (supersededBy: string | null, cert = certainty) => {
     const id = (await one<{ id: string }>(c, 'select gen_random_uuid() as id'))!.id;
     await c.query(
-      `insert into facts (id, tender_id, document_id, field, value, display, raw_text, page, quote, confidence, method, certainty, source_rank, superseded_by, flags)
+      `insert into facts (id, tender_id, document_id, field, value, display, raw_text, page, quote, confidence, method,
+        certainty, source_rank, superseded_by, flags)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
       [
         id,
@@ -418,7 +424,8 @@ async function saveFact(c: Queryable, tenderId: string, documentId: string, f: F
   await insert(cur.id); // lower priority source: kept as evidence only (EC-23)
 }
 
-/** Copies the winning facts onto the tender row as one new version. Conflicting closing dates use the earlier one for reminders. */
+/** Copies the winning facts onto the tender row as one new version. Conflicting closing dates use the earlier one for
+ * reminders. */
 async function syncTenderFromFacts(c: Queryable, tenderId: string, reason: string) {
   const f = await currentFacts(c, tenderId);
   const at = (k: string) => {

@@ -60,7 +60,8 @@ export async function whatsappDrill() {
   for (const id of [alertId, reminderWa]) await sendMessage(id);
   const rows = await q<{ type: string; channel: string; state: string; error: string | null }>(
     pool,
-    `select type, channel, state, error from messages where recipient_id = $1 and created_at >= $2::timestamptz - interval '1 second' and type like 'drill_%' order by type, channel`,
+    `select type, channel, state, error from messages where recipient_id = $1
+      and created_at >= $2::timestamptz - interval '1 second' and type like 'drill_%' order by type, channel`,
     [admin.id, slot],
   );
   console.table(rows);
@@ -117,7 +118,8 @@ export async function documentsDrill() {
   const closing = get('closing_at')?.value as { at?: string } | null | undefined;
   const stored = await q<{ field: string; certainty: string }>(
     pool,
-    `select field, certainty from facts where tender_id = $1 and superseded_by is null and method = 'code' and field in ('estimated_value','emd')`,
+    `select field, certainty from facts where tender_id = $1 and superseded_by is null and method = 'code'
+      and field in ('estimated_value','emd')`,
     [tender.id],
   );
   return report([

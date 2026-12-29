@@ -33,6 +33,12 @@ export default tseslint.config(
       'no-console': 'off',
       // CLAUDE.md: files under 500 lines, split by topic. Every line counts, tests included (C-09).
       'max-lines': ['error', { max: 500, skipBlankLines: false, skipComments: false }],
+      // Prettier wraps code at 120; this also holds comments to it. Strings and template literals are exempt: SQL in
+      // them is wrapped by hand, and product text is not broken mid-sentence (C-09, D-026).
+      'max-len': [
+        'error',
+        { code: 120, ignoreStrings: true, ignoreTemplateLiterals: true, ignoreUrls: true, ignoreRegExpLiterals: true },
+      ],
     },
   },
   {

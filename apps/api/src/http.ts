@@ -179,7 +179,9 @@ export function parse<S extends ZodTypeAny>(schema: S, data: unknown): z.infer<S
 
 // ---------- errors ----------
 
-/** One error format: code, message, fieldErrors, requestId. Outdated expectedVersion → 409, disallowed status → 422. */
+/**
+ * One error format: code, message, fieldErrors, requestId. Outdated expectedVersion → 409, disallowed status → 422.
+ */
 @Catch()
 export class ErrorFilter implements ExceptionFilter {
   private log = new Logger('http');

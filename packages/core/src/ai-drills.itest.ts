@@ -186,7 +186,8 @@ describe('PRD drill: AI spending cap reached', () => {
     await aiSpendWatch(); // the per-minute tick runs again: still one message per admin
     const told = await q<{ text: string }>(
       db(),
-      `select body->>'text' as text from messages where type = 'ai_budget' and created_at > now() - interval '5 minutes'`,
+      `select body->>'text' as text from messages where type = 'ai_budget'
+        and created_at > now() - interval '5 minutes'`,
     );
     const admins = (await one<{ n: number }>(
       db(),

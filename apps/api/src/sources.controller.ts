@@ -18,19 +18,24 @@ export class SourcesController {
     const list = await sourceHealth();
     const runs = await q(
       db(),
-      `select * from (select r.*, row_number() over (partition by source_id order by started_at desc) as n from source_runs r) x where n <= 12 order by started_at desc`,
+      `select * from (select r.*, row_number() over (partition by source_id order by started_at desc) as n
+        from source_runs r) x where n <= 12 order by started_at desc`,
     );
     const gaps = await q(
       db(),
-      `select source_id, count(*)::int as n from source_runs where started_at > now() - interval '7 days' and possible_gap group by source_id`,
+      `select source_id, count(*)::int as n from source_runs where started_at > now() - interval '7 days'
+        and possible_gap group by source_id`,
     );
     const today = await q(
       db(),
-      `select source_id, count(*) filter (where status = 'succeeded')::int as ok, count(*) filter (where status = 'failed')::int as failed, coalesce(sum(new_count),0)::int as new_count, coalesce(sum(rows),0)::int as rows from source_runs where started_at > now() - interval '24 hours' group by source_id`,
+      `select source_id, count(*) filter (where status = 'succeeded')::int as ok, count(*) filter (where status =
+        'failed')::int as failed, coalesce(sum(new_count),0)::int as new_count, coalesce(sum(rows),0)::int as rows
+        from source_runs where started_at > now() - interval '24 hours' group by source_id`,
     );
     const sweep = await q(
       db(),
-      `select s.portal, s.day, s.found, s.note, u.name as user_name, s.created_at from sweep_checks s left join users u on u.id = s.user_id where s.day >= current_date - 1 order by s.created_at desc`,
+      `select s.portal, s.day, s.found, s.note, u.name as user_name, s.created_at from sweep_checks s
+        left join users u on u.id = s.user_id where s.day >= current_date - 1 order by s.created_at desc`,
     );
     return { sources: list, runs, gaps, today, sweep };
   }
@@ -130,7 +135,8 @@ export class SourcesController {
       };
       const updated = await one(
         c,
-        `update sources set policy_review = $2, status = case when $3 <> 'allowed' and status = 'active' then 'disabled' else status end where id = $1 returning id`,
+        `update sources set policy_review = $2, status = case when $3 <> 'allowed' and status = 'active' then 'disabled'
+          else status end where id = $1 returning id`,
         [id, JSON.stringify(review), b.decision],
       );
       if (!updated) throw new DomainError('NOT_FOUND', 'Source not found', 404);
@@ -158,8 +164,11 @@ export class SourcesController {
       body,
     );
     await db().query(
-      `insert into sweep_checks (portal, day, user_id, found, note) values ($1, (now() at time zone 'Asia/Kolkata')::date, $2, $3, $4)
-                      on conflict (portal, day) do update set user_id = excluded.user_id, found = excluded.found, note = excluded.note, created_at = now()`,
+      `insert into sweep_checks (portal, day, user_id, found, note)
+        values ($1, (now() at time zone 'Asia/Kolkata')::date, $2, $3, $4)
+                      on conflict (portal, day) do update
+                        set user_id = excluded.user_id, found = excluded.found, note = excluded.note, created_at =
+                        now()`,
       [b.portal, user.id, b.found, b.note ?? null],
     );
     return { ok: true };

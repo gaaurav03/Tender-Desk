@@ -14,7 +14,8 @@ import { whatsappDrill, documentsDrill } from './drills-pipeline';
  *   npm run drill -- login         unexpected login page: same as captcha
  *   npm run drill -- empty         normal page, zero rows: run fails, no tender closed
  *   npm run drill -- error         5xx from the portal: run fails, counts toward auto-pause
- *   npm run drill -- publish [portal] [n]   publish the next queued bid; portal is gem (default), mahatenders or nprocure
+ *   npm run drill -- publish [portal] [n]   publish the next queued bid; portal is gem (default),
+ *                                  mahatenders or nprocure
  *   npm run drill -- gap           12 tenders are published on the Maharashtra home page between two checks: the feed
  *                                  records a possible gap, and a software tender pushed off unseen shows why (PRD §4).
  *                                  Changes demo data: npm run demo:reset puts it back.

@@ -136,7 +136,8 @@ export async function sendMessage(messageId: string) {
     MessageRow & { user_active: boolean; phone: string | null; email: string; consent: boolean; opted_out: Date | null }
   >(
     c,
-    `select m.*, u.active as user_active, u.phone, u.email, u.whatsapp_consent as consent, u.whatsapp_opted_out_at as opted_out
+    `select m.*, u.active as user_active, u.phone, u.email, u.whatsapp_consent as consent, u.whatsapp_opted_out_at as
+      opted_out
        from messages m join users u on u.id = m.recipient_id where m.id = $1`,
     [messageId],
   );
@@ -172,7 +173,8 @@ export async function sendMessage(messageId: string) {
   }
   const claimed = await one(
     c,
-    `update messages set state = 'sending', attempts = attempts + 1 where id = $1 and state in ('queued','held') returning id`,
+    `update messages set state = 'sending', attempts = attempts + 1 where id = $1 and state in ('queued','held')
+      returning id`,
     [messageId],
   );
   if (!claimed) return;
@@ -198,7 +200,8 @@ export async function sendMessage(messageId: string) {
         text: m.body.text.replace(/\*/g, ''),
       });
       await c.query(
-        `update messages set state = 'delivered', provider_id = $2, sent_at = now(), delivered_at = now(), error = null where id = $1`,
+        `update messages set state = 'delivered', provider_id = $2, sent_at = now(), delivered_at = now(), error = null
+          where id = $1`,
         [messageId, providerId],
       );
     }
@@ -231,7 +234,8 @@ export async function sendMessage(messageId: string) {
   }
 }
 
-/** message.check job: email fallback when WhatsApp fails for 10 minutes or is accepted but not delivered for 15 (EC-48). */
+/** message.check job: email fallback when WhatsApp fails for 10 minutes or is accepted but not delivered for 15
+ * (EC-48). */
 export async function checkMessage(messageId: string, stage: 'fallback' | 'delivery' | 'uncertain') {
   const c = db();
   const m = await one<MessageRow>(c, 'select * from messages where id = $1', [messageId]);
@@ -262,7 +266,8 @@ export async function checkMessage(messageId: string, stage: 'fallback' | 'deliv
     // Once the email goes out, a WhatsApp copy that has not left yet must not follow it later
     // ("no duplicates follow", PRD §13). An uncertain one may already be on the phone, so it is left alone.
     await t.query(
-      `update messages set state = 'cancelled', error = 'Replaced by email fallback' where id = $1 and state in ('queued','failed')`,
+      `update messages set state = 'cancelled', error = 'Replaced by email fallback' where id = $1
+        and state in ('queued','failed')`,
       [m.id],
     );
     // Closing reminders already go by email as well: that email is the fallback, so none is added.

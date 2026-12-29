@@ -29,7 +29,8 @@ export async function joinTenders(actor: Actor, keepId: string, mergeId: string)
       [keepId, mergeId],
     );
     await c.query(
-      `update tenders set flags = flags || $2::jsonb, pipeline_stage = 'rejected', alert_level = 'dashboard', version = version + 1 where id = $1`,
+      `update tenders set flags = flags || $2::jsonb, pipeline_stage = 'rejected', alert_level = 'dashboard', version =
+        version + 1 where id = $1`,
       [
         mergeId,
         JSON.stringify({
@@ -59,15 +60,18 @@ export async function joinTenders(actor: Actor, keepId: string, mergeId: string)
       ],
     );
     await c.query(
-      `update reminders set state = 'cancelled', handled_at = now(), note = 'joined into another tender' where tender_id = $1 and state = 'pending'`,
+      `update reminders set state = 'cancelled', handled_at = now(), note = 'joined into another tender'
+        where tender_id = $1 and state = 'pending'`,
       [mergeId],
     );
     await c.query(
-      `insert into tender_followers (tender_id, user_id, reason) select $1, user_id, 'joined' from tender_followers where tender_id = $2 on conflict do nothing`,
+      `insert into tender_followers (tender_id, user_id, reason) select $1, user_id, 'joined' from tender_followers
+        where tender_id = $2 on conflict do nothing`,
       [keepId, mergeId],
     );
     await c.query(
-      `update review_items set state = 'resolved', resolution = 'joined', resolved_by = $2, resolved_at = now() where tender_id = $1 and state = 'open'`,
+      `update review_items set state = 'resolved', resolution = 'joined', resolved_by = $2, resolved_at = now()
+        where tender_id = $1 and state = 'open'`,
       [mergeId, actor.id],
     );
     await c.query(
@@ -97,7 +101,8 @@ export async function splitTender(actor: Actor, mergedId: string) {
       flags.mergedSightings ?? [],
     ]);
     await c.query(
-      `update tenders set flags = flags - 'mergedInto' - 'mergedSightings' - 'stageBeforeMerge', pipeline_stage = $2, version = version + 1 where id = $1`,
+      `update tenders set flags = flags - 'mergedInto' - 'mergedSightings' - 'stageBeforeMerge', pipeline_stage = $2,
+        version = version + 1 where id = $1`,
       [mergedId, flags.stageBeforeMerge ?? 'assessed'],
     );
     await c.query(

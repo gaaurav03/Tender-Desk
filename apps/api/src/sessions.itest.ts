@@ -29,7 +29,8 @@ describe('S-05: server-side sessions', () => {
     const { agent } = await signIn(app, USERS.member);
     expect((await agent.get('/me')).status).toBe(200);
     const row = await db().query<{ token_hash: string }>(
-      `select token_hash from sessions s join users u on u.id = s.user_id where u.email = $1 order by s.created_at desc limit 1`,
+      `select token_hash from sessions s join users u on u.id = s.user_id where u.email = $1 order by s.created_at desc
+        limit 1`,
       [USERS.member],
     );
     expect(row.rows[0]!.token_hash).toMatch(/^[0-9a-f]{64}$/);

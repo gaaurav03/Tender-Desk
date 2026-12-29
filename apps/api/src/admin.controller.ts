@@ -71,7 +71,8 @@ export class AdminController {
     const p = await currentProfile();
     const history = await q(
       db(),
-      `select p.version, p.active_from, p.note, u.name as created_by from company_profiles p left join users u on u.id = p.created_by order by version desc limit 20`,
+      `select p.version, p.active_from, p.note, u.name as created_by from company_profiles p
+        left join users u on u.id = p.created_by order by version desc limit 20`,
     );
     return { ...p, history };
   }
@@ -131,7 +132,8 @@ export class AdminController {
     const r = await currentRules();
     const history = await q(
       db(),
-      `select r.version, r.created_at, r.note, u.name as created_by from rules_versions r left join users u on u.id = r.created_by order by version desc limit 20`,
+      `select r.version, r.created_at, r.note, u.name as created_by from rules_versions r
+        left join users u on u.id = r.created_by order by version desc limit 20`,
     );
     return { rules: r, history };
   }
@@ -163,11 +165,13 @@ export class AdminController {
     const spentToday = await aiSpentTodayPaise();
     const calls = await q(
       db(),
-      `select provider, model, count(*)::int as n, coalesce(sum(cost_paise),0)::bigint as paise from ai_calls where created_at > now() - interval '7 days' group by provider, model`,
+      `select provider, model, count(*)::int as n, coalesce(sum(cost_paise),0)::bigint as paise from ai_calls
+        where created_at > now() - interval '7 days' group by provider, model`,
     );
     const messages = await q(
       db(),
-      `select channel, state, count(*)::int as n from messages where created_at > now() - interval '30 days' group by channel, state order by channel, state`,
+      `select channel, state, count(*)::int as n from messages where created_at > now() - interval '30 days'
+        group by channel, state order by channel, state`,
     );
     return { settings: s, aiSpentTodayPaise: spentToday, aiCalls: calls, messages, reader: activeReader() };
   }
@@ -203,7 +207,8 @@ export class AdminController {
     const [at, after] = pg.cursor ? decodeCursor(pg.cursor, ['ts', 'uuid']) : [null, null];
     const rows = await q<{ id: string; at: string }>(
       db(),
-      `select id, name, data, output, retry_count, completed_on, created_on, coalesce(completed_on, created_on)::text as at
+      `select id, name, data, output, retry_count, completed_on, created_on, coalesce(completed_on, created_on)::text as
+        at
          from ${QUEUE_SCHEMA}.job where state = 'failed'
           and ($1::timestamptz is null or (coalesce(completed_on, created_on), id) < ($1::timestamptz, $2::uuid))
         order by coalesce(completed_on, created_on) desc, id desc limit $3`,
@@ -212,7 +217,9 @@ export class AdminController {
     const page = toPage(rows, pg.limit, (r) => [r.at, r.id]);
     const queues = await q(
       db(),
-      `select name, count(*) filter (where state in ('created','retry'))::int as waiting, count(*) filter (where state = 'active')::int as active, min(created_on) filter (where state in ('created','retry')) as oldest from ${QUEUE_SCHEMA}.job group by name order by name`,
+      `select name, count(*) filter (where state in ('created','retry'))::int as waiting, count(*) filter (where state =
+        'active')::int as active, min(created_on) filter (where state in ('created','retry')) as oldest
+        from ${QUEUE_SCHEMA}.job group by name order by name`,
     ).catch(() => []);
     return { ...page, queues };
   }

@@ -43,7 +43,8 @@ export async function nightlyDrill() {
   const pool = db();
   const target = await one<{ id: string; tender_number: string; title: string; followers: number }>(
     pool,
-    `select t.id, t.tender_number, t.title, (select count(*)::int from tender_followers f where f.tender_id = t.id) as followers
+    `select t.id, t.tender_number, t.title, (select count(*)::int from tender_followers f
+      where f.tender_id = t.id) as followers
        from tenders t join tender_sightings s on s.tender_id = t.id and s.source_id = $1
       where t.portal_status = 'open' and t.closing_at > now() + interval '1 day' and not t.is_reverse_auction
       order by (select count(*) from tender_followers f where f.tender_id = t.id) desc, t.first_seen_at limit 1`,
@@ -69,7 +70,8 @@ export async function nightlyDrill() {
   const r = await runSourceCheck(SOURCE, 'nightly');
   const run = await one<{ status: string; pages: number; rows: number; new_count: number; changed_count: number }>(
     pool,
-    `select status, pages, rows, new_count, changed_count from source_runs where source_id = $1 and check_type = 'nightly' order by id desc limit 1`,
+    `select status, pages, rows, new_count, changed_count from source_runs where source_id = $1
+      and check_type = 'nightly' order by id desc limit 1`,
     [SOURCE],
   );
   const after = (await one<{ portal_status: string; version: number }>(
@@ -160,7 +162,8 @@ export async function catchupDrill() {
   for (let i = 0; i < 60; i++) {
     const left = await one<{ n: number }>(
       pool,
-      `select count(*)::int n from tenders where tender_number_norm = any($1) and pipeline_stage not in ('assessed','rejected')`,
+      `select count(*)::int n from tenders where tender_number_norm = any($1)
+        and pipeline_stage not in ('assessed','rejected')`,
       [norms],
     );
     if (left?.n === 0) break;
@@ -176,12 +179,14 @@ export async function catchupDrill() {
     pipeline_stage: string;
   }>(
     pool,
-    `select id, tender_number, quiet_import, closing_at, alert_level, pipeline_stage from tenders where tender_number_norm = any($1) order by closing_at`,
+    `select id, tender_number, quiet_import, closing_at, alert_level, pipeline_stage from tenders
+      where tender_number_norm = any($1) order by closing_at`,
     [norms],
   );
   const alerts = await q<{ tender_id: string; n: number }>(
     pool,
-    `select tender_id, count(*)::int n from messages where type = 'new_tender' and channel = 'whatsapp' and created_at >= $1 and tender_id = any($2) group by tender_id`,
+    `select tender_id, count(*)::int n from messages where type = 'new_tender' and channel = 'whatsapp'
+      and created_at >= $1 and tender_id = any($2) group by tender_id`,
     [started, tenders.map((t) => t.id)],
   );
   const admins = await activeUsers(pool, ['admin']);
@@ -262,7 +267,8 @@ export async function gapDrill() {
   const after = await runSourceCheck(src, 'manual');
   const run = (await one<{ possible_gap: boolean; warnings: string[]; new_count: number; rows: number }>(
     pool,
-    `select possible_gap, warnings, new_count, rows from source_runs where source_id = $1 and check_type = 'manual' order by id desc limit 1`,
+    `select possible_gap, warnings, new_count, rows from source_runs where source_id = $1 and check_type = 'manual'
+      order by id desc limit 1`,
     [src],
   ))!;
   const pushedOff: { id: string; title: string }[] = [];
@@ -271,7 +277,8 @@ export async function gapDrill() {
       pushedOff.push(p);
   const gapsShown = (await one<{ n: number }>(
     pool,
-    `select count(*)::int n from source_runs where source_id = $1 and possible_gap and started_at > now() - interval '7 days'`,
+    `select count(*)::int n from source_runs where source_id = $1 and possible_gap
+      and started_at > now() - interval '7 days'`,
     [src],
   ))!.n;
   console.log(run.warnings.join('\n'));

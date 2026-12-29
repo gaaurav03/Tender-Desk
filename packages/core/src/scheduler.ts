@@ -19,7 +19,8 @@ import { markClosed, processDueReminders } from './workflow';
 export async function tick() {
   const c = db();
   await c.query(
-    `insert into settings (key, value) values ('heartbeat', jsonb_build_object('worker', now())) on conflict (key) do update set value = jsonb_build_object('worker', now()), updated_at = now()`,
+    `insert into settings (key, value) values ('heartbeat', jsonb_build_object('worker', now()))
+      on conflict (key) do update set value = jsonb_build_object('worker', now()), updated_at = now()`,
   );
   await processDueReminders();
   await markClosed();
@@ -58,7 +59,8 @@ export async function aiSpendWatch() {
 async function releaseHeld() {
   const rows = await q<{ id: string }>(
     db(),
-    `update messages set state = 'queued' where state = 'held' and type <> 'summary_item' and not_before <= now() returning id`,
+    `update messages set state = 'queued' where state = 'held' and type <> 'summary_item' and not_before <= now()
+      returning id`,
   );
   for (const r of rows) await enqueue(null, JOBS.messageSend, { messageId: r.id }, { singletonKey: `send:${r.id}` });
 }
@@ -70,7 +72,8 @@ async function watchdog() {
   if (!isWithinWorkingHours(now, { ...DEFAULT_WORKING_HOURS, endHour: 18 })) return;
   const quiet = await q<{ id: string; name: string; last_new_tender_at: Date | null }>(
     db(),
-    `select id, name, last_new_tender_at from sources where status = 'active' and id = any($2) and last_success_at is not null
+    `select id, name, last_new_tender_at from sources where status = 'active' and id = any($2)
+      and last_success_at is not null
        and coalesce(last_new_tender_at, created_at) < now() - ($1 || ' minutes')::interval`,
     [s.health.noNewTenderMinutes, sourcesWith('quietAlarm')],
   );
@@ -85,7 +88,8 @@ async function watchdog() {
     const msg = `No new tender from ${src.name} for ${s.health.noNewTenderMinutes} minutes during working hours (last new: ${src.last_new_tender_at ? formatIST(src.last_new_tender_at) : 'never'})`;
     await tx(async (t) => {
       await t.query(
-        `insert into source_runs (source_id, check_type, status, ended_at, error) values ($1,'watchdog','failed',now(),$2)`,
+        `insert into source_runs (source_id, check_type, status, ended_at, error)
+          values ($1,'watchdog','failed',now(),$2)`,
         [src.id, msg],
       );
       await t.query(`update sources set last_error = $2, last_failure_at = now() where id = $1`, [src.id, msg]);
@@ -104,7 +108,8 @@ async function watchdog() {
 async function retestPausedSources() {
   const due = await q<{ id: string }>(
     db(),
-    `select id from sources where status = 'paused' and paused_reason like 'Auto:%' and coalesce(last_failure_at, now() - interval '1 hour') < now() - interval '15 minutes'`,
+    `select id from sources where status = 'paused' and paused_reason like 'Auto:%'
+      and coalesce(last_failure_at, now() - interval '1 hour') < now() - interval '15 minutes'`,
   );
   for (const s of due)
     await enqueue(null, JOBS.sourceCheck, { sourceId: s.id, checkType: 'manual' }, { singletonKey: `retest:${s.id}` });
@@ -115,7 +120,8 @@ async function reviewQueueAge() {
   const s = await getSettings();
   const items = await q<{ id: string; tender_id: string; created_at: Date; title: string }>(
     db(),
-    `select r.id, r.tender_id, r.created_at, t.title from review_items r join tenders t on t.id = r.tender_id where r.state = 'open' and r.created_at < now() - interval '1 hour' limit 50`,
+    `select r.id, r.tender_id, r.created_at, t.title from review_items r join tenders t on t.id = r.tender_id
+      where r.state = 'open' and r.created_at < now() - interval '1 hour' limit 50`,
   );
   const old = items.filter((i) => addWorkingHours(i.created_at, s.alerts.reviewQueueAlertHours).getTime() < Date.now());
   if (!old.length) return;
@@ -137,7 +143,8 @@ async function reviewQueueAge() {
 async function flushBurstSummaries() {
   const held = await q<{ id: string; recipient_id: string; tender_id: string; body: { text: string } }>(
     db(),
-    `select id, recipient_id, tender_id, body from messages where type = 'summary_item' and state = 'held' and created_at < now() - interval '2 minutes'`,
+    `select id, recipient_id, tender_id, body from messages where type = 'summary_item' and state = 'held'
+      and created_at < now() - interval '2 minutes'`,
   );
   if (!held.length) return;
   const byUser = new Map<string, typeof held>();
@@ -175,7 +182,8 @@ export async function sendDigest(slot: 'morning' | 'evening' | 'manual' = 'manua
   }>(
     db(),
     `select id, title, score, closing_at, eligibility, work_type from tenders
-      where closing_at > now() and team_status in ('new','reviewing') and not coalesce((flags->>'digested')::boolean, false)
+      where closing_at > now() and team_status in ('new','reviewing')
+        and not coalesce((flags->>'digested')::boolean, false)
         and (alert_level = 'digest' or (quiet_import and alert_level in ('instant','closing_soon')))
       order by score desc nulls last limit 50`,
   );
@@ -226,7 +234,8 @@ export async function recheckFollowed() {
   const due = await q<{ id: string; source_id: string; source_ref: string; closing_at: Date }>(
     db(),
     `select t.id, s.source_id, s.source_ref, t.closing_at from tenders t join tender_sightings s on s.tender_id = t.id
-      where t.team_status in ('interested','preparing','ready_for_approval','approved','submitted') and t.closing_at > now() - interval '1 day'
+      where t.team_status in ('interested','preparing','ready_for_approval','approved','submitted')
+        and t.closing_at > now() - interval '1 day'
         and (t.last_checked_at is null
           or (t.closing_at < now() + interval '48 hours' and t.last_checked_at < now() - ($1 || ' minutes')::interval)
           or t.last_checked_at < now() - ($2 || ' minutes')::interval)
@@ -260,12 +269,15 @@ export async function recheckFollowed() {
 export async function cleanup() {
   const raw = await db().query(`delete from raw_pages where fetched_at < now() - interval '90 days'`);
   const docs = await db().query(
-    `update documents d set storage_key = null, error = 'File deleted after 180 days (facts kept)' from tenders t where t.id = d.tender_id and t.team_status = 'skipped' and t.updated_at < now() - interval '180 days' and d.storage_key is not null`,
+    `update documents d set storage_key = null, error = 'File deleted after 180 days (facts kept)' from tenders t
+      where t.id = d.tender_id and t.team_status = 'skipped' and t.updated_at < now() - interval '180 days'
+      and d.storage_key is not null`,
   );
   // With FILE_STORE=db the bytes are in file_blobs: drop the ones no document points to any more. A day's
   // grace covers a document that is stored but whose row is not written yet.
   const blobs = await db().query(
-    `delete from file_blobs b where b.key like 'documents/%' and b.created_at < now() - interval '1 day' and not exists (select 1 from documents d where d.storage_key = b.key)`,
+    `delete from file_blobs b where b.key like 'documents/%' and b.created_at < now() - interval '1 day'
+      and not exists (select 1 from documents d where d.storage_key = b.key)`,
   );
   const sessions = await db().query(
     `delete from sessions where coalesce(revoked_at, expires_at) < now() - interval '30 days'`,
@@ -297,7 +309,8 @@ export async function queueDueFastChecks(demo: boolean): Promise<string[]> {
   const rows = await q<{ id: string; minutes: number; last: Date | null }>(
     db(),
     `select s.id, coalesce((s.check_intervals->>'fast')::int, 5) as minutes,
-            (select max(r.started_at) from source_runs r where r.source_id = s.id and r.status <> 'skipped' and r.check_type in ('fast','catchup','manual')) as last
+            (select max(r.started_at) from source_runs r where r.source_id = s.id and r.status <> 'skipped'
+              and r.check_type in ('fast','catchup','manual')) as last
        from sources s where s.status = 'active' and s.type = 'portal'`,
   );
   const queued: string[] = [];

@@ -172,7 +172,8 @@ export async function runSourceCheck(sourceId: string, checkType: CheckType, opt
       if (connector.listing === 'feed') {
         const prev = await one<{ row_refs: string[] | null; started_at: Date }>(
           pool,
-          `select row_refs, started_at from source_runs where source_id = $1 and status = 'succeeded' and row_refs is not null and id <> $2 order by started_at desc limit 1`,
+          `select row_refs, started_at from source_runs where source_id = $1 and status = 'succeeded'
+            and row_refs is not null and id <> $2 order by started_at desc limit 1`,
           [sourceId, run.id],
         );
         possibleGap = isPossibleGap(prev?.row_refs, totals.refs);
@@ -189,7 +190,8 @@ export async function runSourceCheck(sourceId: string, checkType: CheckType, opt
           possibleGap,
         ]);
         await c.query(
-          `update source_runs set status = 'succeeded', ended_at = now(), pages = $2, rows = $3, new_count = $4, changed_count = $5, rejected_count = $6, duration_ms = $7, portal_total = $8, warnings = $9 where id = $1`,
+          `update source_runs set status = 'succeeded', ended_at = now(), pages = $2, rows = $3, new_count = $4,
+            changed_count = $5, rejected_count = $6, duration_ms = $7, portal_total = $8, warnings = $9 where id = $1`,
           [
             run.id,
             totals.pages,
@@ -204,9 +206,11 @@ export async function runSourceCheck(sourceId: string, checkType: CheckType, opt
         );
         await c.query(
           `update sources set last_success_at = now(), consecutive_failures = 0, last_error = null,
-             last_portal_total = coalesce($2, last_portal_total), last_new_tender_at = case when $3 > 0 then now() else last_new_tender_at end,
+             last_portal_total = coalesce($2, last_portal_total), last_new_tender_at = case when $3 > 0 then now()
+               else last_new_tender_at end,
              status = case when status = 'paused' and paused_reason like 'Auto:%' then 'active' else status end,
-             paused_reason = case when status = 'paused' and paused_reason like 'Auto:%' then null else paused_reason end
+             paused_reason = case when status = 'paused' and paused_reason like 'Auto:%' then null
+               else paused_reason end
            where id = $1`,
           [sourceId, checkType === 'keyword' ? null : totals.portalTotal, totals.new],
         );
@@ -233,7 +237,8 @@ export async function runSourceCheck(sourceId: string, checkType: CheckType, opt
   if (!lock.ran) {
     // The previous run is still going: skip this one and log it.
     await pool.query(
-      `insert into source_runs (source_id, check_type, status, ended_at, error) values ($1,$2,'skipped',now(),'Previous run still in progress')`,
+      `insert into source_runs (source_id, check_type, status, ended_at, error)
+        values ($1,$2,'skipped',now(),'Previous run still in progress')`,
       [sourceId, checkType],
     );
     return { status: 'skipped' as const };
@@ -262,7 +267,8 @@ export async function checkClock(sourceId: string, page: RawPage, maxSeconds: nu
   if (!page.serverDate) return null;
   const driftSeconds = Math.round((page.fetchedAt.getTime() - page.serverDate.getTime()) / 1000);
   await db().query(
-    `insert into settings (key, value) values ('clock', jsonb_build_object('sourceId', $1::text, 'driftSeconds', $2::int, 'checkedAt', now()))
+    `insert into settings (key, value)
+      values ('clock', jsonb_build_object('sourceId', $1::text, 'driftSeconds', $2::int, 'checkedAt', now()))
      on conflict (key) do update set value = excluded.value, updated_at = now()`,
     [sourceId, driftSeconds],
   );
@@ -308,12 +314,14 @@ async function recordFailure(
   const settings = await getSettings();
   await tx(async (c) => {
     await c.query(
-      `update source_runs set status = 'failed', ended_at = now(), pages = $2, rows = $3, new_count = $4, changed_count = $5, rejected_count = $6, duration_ms = $7, error = $8 where id = $1`,
+      `update source_runs set status = 'failed', ended_at = now(), pages = $2, rows = $3, new_count = $4, changed_count
+        = $5, rejected_count = $6, duration_ms = $7, error = $8 where id = $1`,
       [runId, totals.pages, totals.rows, totals.new, totals.changed, totals.rejected, Date.now() - started, message],
     );
     const s = (await one<{ consecutive_failures: number }>(
       c,
-      `update sources set consecutive_failures = consecutive_failures + 1, last_failure_at = now(), last_error = $2 where id = $1 returning consecutive_failures`,
+      `update sources set consecutive_failures = consecutive_failures + 1, last_failure_at = now(), last_error = $2
+        where id = $1 returning consecutive_failures`,
       [source.id, message],
     ))!;
     // Captcha, login or 403: do not retry. Pause the connector and alert the admin (never bypass).
@@ -361,7 +369,8 @@ async function checkDisappeared(sourceId: string, runStartedAt: Date) {
   const missing = await q<{ tender_id: string; source_ref: string; url: string | null }>(
     db(),
     `select s.tender_id, s.source_ref, s.url from tender_sightings s join tenders t on t.id = s.tender_id
-      where s.source_id = $1 and s.last_seen_at < $2 and t.closing_at > now() and t.portal_status in ('open','upcoming') limit 50`,
+      where s.source_id = $1 and s.last_seen_at < $2 and t.closing_at > now() and t.portal_status in ('open','upcoming')
+        limit 50`,
     [sourceId, runStartedAt],
   );
   const connector = svc().sources[sourceId]!;

@@ -93,7 +93,8 @@ export class AuthController {
     if (!demoSignIn()) throw new DomainError('NOT_FOUND', 'Not found', 404);
     return q(
       db(),
-      `select id, name, email, role from users where active order by case role when 'admin' then 1 when 'reviewer' then 2 else 3 end, name`,
+      `select id, name, email, role from users where active order by case role when 'admin' then 1
+        when 'reviewer' then 2 else 3 end, name`,
     );
   }
 

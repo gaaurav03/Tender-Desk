@@ -129,7 +129,8 @@ export async function getSettings(c: Queryable = db()): Promise<Settings> {
 export async function setSetting(c: Queryable, key: keyof Settings, value: object, userId: string | null) {
   await c.query(
     `insert into settings (key, value, updated_by, updated_at) values ($1, $2, $3, now())
-     on conflict (key) do update set value = settings.value || excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
+     on conflict (key) do update set value = settings.value || excluded.value, updated_by = excluded.updated_by,
+       updated_at = now()`,
     [key, JSON.stringify(value), userId],
   );
 }

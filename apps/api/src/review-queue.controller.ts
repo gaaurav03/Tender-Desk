@@ -24,11 +24,15 @@ export class ReviewQueueController {
     const rows = await q<{ id: string; as_of: string; urgency: number; created_text: string }>(
       db(),
       `with page as (
-       select r.id, r.kind, r.detail, r.created_at, t.id as tender_id, t.title, t.buyer, t.tender_number, t.closing_at, t.closing_time_stated, t.work_type,
+       select r.id, r.kind, r.detail, r.created_at, t.id as tender_id, t.title, t.buyer, t.tender_number, t.closing_at,
+         t.closing_time_stated, t.work_type,
               t.work_type_confidence, t.value_paise, t.flags ->> 'listedTitle' as listed_title,
-              (select f.display from facts f where f.tender_id = t.id and f.field = 'scope_summary' and f.superseded_by is null) as scope,
-              (select json_build_object('workType', a.work_type, 'confidence', a.work_type_confidence, 'reasons', a.reasons) from assessments a where a.id = t.latest_assessment_id) as assessment,
-              (select json_build_object('id', o.id, 'title', o.title, 'tenderNumber', o.tender_number, 'buyer', o.buyer) from tenders o where o.id::text = r.detail ->> 'otherId') as other,
+              (select f.display from facts f where f.tender_id = t.id and f.field = 'scope_summary'
+                and f.superseded_by is null) as scope,
+              (select json_build_object('workType', a.work_type, 'confidence', a.work_type_confidence, 'reasons',
+                a.reasons) from assessments a where a.id = t.latest_assessment_id) as assessment,
+              (select json_build_object('id', o.id, 'title', o.title, 'tenderNumber', o.tender_number, 'buyer', o.buyer)
+                from tenders o where o.id::text = r.detail ->> 'otherId') as other,
               case when t.closing_at is not null and t.closing_at < coalesce($1::timestamptz, now()) + interval '3 days'
                    then 0 else 1 end as urgency,
               r.created_at::text as created_text, coalesce($1::timestamptz, now())::text as as_of

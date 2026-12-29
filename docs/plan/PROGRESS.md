@@ -4,6 +4,24 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 29 Dec 2026: Phase 4c, long lines (C-09)
+
+Branch `phase-4/long-lines`. Decision D-026.
+
+**Done**
+- SQL inside template literals is wrapped to 120 columns, broken before its keywords (35 files). Long comments are
+  rewrapped. `max-len` 120 is now a lint error for code and comments; strings and template literals are exempt.
+- reports.ts split into reports, targets and the recall sample first, since the wrapping took it past 500 lines.
+
+**Checked**
+- The wrapping script refuses a file whose content changes with whitespace collapsed; it breaks only outside quoted
+  SQL values and never on a line holding a `--` comment. No message or label text was touched.
+- Unit tests 172, integration tests 158, and the 62-check journey against the running app.
+
+**Next:** phase 5, tests and accuracy (T-01 to T-03).
+
+---
+
 ## 29 Dec 2026: Phase 4b, source registry and file size (C-09)
 
 Branch `phase-4/registry-and-size`. The spec is [phase-4-spec.md](phase-4-spec.md); the decision is D-025.
@@ -31,7 +49,7 @@ Branch `phase-4/registry-and-size`. The spec is [phase-4-spec.md](phase-4-spec.m
 **Open:** locally on Windows, a few runs of the test suites failed to start every file with "Vitest failed to find
 the runner", then passed unchanged on the next run (ten clean runs in a row after). Not seen in CI.
 
-**Next:** lines over 120 characters (SQL, class strings and comments), the rest of C-09. Then phase 5.
+**Next:** lines over 120 characters in SQL and comments, the rest of C-09 (phase 4c).
 
 ---
 
