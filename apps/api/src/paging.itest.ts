@@ -58,6 +58,22 @@ describe('C-08 search text is matched literally', () => {
     expect(r.body.items.map((x: { title: string }) => x.title)).toEqual([`${t} e_office rollout`]);
   });
 
+  it('C-08 a word found only inside a document still finds its tender', async () => {
+    const t = tag();
+    const [id] = await insertTenders([`Document search check ${t.slice(0, 4)}`]);
+    const doc = await q<{ id: string }>(
+      db(),
+      `insert into documents (tender_id, kind, file_name) values ($1, 'bid_document', 'bid.pdf') returning id`,
+      [id],
+    );
+    await db().query(`insert into document_pages (document_id, page, text) values ($1, 3, $2)`, [
+      doc[0]!.id,
+      `The vendor shall host the ${t} module on a government cloud.`,
+    ]);
+    const r = await list({ q: t });
+    expect(r.body.items.map((x: { id: string }) => x.id)).toEqual([id]);
+  });
+
   it('C-08 the state filter is an exact match, so % matches nothing', async () => {
     expect((await list({ state: '%' })).body.items).toHaveLength(0);
   });

@@ -60,9 +60,15 @@ export function buildWhere(f: ListQuery, user: Viewer) {
   if (f.q) {
     const like = p(likeContains(f.q)); // % and _ typed in the box match themselves (C-08)
     const ts = p(f.q);
-    where.push(`(t.search @@ plainto_tsquery('simple', ${ts}) or t.title ilike ${like} escape '\\' or t.buyer ilike ${like} escape '\\'
-      or t.tender_number ilike ${like} escape '\\'
-      or exists (select 1 from documents d join document_pages dp on dp.document_id = d.id where d.tender_id = t.id and dp.search @@ plainto_tsquery('simple', ${ts})))`);
+    // One lookup per index, joined with union: an OR across them, with the document pages in it, made PostgreSQL
+    // scan the whole table (18 ms over 5,000 tenders, 2.6 ms this way; see docs/plan/load-test-2026-12-29.md).
+    where.push(`t.id in (
+      select id from tenders where search @@ plainto_tsquery('simple', ${ts})
+      union select id from tenders where title ilike ${like} escape '\\'
+      union select id from tenders where buyer ilike ${like} escape '\\'
+      union select id from tenders where tender_number ilike ${like} escape '\\'
+      union select d.tender_id from documents d join document_pages dp on dp.document_id = d.id
+             where dp.search @@ plainto_tsquery('simple', ${ts}))`);
   }
   if (f.workType?.length) where.push(`t.work_type = any(${p(f.workType)})`);
   if (f.teamStatus?.length) where.push(`t.team_status = any(${p(f.teamStatus)})`);
