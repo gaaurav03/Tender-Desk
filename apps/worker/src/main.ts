@@ -135,7 +135,7 @@ class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
     if (slots > 0) {
       const crons = CRONS(env().DEMO_FAST_SCHEDULES);
       for (const c of crons) {
-        await b.createQueue(c.name, { name: c.name, retryLimit: 0 }).catch(() => undefined);
+        await b.createQueue(c.name, { retryLimit: 0 }).catch(() => undefined);
         await b.schedule(c.name, c.cron, {}, { tz: 'Asia/Kolkata' });
       }
       await this.runSlots(b, slots, crons);
@@ -166,7 +166,7 @@ class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
     }
     for (const c of CRONS(env().DEMO_FAST_SCHEDULES)) {
       try {
-        await b.createQueue(c.name, { name: c.name, retryLimit: 0 });
+        await b.createQueue(c.name, { retryLimit: 0 });
       } catch {
         /* exists */
       }

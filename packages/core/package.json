@@ -5,13 +5,13 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "dependencies": {
-    "pg-boss": "^10.1.5",
-    "zod": "^4.6.7",
-    "@tf/domain": "*",
-    "@tf/db": "*",
+    "@tf/config": "*",
     "@tf/connectors": "*",
+    "@tf/db": "*",
     "@tf/documents": "*",
+    "@tf/domain": "*",
     "@tf/messaging": "*",
-    "@tf/config": "*"
+    "pg-boss": "^11.1.2",
+    "zod": "^4.6.7"
   }
 }

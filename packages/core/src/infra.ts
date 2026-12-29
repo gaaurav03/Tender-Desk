@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import PgBoss from 'pg-boss';
 import { env, STARTER_GLOSSARY_HI, STARTER_RULES } from '@tf/config';
-import { connectionOptions, db, one, q, type Queryable } from '@tf/db';
+import { connectionOptions, db, one, q, QUEUE_SCHEMA, type Queryable } from '@tf/db';
 import type { CompanyProfileData, RulesConfig } from '@tf/domain';
 import { ClaudeReader, DeterministicReader, type AiReader } from '@tf/documents';
 import { GemSource, NicHomeSource, NprocureSource, PoliteClient, type TenderSource } from '@tf/connectors';
@@ -50,7 +50,7 @@ export function boss(role: 'worker' | 'api' | 'script' = 'api'): Promise<PgBoss>
     bossPromise = (async () => {
       const b = new PgBoss({
         ...connectionOptions(env()),
-        schema: 'pgboss',
+        schema: QUEUE_SCHEMA,
         application_name: `tender-finder-${role}`,
         supervise: role === 'worker',
         schedule: role === 'worker',
@@ -63,14 +63,14 @@ export function boss(role: 'worker' | 'api' | 'script' = 'api'): Promise<PgBoss>
         // bounds the delay a crash adds, so it follows each job's real length (documents: the PRD's
         // 5-minute limit) instead of one long default that would hold an alert back for 15 minutes.
         const opts = {
-          name,
           retryLimit: 5,
           retryDelay: 15,
           retryBackoff: true,
           expireInSeconds: JOB_EXPIRY_SECONDS[name] ?? 120,
         };
-        await b.createQueue(name, opts).catch(() => undefined); // no-op when it exists
-        await b.updateQueue(name, opts); // so an existing queue also gets the current settings
+        // Each call gets its own copy: createQueue adds a default policy to the object, which updateQueue refuses.
+        await b.createQueue(name, { ...opts }).catch(() => undefined); // no-op when it exists
+        await b.updateQueue(name, { ...opts }); // so an existing queue also gets the current settings
       }
       return b;
     })();
@@ -88,7 +88,7 @@ export async function recoverInterruptedJobs(): Promise<number> {
   const b = await boss('worker');
   const rows = await q<{ id: string; name: string }>(
     db(),
-    `select id, name from pgboss.job where state = 'active' and name = any($1::text[])`,
+    `select id, name from ${QUEUE_SCHEMA}.job where state = 'active' and name = any($1::text[])`,
     [Object.values(JOBS)],
   );
   const byName = new Map<string, string[]>();

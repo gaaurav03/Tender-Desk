@@ -153,3 +153,14 @@ Format: **context** (what forced a choice), **decision**, **consequences** (what
 - **Consequences:** Node 22's permission model does not cover the network. The reader makes no network calls, but
   code that took it over could. A bug in the permission model or in a native add-on (the canvas used for OCR) could
   also escape. A container or a separate machine is the next step if the tool reads documents at scale.
+
+### D-022: pg-boss 11 in its own schema; leases instead of advisory locks
+- **Context:** pg-boss 10 depends on cron-parser 4, which has a known issue and no fixed release (S-11). pg-boss 12
+  is ES modules only. pg-boss 11 cannot upgrade a version 10 schema in place. Separately, session advisory locks kept
+  a pool connection for a whole document read or portal check (C-01).
+- **Decision:** pg-boss 11 runs in a new schema, `pgboss_v11` (`QUEUE_SCHEMA` in `@tf/db`). On the first start after
+  the upgrade the queue is empty: schedules are created again on start, and the sweeper (C-05) queues again any tender
+  or document left mid-way. Runs that must not overlap hold a row in `job_leases`, renewed while they run.
+- **Consequences:** jobs waiting in the old queue at the moment of the deploy are not carried over. Every job is safe
+  to run twice and the sweeper finds stuck work, so the cost is a delay of a few minutes. The old `pgboss` schema is
+  dropped by a migration in phase 3b, once no version 10 process can be running.

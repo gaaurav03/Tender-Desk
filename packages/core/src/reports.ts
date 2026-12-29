@@ -1,4 +1,4 @@
-import { db, q, tx } from '@tf/db';
+import { db, q, QUEUE_SCHEMA, tx } from '@tf/db';
 import { reviewFeedback, type FeedbackItem, type FeedbackReview } from '@tf/domain';
 import { svc } from './infra';
 import { notifyAdmins } from './notify';
@@ -323,8 +323,8 @@ export async function targetsReport(days = 7): Promise<TargetsReport> {
       pool,
       `select (select count(*)::int from source_runs where status = 'failed' and started_at > now() - interval '24 hours') "runFailures24h",
             (select count(*)::int from source_runs where possible_gap and started_at > now() - interval '7 days') "possibleGaps7d",
-            (select extract(epoch from now() - min(created_on))::int from pgboss.job where state in ('created','retry') and start_after <= now()) "oldestQueuedJobSeconds",
-            (select count(*)::int from pgboss.job where state in ('created','retry') and start_after <= now()) "queuedJobs",
+            (select extract(epoch from now() - min(created_on))::int from ${QUEUE_SCHEMA}.job where state in ('created','retry') and start_after <= now()) "oldestQueuedJobSeconds",
+            (select count(*)::int from ${QUEUE_SCHEMA}.job where state in ('created','retry') and start_after <= now()) "queuedJobs",
             (select count(*)::int from review_items where state = 'open') "reviewQueueOpen",
             (select round(extract(epoch from now() - min(created_at)) / 3600, 1)::float from review_items where state = 'open') "oldestReviewItemHours",
             (select coalesce(sum(cost_paise), 0)::int from ai_calls where created_at > date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata') "aiCostTodayPaise",

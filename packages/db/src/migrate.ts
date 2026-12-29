@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { closeDb, db } from './index';
+import { closeDb, db, QUEUE_SCHEMA } from './index';
 
 /** Applies migrations/NNN_*.sql in order, each in its own transaction. `--reset` drops everything first (dev only). */
 async function main() {
@@ -10,11 +10,8 @@ async function main() {
     await pool.query('drop schema public cascade; create schema public;');
     // Keep the job queue's tables and schedules, so a worker that is running carries on through a
     // reset. Its jobs point at rows that no longer exist, so those go.
-    const boss = await pool.query<{ job: string | null; archive: string | null }>(
-      `select to_regclass('pgboss.job')::text as job, to_regclass('pgboss.archive')::text as archive`,
-    );
-    if (boss.rows[0]?.job) await pool.query('delete from pgboss.job');
-    if (boss.rows[0]?.archive) await pool.query('delete from pgboss.archive');
+    const boss = await pool.query<{ job: string | null }>(`select to_regclass('${QUEUE_SCHEMA}.job')::text as job`);
+    if (boss.rows[0]?.job) await pool.query(`delete from ${QUEUE_SCHEMA}.job`);
     console.log('Database reset');
   }
   await pool.query(

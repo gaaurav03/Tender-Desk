@@ -124,3 +124,9 @@ export async function closeDb() {
 export type { PoolClient } from 'pg';
 
 export { withLease } from './leases';
+
+/**
+ * The job queue's schema. pg-boss 11 cannot upgrade a version 10 schema in place, so it has its own (D-022).
+ * Queries that read the queue's tables use this name.
+ */
+export const QUEUE_SCHEMA = 'pgboss_v11';
