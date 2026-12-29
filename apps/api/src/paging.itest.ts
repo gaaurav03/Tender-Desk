@@ -160,7 +160,8 @@ describe('C-08 cursor paging is stable', () => {
 describe('C-08 the other lists page too', () => {
   it('C-08 the audit log pages from newest to oldest', async () => {
     await db().query(
-      `insert into audit_log (action, record_type, record_id) values ('test.paging', 'test', '1'), ('test.paging', 'test', '2')`,
+      `insert into audit_log (action, record_type, record_id)
+        values ('test.paging', 'test', '1'), ('test.paging', 'test', '2')`,
     );
     const first = await admin.agent.get('/audit').query({ limit: 2 });
     expect(first.body.items).toHaveLength(2);

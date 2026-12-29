@@ -56,7 +56,8 @@ export async function assessTender(tenderId: string, opts: { preliminary?: boole
     if (!t || t.pipeline_stage === 'rejected' || t.is_reverse_auction) return null;
     const pendingDocs = (await one<{ n: number }>(
       c,
-      `select count(*)::int as n from documents where tender_id = $1 and read_status in ('pending','downloading','reading')`,
+      `select count(*)::int as n from documents where tender_id = $1
+        and read_status in ('pending','downloading','reading')`,
       [tenderId],
     ))!.n;
     if (pendingDocs && !opts.preliminary) return null; // the last document to finish triggers the assessment
@@ -167,7 +168,9 @@ export async function assessTender(tenderId: string, opts: { preliminary?: boole
     const level = decision.status === 'review' ? 'dashboard' : alert.level;
     const a = (await one<{ id: string }>(
       c,
-      `insert into assessments (tender_id, tender_version, profile_version, rules_version, work_type, work_type_confidence, work_type_status, classification, eligibility, score_parts, total, points_before_time_left, alert_level, reasons, unknowns)
+      `insert into assessments (tender_id, tender_version, profile_version, rules_version, work_type,
+        work_type_confidence, work_type_status, classification, eligibility, score_parts, total,
+        points_before_time_left, alert_level, reasons, unknowns)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) returning id`,
       [
         t.id,
@@ -203,7 +206,8 @@ export async function assessTender(tenderId: string, opts: { preliminary?: boole
       ],
     ))!;
     await c.query(
-      `update tenders set latest_assessment_id = $2, score = $3, alert_level = $4, eligibility = $5, work_type = $6, work_type_confidence = $7,
+      `update tenders set latest_assessment_id = $2, score = $3, alert_level = $4, eligibility = $5, work_type = $6,
+        work_type_confidence = $7,
          pipeline_stage = case when $8 then pipeline_stage else $9 end where id = $1`,
       [
         t.id,
@@ -225,7 +229,8 @@ export async function assessTender(tenderId: string, opts: { preliminary?: boole
       });
     } else {
       await c.query(
-        `update review_items set state = 'resolved', resolution = 'classified', resolved_at = now() where tender_id = $1 and kind = 'unsure_work_type' and state = 'open'`,
+        `update review_items set state = 'resolved', resolution = 'classified', resolved_at = now() where tender_id = $1
+          and kind = 'unsure_work_type' and state = 'open'`,
         [t.id],
       );
       await suggestDuplicates(c, t);
@@ -244,7 +249,8 @@ export async function assessTender(tenderId: string, opts: { preliminary?: boole
   });
 }
 
-/** Rule 3: similar title, same buyer, closing within 3 days and value within 2% is suggested to a reviewer, never joined. */
+/** Rule 3: similar title, same buyer, closing within 3 days and value within 2% is suggested to a reviewer, never
+ * joined. */
 async function suggestDuplicates(c: Queryable, t: TenderRow) {
   if (t.value_paise === null) return;
   const cands = await q<{
@@ -257,7 +263,8 @@ async function suggestDuplicates(c: Queryable, t: TenderRow) {
     source_id: string;
   }>(
     c,
-    `select t.id, t.tender_number, t.buyer, t.title, t.closing_at, t.value_paise, (select source_id from tender_sightings where tender_id = t.id limit 1) as source_id
+    `select t.id, t.tender_number, t.buyer, t.title, t.closing_at, t.value_paise, (select source_id
+      from tender_sightings where tender_id = t.id limit 1) as source_id
        from tenders t where t.id <> $1 and t.buyer_norm = $2 and similarity(t.title, $3) > 0.3 limit 10`,
     [
       t.id,
@@ -293,7 +300,8 @@ async function suggestDuplicates(c: Queryable, t: TenderRow) {
   }
 }
 
-/** Checklist from the tender's required documents, plus the company's standing documents with expiry. Never deletes people's work. */
+/** Checklist from the tender's required documents, plus the company's standing documents with expiry. Never deletes
+ * people's work. */
 export async function buildChecklist(
   c: Queryable,
   tenderId: string,
@@ -303,7 +311,8 @@ export async function buildChecklist(
   const required = facts.get('documents_required');
   const factRow = await one<{ id: string; page: number | null; document_id: string | null }>(
     c,
-    `select id, page, document_id from facts where tender_id = $1 and field = 'documents_required' and superseded_by is null`,
+    `select id, page, document_id from facts where tender_id = $1 and field = 'documents_required'
+      and superseded_by is null`,
     [tenderId],
   );
   const items = [
@@ -331,7 +340,8 @@ export async function buildChecklist(
   for (const it of items) {
     if (existing.some((e) => e.title.toLowerCase() === it.title.toLowerCase())) continue;
     await c.query(
-      `insert into checklist_items (tender_id, title, origin, source_fact_id, source_page, source_document_id, required, expires_on, sort) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      `insert into checklist_items (tender_id, title, origin, source_fact_id, source_page, source_document_id, required,
+        expires_on, sort) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
       [
         tenderId,
         it.title,
@@ -354,7 +364,8 @@ export async function buildChecklist(
   }
 }
 
-/** alert.deadline: documents still being read after 5 minutes → alert from the listing with "Documents still being read". */
+/** alert.deadline: documents still being read after 5 minutes → alert from the listing with "Documents still being
+ * read". */
 export async function alertDeadline(tenderId: string) {
   const t = await getTender(db(), tenderId);
   if (!t || t.pipeline_stage !== 'documents') return;

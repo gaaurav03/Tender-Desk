@@ -56,7 +56,8 @@ export async function changeTeamStatus(actor: Actor | 'system', ch: StatusChange
     if (ch.expectedVersion !== undefined && ch.expectedVersion !== t.version) {
       const latest = await one<{ to_status: string; name: string | null; created_at: Date }>(
         c,
-        `select d.to_status, u.name, d.created_at from decisions d left join users u on u.id = d.user_id where d.tender_id = $1 order by d.created_at desc limit 1`,
+        `select d.to_status, u.name, d.created_at from decisions d left join users u on u.id = d.user_id
+          where d.tender_id = $1 order by d.created_at desc limit 1`,
         [t.id],
       );
       throw new DomainError('VERSION_CONFLICT', 'This tender changed since you opened it', 409, {
@@ -123,7 +124,8 @@ async function ensureChecklist(c: Queryable, tenderId: string) {
   const profile = await currentProfile(c);
   for (const [i, d] of profile.data.standingDocuments.entries()) {
     await c.query(
-      `insert into checklist_items (tender_id, title, origin, required, expires_on, sort) values ($1,$2,'standing',true,$3,$4)`,
+      `insert into checklist_items (tender_id, title, origin, required, expires_on, sort)
+        values ($1,$2,'standing',true,$3,$4)`,
       [tenderId, d.title, d.expiresOn, i],
     );
   }
@@ -226,7 +228,8 @@ export async function correctFact(
         [tenderId],
       );
     await c.query(
-      `update review_items set state = 'resolved', resolution = $3, resolved_by = $2, resolved_at = now() where tender_id = $1 and state = 'open' and (kind = 'conflict' or (kind = 'unsure_work_type' and $4))`,
+      `update review_items set state = 'resolved', resolution = $3, resolved_by = $2, resolved_at = now()
+        where tender_id = $1 and state = 'open' and (kind = 'conflict' or (kind = 'unsure_work_type' and $4))`,
       [tenderId, actor.id, `Corrected ${field}`, field === 'work_type'],
     );
     await enqueue(c, JOBS.assess, { tenderId }, { singletonKey: `assess:${tenderId}` });
@@ -282,7 +285,8 @@ export async function sendManualReminder(
     for (const u of targets) {
       const recent = await one(
         c,
-        `select 1 from messages where tender_id = $1 and recipient_id = $2 and type = 'manual_reminder' and created_at > now() - ($3 || ' hours')::interval`,
+        `select 1 from messages where tender_id = $1 and recipient_id = $2 and type = 'manual_reminder'
+          and created_at > now() - ($3 || ' hours')::interval`,
         [tenderId, u.id, s.alerts.manualReminderHours],
       );
       if (recent) {
@@ -336,7 +340,8 @@ export async function processDueReminders() {
       tender_version: number;
     }>(
       c,
-      `select * from reminders where state = 'pending' and due_at <= now() order by due_at limit 100 for update skip locked`,
+      `select * from reminders where state = 'pending' and due_at <= now() order by due_at
+        limit 100 for update skip locked`,
     );
     for (const r of due) {
       const t = (await getTender(c, r.tender_id))!;
@@ -398,7 +403,8 @@ export async function processDueReminders() {
 export async function markClosed() {
   const rows = await q<{ id: string; team_status: TeamStatus }>(
     db(),
-    `select id, team_status from tenders where closing_at < now() and portal_status in ('open','upcoming','unknown') limit 200`,
+    `select id, team_status from tenders where closing_at < now() and portal_status in ('open','upcoming','unknown')
+      limit 200`,
   );
   for (const r of rows) {
     await tx(async (c) => {
@@ -406,7 +412,8 @@ export async function markClosed() {
       if (['new', 'reviewing', 'interested', 'preparing', 'ready_for_approval', 'approved'].includes(r.team_status)) {
         await c.query(`update tenders set team_status = 'missed', version = version + 1 where id = $1`, [r.id]);
         await c.query(
-          `insert into decisions (tender_id, from_status, to_status, reason, channel) values ($1,$2,'missed','Closing time passed','system')`,
+          `insert into decisions (tender_id, from_status, to_status, reason, channel)
+            values ($1,$2,'missed','Closing time passed','system')`,
           [r.id, r.team_status],
         );
         const v = (await one<{ version: number }>(c, 'select version from tenders where id = $1', [r.id]))!.version;
@@ -433,12 +440,14 @@ export async function deactivateUser(actor: Actor, userId: string) {
     await c.query('update users set active = false where id = $1', [userId]);
     // Their sessions end now, not when the cookie expires.
     await c.query(
-      `update sessions set revoked_at = now(), revoked_reason = 'user_removed' where user_id = $1 and revoked_at is null`,
+      `update sessions set revoked_at = now(), revoked_reason = 'user_removed' where user_id = $1
+        and revoked_at is null`,
       [userId],
     );
     const open = await q<{ id: string; title: string }>(
       c,
-      `select id, title from tenders where assignee_id = $1 and team_status not in ('submitted','won','lost','skipped','missed')`,
+      `select id, title from tenders where assignee_id = $1
+        and team_status not in ('submitted','won','lost','skipped','missed')`,
       [userId],
     );
     for (const t of open) await applyTenderChanges(c, t.id, { assignee_id: null }, 'assignee_deactivated', actor.id);

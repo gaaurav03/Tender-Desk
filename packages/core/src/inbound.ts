@@ -21,7 +21,8 @@ export async function acceptWebhook(body: unknown): Promise<number> {
     }
     const row = await one<{ id: number }>(
       db(),
-      `insert into inbound_messages (provider_message_id, sender, content) values ($1,$2,$3) on conflict (provider_message_id) do nothing returning id`,
+      `insert into inbound_messages (provider_message_id, sender, content) values ($1,$2,$3)
+        on conflict (provider_message_id) do nothing returning id`,
       [e.providerMessageId, e.from, JSON.stringify(e)],
     );
     if (row) {
@@ -43,7 +44,8 @@ async function applyStatus(e: Extract<InboundEvent, { kind: 'status' }>) {
   if (!m) return;
   if (target !== 'failed' && ORDER.indexOf(target) <= ORDER.indexOf(m.state)) return;
   await db().query(
-    `update messages set state = $2, delivered_at = case when $2 in ('delivered','read') then coalesce(delivered_at, $3) else delivered_at end, error = $4 where id = $1`,
+    `update messages set state = $2, delivered_at = case when $2 in ('delivered','read') then coalesce(delivered_at, $3)
+      else delivered_at end, error = $4 where id = $1`,
     [m.id, target, e.at, e.error],
   );
 }
@@ -109,7 +111,9 @@ export async function handleInbound(inboundId: number) {
     // Free text YES with no tender attached: use the one alert from the last 24 hours, else ask which.
     const recent = await q<{ tender_id: string; title: string }>(
       c,
-      `select distinct on (m.tender_id) m.tender_id, t.title from messages m join tenders t on t.id = m.tender_id where m.recipient_id = $1 and m.type in ('new_tender','alert_update') and m.created_at > now() - interval '24 hours' order by m.tender_id, m.created_at desc`,
+      `select distinct on (m.tender_id) m.tender_id, t.title from messages m join tenders t on t.id = m.tender_id
+        where m.recipient_id = $1 and m.type in ('new_tender','alert_update')
+        and m.created_at > now() - interval '24 hours' order by m.tender_id, m.created_at desc`,
       [user.id],
     );
     if (recent.length === 1) action = { kind: 'int', tenderId: recent[0]!.tender_id };
@@ -133,7 +137,8 @@ export async function handleInbound(inboundId: number) {
     const s = await getSettings(c);
     const recentHelp = await one(
       c,
-      `select 1 from messages where recipient_id = $1 and type = 'reply' and body->'meta'->>'help' = 'true' and created_at > now() - ($2 || ' hours')::interval`,
+      `select 1 from messages where recipient_id = $1 and type = 'reply' and body->'meta'->>'help' = 'true'
+        and created_at > now() - ($2 || ' hours')::interval`,
       [user.id, s.alerts.helpEveryHours],
     );
     if (!recentHelp) {
@@ -168,7 +173,8 @@ export async function handleInbound(inboundId: number) {
   const alreadyDecided = async () => {
     const d = await one<{ to_status: TeamStatus; name: string | null; created_at: Date }>(
       c,
-      `select d.to_status, u.name, d.created_at from decisions d left join users u on u.id = d.user_id where d.tender_id = $1 order by d.created_at desc limit 1`,
+      `select d.to_status, u.name, d.created_at from decisions d left join users u on u.id = d.user_id
+        where d.tender_id = $1 order by d.created_at desc limit 1`,
       [tender.id],
     );
     return d

@@ -55,7 +55,8 @@ const docState = (id: string) =>
 const queued = async (name: string, key: string) =>
   (await one<{ n: number }>(
     db(),
-    `select count(*)::int n from ${QUEUE_SCHEMA}.job where name = $1 and singleton_key = $2 and state in ('created', 'retry')`,
+    `select count(*)::int n from ${QUEUE_SCHEMA}.job where name = $1 and singleton_key = $2
+      and state in ('created', 'retry')`,
     [name, key],
   ))!.n;
 

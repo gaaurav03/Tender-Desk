@@ -42,7 +42,8 @@ const share = (part: number, whole: number) => (whole ? part / whole : null);
 /**
  * The PRD's targets, measured the way §1 says they are measured, plus the §12 monitoring list.
  * Discovery and alert delays count only tenders found by a normal check: a first import or a catch-up
- * finds tenders published before the system was looking (flags.foundInImport), so their delay says nothing about the checks.
+ * finds tenders published before the system was looking (flags.foundInImport), so their delay says nothing about the
+ * checks.
  */
 export async function targetsReport(days = 7): Promise<TargetsReport> {
   const pool = db();
@@ -66,8 +67,10 @@ export async function targetsReport(days = 7): Promise<TargetsReport> {
   // First seen to the first WhatsApp alert the provider accepted. Alerts held for quiet hours are counted apart.
   const alerts = await q<{ delay: number; held: boolean }>(
     pool,
-    `select extract(epoch from min(m.sent_at) - t.first_seen_at)::float delay, bool_or(m.not_before > m.created_at + interval '1 minute') held
-       from tenders t join messages m on m.tender_id = t.id and m.type = 'new_tender' and m.channel = 'whatsapp' and m.sent_at is not null
+    `select extract(epoch from min(m.sent_at) - t.first_seen_at)::float delay, bool_or(m.not_before > m.created_at +
+      interval '1 minute') held
+       from tenders t join messages m on m.tender_id = t.id and m.type = 'new_tender' and m.channel = 'whatsapp'
+         and m.sent_at is not null
       where t.first_seen_at > ${since} and t.flags->>'foundInImport' is null group by t.id`,
     [days],
   );
@@ -81,7 +84,8 @@ export async function targetsReport(days = 7): Promise<TargetsReport> {
     await q<{ alerts: number; marked: number; relevant: number }>(
       pool,
       `select count(*)::int alerts, count(f.relevant)::int marked, count(*) filter (where f.relevant)::int relevant
-       from tenders t left join lateral (select relevant from feedback where tender_id = t.id order by created_at desc limit 1) f on true
+       from tenders t left join lateral (select relevant from feedback where tender_id = t.id order by created_at desc
+         limit 1) f on true
       where t.alert_level = 'instant' and t.first_seen_at > now() - interval '30 days'`,
     )
   )[0]!;
@@ -89,15 +93,18 @@ export async function targetsReport(days = 7): Promise<TargetsReport> {
   const closed = (
     await q<{ id: number; closed_at: Date; relevant: number; caught: number }>(
       pool,
-      `select s.id, s.closed_at, count(*) filter (where i.label)::int relevant, count(*) filter (where i.label and i.system_verdict <> 'rejected')::int caught
-       from recall_samples s join recall_sample_items i on i.sample_id = s.id where s.closed_at is not null group by s.id order by s.closed_at desc limit 1`,
+      `select s.id, s.closed_at, count(*) filter (where i.label)::int relevant, count(*) filter (where i.label
+        and i.system_verdict <> 'rejected')::int caught
+       from recall_samples s join recall_sample_items i on i.sample_id = s.id where s.closed_at is not null
+         group by s.id order by s.closed_at desc limit 1`,
     )
   )[0];
   const open =
     (
       await q<{ id: number; labelled: number; total: number }>(
         pool,
-        `select s.id, count(i.label)::int labelled, count(*)::int total from recall_samples s join recall_sample_items i on i.sample_id = s.id
+        `select s.id, count(i.label)::int labelled, count(*)::int total from recall_samples s
+          join recall_sample_items i on i.sample_id = s.id
       where s.closed_at is null group by s.id order by s.id desc limit 1`,
       )
     )[0] ?? null;
@@ -105,21 +112,26 @@ export async function targetsReport(days = 7): Promise<TargetsReport> {
   const dates = (
     await q<{ corrected: number; conflicts: number; outdated: number }>(
       pool,
-      `select (select count(*)::int from facts where field = 'closing_at' and method = 'person' and created_at > now() - interval '30 days') corrected,
+      `select (select count(*)::int from facts where field = 'closing_at' and method = 'person'
+        and created_at > now() - interval '30 days') corrected,
             (select count(*)::int from tenders where closing_conflict and closing_at > now()) conflicts,
             -- A reminder must be checked against the current date just before sending (PRD §9): none may go out for an older version.
-            (select count(*)::int from reminders r join tender_versions v on v.tender_id = r.tender_id and v.version > r.tender_version
+            (select count(*)::int from reminders r join tender_versions v on v.tender_id = r.tender_id
+              and v.version > r.tender_version
               where r.state = 'sent' and r.handled_at > v.seen_at and v.changes::text like '%closing_at%') outdated`,
     )
   )[0]!;
 
-  // Zero silent failures: an active source with no success for 30 minutes (or two of its own intervals) must have raised an alarm.
+  // Zero silent failures: an active source with no success for 30 minutes (or two of its own intervals) must have
+  // raised an alarm.
   const silent = await q<{ name: string }>(
     pool,
     `select s.name from sources s
       where s.status = 'active' and s.type = 'portal' and s.last_success_at is not null
-        and s.last_success_at < now() - greatest(interval '30 minutes', (coalesce((s.check_intervals->>'fast')::int, 5) * 2 || ' minutes')::interval)
-        and not exists (select 1 from messages m where m.type in ('source_failure') and m.created_at > s.last_success_at and m.body::text like '%' || s.name || '%')`,
+        and s.last_success_at < now() - greatest(interval '30 minutes', (coalesce((s.check_intervals->>'fast')::int,
+          5) * 2 || ' minutes')::interval)
+        and not exists (select 1 from messages m where m.type in ('source_failure') and m.created_at > s.last_success_at
+          and m.body::text like '%' || s.name || '%')`,
   );
   const alarms = (
     await q<{ n: number }>(
@@ -132,15 +144,24 @@ export async function targetsReport(days = 7): Promise<TargetsReport> {
   const ops = (
     await q<TargetsReport['operations']>(
       pool,
-      `select (select count(*)::int from source_runs where status = 'failed' and started_at > now() - interval '24 hours') "runFailures24h",
-            (select count(*)::int from source_runs where possible_gap and started_at > now() - interval '7 days') "possibleGaps7d",
-            (select extract(epoch from now() - min(created_on))::int from ${QUEUE_SCHEMA}.job where state in ('created','retry') and start_after <= now()) "oldestQueuedJobSeconds",
-            (select count(*)::int from ${QUEUE_SCHEMA}.job where state in ('created','retry') and start_after <= now()) "queuedJobs",
+      `select (select count(*)::int from source_runs where status = 'failed'
+        and started_at > now() - interval '24 hours') "runFailures24h",
+            (select count(*)::int from source_runs where possible_gap
+              and started_at > now() - interval '7 days') "possibleGaps7d",
+            (select extract(epoch from now() - min(created_on))::int from ${QUEUE_SCHEMA}.job
+              where state in ('created','retry') and start_after <= now()) "oldestQueuedJobSeconds",
+            (select count(*)::int from ${QUEUE_SCHEMA}.job where state in ('created','retry')
+              and start_after <= now()) "queuedJobs",
             (select count(*)::int from review_items where state = 'open') "reviewQueueOpen",
-            (select round(extract(epoch from now() - min(created_at)) / 3600, 1)::float from review_items where state = 'open') "oldestReviewItemHours",
-            (select coalesce(sum(cost_paise), 0)::int from ai_calls where created_at > date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata') "aiCostTodayPaise",
-            (select coalesce(sum(cost_paise), 0)::int from ai_calls where created_at > now() - interval '7 days') "aiCost7dPaise",
-            (select count(*)::int from messages where state in ('failed','uncertain') and created_at > now() - interval '24 hours') "messageFailures24h"`,
+            (select round(extract(epoch from now() - min(created_at)) / 3600, 1)::float from review_items
+              where state = 'open') "oldestReviewItemHours",
+            (select coalesce(sum(cost_paise), 0)::int from ai_calls
+              where created_at > date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata')
+              "aiCostTodayPaise",
+            (select coalesce(sum(cost_paise), 0)::int from ai_calls
+              where created_at > now() - interval '7 days') "aiCost7dPaise",
+            (select count(*)::int from messages where state in ('failed','uncertain')
+              and created_at > now() - interval '24 hours') "messageFailures24h"`,
     )
   )[0]!;
 

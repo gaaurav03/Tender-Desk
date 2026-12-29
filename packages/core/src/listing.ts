@@ -67,7 +67,8 @@ export async function saveListing(
     // Rule 2: same official number and same buyer on another source joins automatically. Never on number alone (EC-13).
     const existing = await one<{ id: string }>(
       c,
-      `select t.id from tenders t where t.tender_number_norm = $1 and t.buyer_norm = $2 and not exists (select 1 from tender_sightings s where s.tender_id = t.id and s.source_id = $3) limit 1`,
+      `select t.id from tenders t where t.tender_number_norm = $1 and t.buyer_norm = $2 and not exists (select 1
+        from tender_sightings s where s.tender_id = t.id and s.source_id = $3) limit 1`,
       [numberNorm, buyerNorm, sourceId],
     );
     if (existing) {
@@ -92,8 +93,10 @@ export async function saveListing(
     const quiet = opts.quiet && !(l.closingAt.getTime() - now.getTime() < instantDays * DAY);
     const t = (await one<{ id: string }>(
       c,
-      `insert into tenders (tender_number, tender_number_norm, title, buyer, buyer_norm, department, state, bid_type, start_at, published_at, closing_at, closing_time_stated,
-         portal_status, is_reverse_auction, is_limited, parent_tender_id, relation, portal_url, quiet_import, flags, pipeline_stage)
+      `insert into tenders (tender_number, tender_number_norm, title, buyer, buyer_norm, department, state, bid_type,
+        start_at, published_at, closing_at, closing_time_stated,
+         portal_status, is_reverse_auction, is_limited, parent_tender_id, relation, portal_url, quiet_import, flags,
+           pipeline_stage)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) returning id`,
       [
         l.tenderNumber,
@@ -139,7 +142,8 @@ export async function saveListing(
     if (l.listedValue) await saveListedValue(c, t.id, sourceId, l);
     if (l.isReverseAuction) {
       await c.query(
-        `update tenders set alert_level = 'dashboard', work_type = (select work_type from tenders where id = $2) where id = $1`,
+        `update tenders set alert_level = 'dashboard', work_type = (select work_type from tenders where id = $2)
+          where id = $1`,
         [t.id, parent?.id ?? null],
       );
       // Notify only if the team submitted the original bid.
@@ -226,7 +230,8 @@ export async function upsertSimpleFact(
   if (cur && sameValue(cur.value, f.value) && f.method !== 'person') return cur.id;
   const id = (await one<{ id: string }>(c, 'select gen_random_uuid() as id'))!.id;
   await c.query(
-    `insert into facts (id, tender_id, document_id, field, value, display, raw_text, page, quote, confidence, method, certainty, source_rank, superseded_by, corrected_by, correction_reason, flags)
+    `insert into facts (id, tender_id, document_id, field, value, display, raw_text, page, quote, confidence, method,
+      certainty, source_rank, superseded_by, corrected_by, correction_reason, flags)
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$1,$14,$15,$16)`,
     [
       id,

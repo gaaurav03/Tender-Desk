@@ -94,7 +94,8 @@ export async function applyTenderChanges(
   const bump = changed.length > 0;
   const updated = (await one<TenderRow>(
     c,
-    `update tenders set ${sets.join(', ')}${bump ? ', version = version + 1' : ''}, updated_at = now() where id = $1 returning *`,
+    `update tenders set ${sets.join(', ')}${bump ? ', version = version + 1' : ''}, updated_at = now() where id = $1
+      returning *`,
     [tenderId, ...vals],
   ))!;
   if (bump) {
@@ -138,7 +139,8 @@ async function onClosingChanged(c: Queryable, before: TenderRow, after: TenderRo
   if (after.team_status === 'missed' && after.closing_at.getTime() > now.getTime()) {
     await c.query(`update tenders set team_status = 'reviewing', version = version + 1 where id = $1`, [after.id]);
     await c.query(
-      `insert into decisions (tender_id, from_status, to_status, reason, channel) values ($1,'missed','reviewing',$2,'system')`,
+      `insert into decisions (tender_id, from_status, to_status, reason, channel)
+        values ($1,'missed','reviewing',$2,'system')`,
       [after.id, 'Closing date extended'],
     );
     await c.query(
@@ -150,7 +152,8 @@ async function onClosingChanged(c: Queryable, before: TenderRow, after: TenderRo
   if (after.team_status === 'skipped') {
     const skipper = await one<UserRow>(
       c,
-      `select u.* from decisions d join users u on u.id = d.user_id where d.tender_id = $1 and d.to_status = 'skipped' order by d.created_at desc limit 1`,
+      `select u.* from decisions d join users u on u.id = d.user_id where d.tender_id = $1 and d.to_status = 'skipped'
+        order by d.created_at desc limit 1`,
       [after.id],
     );
     recipients = skipper ? [skipper] : [];
@@ -204,7 +207,8 @@ async function onClosingChanged(c: Queryable, before: TenderRow, after: TenderRo
 
 async function onCancelled(c: Queryable, t: TenderRow) {
   await c.query(
-    `update reminders set state = 'cancelled', handled_at = now(), note = 'tender cancelled' where tender_id = $1 and state = 'pending'`,
+    `update reminders set state = 'cancelled', handled_at = now(), note = 'tender cancelled' where tender_id = $1
+      and state = 'pending'`,
     [t.id],
   );
   const text = composeReminder({
@@ -241,19 +245,23 @@ export async function replanReminders(c: Queryable, t: TenderRow) {
       })
     : [];
   await c.query(
-    `update reminders set state = 'cancelled', handled_at = now(), note = coalesce(note, 'replanned') where tender_id = $1 and state = 'pending' and type <> 'no_decision'`,
+    `update reminders set state = 'cancelled', handled_at = now(), note = coalesce(note, 'replanned')
+      where tender_id = $1 and state = 'pending' and type <> 'no_decision'`,
     [t.id],
   );
   for (const r of plan) {
     await c.query(
       `insert into reminders (tender_id, type, due_at, tender_version, audience, note) values ($1,$2,$3,$4,$5,$6)
-       on conflict (tender_id, type, due_at) do update set state = case when reminders.state = 'cancelled' then 'pending' else reminders.state end, tender_version = excluded.tender_version`,
+       on conflict (tender_id, type, due_at) do update set state = case
+         when reminders.state = 'cancelled' then 'pending'
+         else reminders.state end, tender_version = excluded.tender_version`,
       [t.id, r.type, r.dueAt, t.version, r.audience, t.closing_at?.toISOString() ?? null],
     );
   }
   if (!['new', 'reviewing'].includes(t.team_status)) {
     await c.query(
-      `update reminders set state = 'cancelled', handled_at = now() where tender_id = $1 and state = 'pending' and type = 'no_decision'`,
+      `update reminders set state = 'cancelled', handled_at = now() where tender_id = $1 and state = 'pending'
+        and type = 'no_decision'`,
       [t.id],
     );
   }
@@ -261,7 +269,8 @@ export async function replanReminders(c: Queryable, t: TenderRow) {
 
 export async function scheduleNoDecision(c: Queryable, t: TenderRow, from: Date) {
   await c.query(
-    `insert into reminders (tender_id, type, due_at, tender_version, audience) values ($1,'no_decision',$2,$3,'reviewers') on conflict do nothing`,
+    `insert into reminders (tender_id, type, due_at, tender_version, audience)
+      values ($1,'no_decision',$2,$3,'reviewers') on conflict do nothing`,
     [t.id, addWorkingHours(from, 4), t.version],
   );
 }

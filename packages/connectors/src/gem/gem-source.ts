@@ -45,7 +45,8 @@ export class GemSource implements TenderSource {
     private http: PoliteClient,
   ) {}
 
-  /** PRD §5: the fast check reads service bids newest first with no keyword; keyword checks catch products, custom and BOQ bids. */
+  /** PRD §5: the fast check reads service bids newest first with no keyword; keyword checks catch products, custom and
+   * BOQ bids. */
   planRequests(checkType: CheckType, searchTerms: string[]): PageRequest[] {
     const service: PageRequest = { checkType, page: 1, bidType: 'service' };
     if (checkType === 'fast' || checkType === 'manual') return [service];

@@ -129,9 +129,11 @@ export async function enqueue(c: Queryable | null, name: JobName, data: object, 
 export async function aiSpentTodayPaise(c: Queryable = db()): Promise<number> {
   const r = await one<{ paise: string | number }>(
     c,
-    `select coalesce(sum(case when state = 'done' then cost_paise else greatest(cost_paise, reserved_paise) end), 0)::bigint
+    `select coalesce(sum(case when state = 'done' then cost_paise
+      else greatest(cost_paise, reserved_paise) end), 0)::bigint
        as paise
-     from ai_calls where created_at >= date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'`,
+     from ai_calls where created_at >= date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone
+       'Asia/Kolkata'`,
   );
   return Number(r?.paise ?? 0);
 }

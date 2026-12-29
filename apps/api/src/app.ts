@@ -68,7 +68,8 @@ export async function createApp(opts: { logger?: LogLevel[] | false; rateLimits?
     const reply = res as { status: (n: number) => { json: (b: unknown) => void } };
     try {
       const r = await db().query<{ age: number | null }>(
-        `select extract(epoch from now() - (value->>'worker')::timestamptz)::int as age from settings where key = 'heartbeat'`,
+        `select extract(epoch from now() - (value->>'worker')::timestamptz)::int as age from settings
+          where key = 'heartbeat'`,
       );
       const age = r.rows[0]?.age ?? null; // null: a fresh install whose worker has not started yet
       const workerOk = age === null || age < 300;

@@ -15,7 +15,8 @@ export async function createRecallSample(userId: string, size = 200) {
     const s = (
       await q<{ id: number }>(
         c,
-        `insert into recall_samples (created_by, period_from, period_to) values ($1, now() - interval '7 days', now()) returning id`,
+        `insert into recall_samples (created_by, period_from, period_to) values ($1, now() - interval '7 days', now())
+          returning id`,
         [userId],
       )
     )[0]!;
@@ -23,9 +24,11 @@ export async function createRecallSample(userId: string, size = 200) {
       `insert into recall_sample_items (sample_id, tender_id, position, system_verdict)
        select $1, t.id, row_number() over (), case
            when t.work_type in ('custom_build','support','testing_integration','staffing','mixed') then 'software'
-           when t.work_type = 'unsure' or t.work_type is null or exists (select 1 from review_items r where r.tender_id = t.id and r.kind = 'unsure_work_type' and r.state = 'open') then 'review'
+           when t.work_type = 'unsure' or t.work_type is null or exists (select 1 from review_items r
+             where r.tender_id = t.id and r.kind = 'unsure_work_type' and r.state = 'open') then 'review'
            else 'rejected' end
-         from (select * from tenders where first_seen_at > now() - interval '7 days' and not is_reverse_auction and flags->>'mergedInto' is null order by random() limit $2) t`,
+         from (select * from tenders where first_seen_at > now() - interval '7 days' and not is_reverse_auction
+           and flags->>'mergedInto' is null order by random() limit $2) t`,
       [s.id, size],
     );
     const n = (
@@ -41,7 +44,8 @@ export async function getRecallSample(id?: number) {
   const s = (
     await q<{ id: number; created_at: Date; closed_at: Date | null; created_by_name: string }>(
       pool,
-      `select s.id, s.created_at, s.closed_at, u.name created_by_name from recall_samples s join users u on u.id = s.created_by ${id ? 'where s.id = $1' : ''} order by s.id desc limit 1`,
+      `select s.id, s.created_at, s.closed_at, u.name created_by_name from recall_samples s
+        join users u on u.id = s.created_by ${id ? 'where s.id = $1' : ''} order by s.id desc limit 1`,
       id ? [id] : [],
     )
   )[0];
@@ -56,7 +60,8 @@ export async function getRecallSample(id?: number) {
     system_verdict: string;
   }>(
     pool,
-    `select i.tender_id, i.position, t.title, t.buyer, (select src.name from tender_sightings ts join sources src on src.id = ts.source_id where ts.tender_id = t.id order by ts.first_seen_at limit 1) source,
+    `select i.tender_id, i.position, t.title, t.buyer, (select src.name from tender_sightings ts
+      join sources src on src.id = ts.source_id where ts.tender_id = t.id order by ts.first_seen_at limit 1) source,
             i.label, i.system_verdict
        from recall_sample_items i join tenders t on t.id = i.tender_id where i.sample_id = $1 order by i.position`,
     [s.id],

@@ -9,7 +9,8 @@ import { saveRejection } from './pipeline-shared';
 
 // ---------- step: classify ----------
 
-/** tender.classify: title rules, then the quick listing check. Every listing not clearly rejected gets its documents read. */
+/** tender.classify: title rules, then the quick listing check. Every listing not clearly rejected gets its documents
+ * read. */
 export async function classifyTender(tenderId: string) {
   const rules = await currentRules();
   await ensureTitleTranslation(tenderId);

@@ -12,7 +12,8 @@ export async function saveRejection(
   const profile = await currentProfile(c);
   const a = (await one<{ id: string }>(
     c,
-    `insert into assessments (tender_id, tender_version, profile_version, rules_version, work_type, work_type_confidence, work_type_status, classification, alert_level, reasons)
+    `insert into assessments (tender_id, tender_version, profile_version, rules_version, work_type,
+      work_type_confidence, work_type_status, classification, alert_level, reasons)
      values ($1,$2,$3,$4,$5,$6,'reject',$7,'dashboard',$8) returning id`,
     [
       t.id,
@@ -26,18 +27,21 @@ export async function saveRejection(
     ],
   ))!;
   await c.query(
-    `update tenders set pipeline_stage = 'rejected', work_type = $2, work_type_confidence = $3, latest_assessment_id = $4, alert_level = 'dashboard', score = null where id = $1`,
+    `update tenders set pipeline_stage = 'rejected', work_type = $2, work_type_confidence = $3, latest_assessment_id =
+      $4, alert_level = 'dashboard', score = null where id = $1`,
     [t.id, decision.judgement.workType, decision.judgement.confidence, a.id],
   );
   await c.query(
-    `update review_items set state = 'resolved', resolution = 'rejected by rules', resolved_at = now() where tender_id = $1 and state = 'open' and kind = 'unsure_work_type'`,
+    `update review_items set state = 'resolved', resolution = 'rejected by rules', resolved_at = now()
+      where tender_id = $1 and state = 'open' and kind = 'unsure_work_type'`,
     [t.id],
   );
 }
 
 export async function openReview(c: Queryable, tenderId: string, kind: string, detail: object) {
   await c.query(
-    `insert into review_items (tender_id, kind, detail) values ($1,$2,$3) on conflict (tender_id, kind) where state = 'open' do update set detail = excluded.detail`,
+    `insert into review_items (tender_id, kind, detail) values ($1,$2,$3) on conflict (tender_id, kind)
+      where state = 'open' do update set detail = excluded.detail`,
     [tenderId, kind, JSON.stringify(detail)],
   );
 }

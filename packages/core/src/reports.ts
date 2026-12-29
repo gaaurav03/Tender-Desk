@@ -25,7 +25,8 @@ export async function feedbackReview(days = 7): Promise<FeedbackReview & { days:
   }>(
     db(),
     `select f.tender_id, t.title, f.relevant, f.reason, f.corrected_work_type,
-            a.work_type_status as status, a.work_type, a.classification->'judgement'->>'method' as method, a.alert_level,
+            a.work_type_status as status, a.work_type, a.classification->'judgement'->>'method' as method,
+              a.alert_level,
             tr.value as title_rule
        from feedback f
        join tenders t on t.id = f.tender_id
@@ -73,25 +74,31 @@ export interface SourceReport {
   won: number;
 }
 
-/** Which sources produce useful tenders (PRD §14 phase 3: "switch off the rest"). Counted by first sighting in the period. */
+/** Which sources produce useful tenders (PRD §14 phase 3: "switch off the rest"). Counted by first sighting in the
+ * period. */
 export async function sourcesReport(days = 30): Promise<SourceReport[]> {
   return q<SourceReport>(
     db(),
     `with firsts as (
-       select distinct on (s.tender_id) s.tender_id, s.source_id from tender_sightings s order by s.tender_id, s.first_seen_at
+       select distinct on (s.tender_id) s.tender_id, s.source_id from tender_sightings s
+         order by s.tender_id, s.first_seen_at
      ), manual as (
-       select t.id as tender_id, $2::text as source_id from tenders t where not exists (select 1 from tender_sightings s where s.tender_id = t.id)
+       select t.id as tender_id, $2::text as source_id from tenders t where not exists (select 1 from tender_sightings s
+         where s.tender_id = t.id)
      ), origin as (select * from firsts union all select * from manual)
      select src.id as "sourceId", src.name, src.status,
             count(t.id)::int as listings,
-            count(t.id) filter (where t.pipeline_stage = 'assessed' and t.work_type not in ('hardware','resale','other_services'))::int as software,
+            count(t.id) filter (where t.pipeline_stage = 'assessed'
+              and t.work_type not in ('hardware','resale','other_services'))::int as software,
             count(t.id) filter (where t.alert_level in ('instant','closing_soon','digest'))::int as surfaced,
-            count(t.id) filter (where t.team_status in ('interested','preparing','ready_for_approval','approved','submitted','won','lost'))::int as interested,
+            count(t.id) filter (where t.team_status in
+              ('interested','preparing','ready_for_approval','approved','submitted','won','lost'))::int as interested,
             count(t.id) filter (where t.team_status in ('submitted','won','lost'))::int as submitted,
             count(t.id) filter (where t.team_status = 'won')::int as won
        from sources src
        left join origin o on o.source_id = src.id
-       left join tenders t on t.id = o.tender_id and t.first_seen_at >= now() - make_interval(days => $1) and not (t.flags ? 'mergedInto') and not t.is_reverse_auction
+       left join tenders t on t.id = o.tender_id and t.first_seen_at >= now() - make_interval(days => $1)
+         and not (t.flags ? 'mergedInto') and not t.is_reverse_auction
       group by src.id, src.name, src.status
       order by listings desc, src.name`,
     [days, MANUAL_SOURCE_ID],
@@ -145,8 +152,11 @@ export async function accuracyReport(weeks = 8) {
     db(),
     `with weeks as (
        -- From the first week with any tender (at most $1 weeks back), so a new system shows no empty history.
-       select generate_series(greatest(date_trunc('week', now() at time zone 'Asia/Kolkata') - make_interval(weeks => $1 - 1),
-                                       coalesce((select date_trunc('week', min(first_seen_at) at time zone 'Asia/Kolkata') from tenders), date_trunc('week', now() at time zone 'Asia/Kolkata'))),
+       select generate_series(greatest(date_trunc('week', now() at time zone 'Asia/Kolkata') - make_interval(weeks =>
+         $1 - 1),
+                                       coalesce((select date_trunc('week', min(first_seen_at) at time zone
+                                         'Asia/Kolkata') from tenders), date_trunc('week', now() at time zone
+                                         'Asia/Kolkata'))),
                               date_trunc('week', now() at time zone 'Asia/Kolkata'), interval '1 week') as wk
      ), alerted as (
        -- Tenders that reached the instant level, by the week first seen. A quiet first import or
@@ -154,15 +164,20 @@ export async function accuracyReport(weeks = 8) {
        select t.id as tender_id, date_trunc('week', t.first_seen_at at time zone 'Asia/Kolkata') as wk
          from tenders t where t.alert_level in ('instant','closing_soon') and not (t.flags ? 'mergedInto')
      ), fb as (
-       select distinct on (f.tender_id) f.tender_id, f.relevant from feedback f order by f.tender_id, f.created_at desc, f.id desc
+       select distinct on (f.tender_id) f.tender_id, f.relevant from feedback f
+         order by f.tender_id, f.created_at desc, f.id desc
      )
      select to_char(w.wk, 'YYYY-MM-DD') as week,
             count(a.tender_id)::int as alerts,
             count(fb.tender_id)::int as "withFeedback",
             count(fb.tender_id) filter (where fb.relevant)::int as relevant,
-            case when count(fb.tender_id) > 0 then round(count(fb.tender_id) filter (where fb.relevant)::numeric / count(fb.tender_id), 3)::float end as precision,
-            (select count(*)::int from review_items r where date_trunc('week', r.created_at at time zone 'Asia/Kolkata') = w.wk) as "reviewItems",
-            (select count(*)::int from tenders t where not exists (select 1 from tender_sightings s where s.tender_id = t.id) and date_trunc('week', t.first_seen_at at time zone 'Asia/Kolkata') = w.wk) as "missedAdded"
+            case when count(fb.tender_id) > 0 then round(count(fb.tender_id) filter (where fb.relevant)::numeric /
+              count(fb.tender_id), 3)::float end as precision,
+            (select count(*)::int from review_items r
+              where date_trunc('week', r.created_at at time zone 'Asia/Kolkata') = w.wk) as "reviewItems",
+            (select count(*)::int from tenders t where not exists (select 1 from tender_sightings s
+              where s.tender_id = t.id) and date_trunc('week', t.first_seen_at at time zone 'Asia/Kolkata') = w.wk) as
+              "missedAdded"
        from weeks w
        left join alerted a on a.wk = w.wk
        left join fb on fb.tender_id = a.tender_id

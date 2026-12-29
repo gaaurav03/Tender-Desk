@@ -96,7 +96,8 @@ async function main() {
   const story = process.argv.includes('--story') || !process.argv.includes('--bare');
   for (const u of USERS) {
     await c.query(
-      `insert into users (name, email, phone, role, whatsapp_consent) values ($1,$2,$3,$4,true) on conflict (email) do nothing`,
+      `insert into users (name, email, phone, role, whatsapp_consent) values ($1,$2,$3,$4,true)
+        on conflict (email) do nothing`,
       [u.name, u.email, u.phone, u.role],
     );
   }
@@ -105,18 +106,21 @@ async function main() {
     `select id, name from users where role = 'admin' order by created_at limit 1`,
   ))!;
   await c.query(
-    `insert into company_profiles (version, data, created_by, note) values (1, $1, $2, 'Initial profile') on conflict do nothing`,
+    `insert into company_profiles (version, data, created_by, note) values (1, $1, $2, 'Initial profile')
+      on conflict do nothing`,
     [JSON.stringify(PROFILE), admin.id],
   );
   await c.query(
-    `insert into rules_versions (version, data, created_by, note) values (1, $1, $2, 'Starter rules from PRD §7 and §15') on conflict do nothing`,
+    `insert into rules_versions (version, data, created_by, note)
+      values (1, $1, $2, 'Starter rules from PRD §7 and §15') on conflict do nothing`,
     [JSON.stringify(STARTER_RULES), admin.id],
   );
   // Every source the registry knows, with its starting row; a source already there keeps what people changed.
   for (const src of sourceRows(env())) {
     await c.query(
       `insert into sources (id, name, type, base_url, status, check_intervals, request_limits, policy_review)
-       values ($1, $2, $3, $4, $5, coalesce($6, '{}'::jsonb), coalesce($7, '{}'::jsonb), $8) on conflict (id) do nothing`,
+       values ($1, $2, $3, $4, $5, coalesce($6, '{}'::jsonb), coalesce($7, '{}'::jsonb), $8)
+         on conflict (id) do nothing`,
       [
         src.id,
         src.name,
@@ -201,7 +205,8 @@ async function playStory() {
       gic,
     ]);
     await c.query(
-      `insert into comments (tender_id, user_id, body) values ($1,$2,'Pre-bid queries drafted. Asking whether remote work is allowed for the BA role.')`,
+      `insert into comments (tender_id, user_id, body)
+        values ($1,$2,'Pre-bid queries drafted. Asking whether remote work is allowed for the BA role.')`,
       [gic, neha.id],
     );
   }

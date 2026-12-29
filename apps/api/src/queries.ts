@@ -131,7 +131,8 @@ export async function exportRows(f: ListQuery, user: Viewer) {
   const sort = SORTS[f.sort];
   return q<Record<string, unknown>>(
     db(),
-    `select ${LIST_COLUMNS} from tenders t left join users u on u.id = t.assignee_id where ${where} order by ${sort.expr} ${sort.dir}, t.id limit 5000`,
+    `select ${LIST_COLUMNS} from tenders t left join users u on u.id = t.assignee_id where ${where}
+      order by ${sort.expr} ${sort.dir}, t.id limit 5000`,
     params,
   );
 }
@@ -152,7 +153,8 @@ export async function tenderDetail(id: string, user: Viewer) {
     }
   >(
     c,
-    `select t.*, u.name as assignee_name, ab.name as added_by_name from tenders t left join users u on u.id = t.assignee_id left join users ab on ab.id = t.added_by where t.id = $1`,
+    `select t.*, u.name as assignee_name, ab.name as added_by_name from tenders t
+      left join users u on u.id = t.assignee_id left join users ab on ab.id = t.added_by where t.id = $1`,
     [id],
   );
   if (!t) return null;
@@ -175,51 +177,63 @@ export async function tenderDetail(id: string, user: Viewer) {
   ] = await Promise.all([
     q(
       c,
-      `select s.source_id, so.name as source_name, s.last_listing ->> 'source' as label, s.source_ref, s.url, s.first_seen_at, s.last_seen_at from tender_sightings s join sources so on so.id = s.source_id where s.tender_id = $1 order by s.first_seen_at`,
+      `select s.source_id, so.name as source_name, s.last_listing ->> 'source' as label, s.source_ref, s.url,
+        s.first_seen_at, s.last_seen_at from tender_sightings s join sources so on so.id = s.source_id
+        where s.tender_id = $1 order by s.first_seen_at`,
       [id],
     ),
     t.latest_assessment_id ? one(c, 'select * from assessments where id = $1', [t.latest_assessment_id]) : null,
     q(
       c,
-      `select f.id, f.field, f.value, f.display, f.page, f.quote, f.confidence, f.method, f.certainty, f.source_rank, f.flags, f.needs_reconfirmation,
+      `select f.id, f.field, f.value, f.display, f.page, f.quote, f.confidence, f.method, f.certainty, f.source_rank,
+        f.flags, f.needs_reconfirmation,
             f.correction_reason, f.created_at, f.document_id, d.file_name, cu.name as corrected_by_name,
-            (select json_agg(json_build_object('display', o.display, 'page', o.page, 'quote', o.quote, 'method', o.method, 'fileName', od.file_name, 'documentId', o.document_id) order by o.created_at desc)
-               from facts o left join documents od on od.id = o.document_id where o.tender_id = f.tender_id and o.field = f.field and o.superseded_by = f.id) as earlier
+            (select json_agg(json_build_object('display', o.display, 'page', o.page, 'quote', o.quote, 'method',
+              o.method, 'fileName', od.file_name, 'documentId', o.document_id) order by o.created_at desc)
+               from facts o left join documents od on od.id = o.document_id where o.tender_id = f.tender_id
+                 and o.field = f.field and o.superseded_by = f.id) as earlier
           from facts f left join documents d on d.id = f.document_id left join users cu on cu.id = f.corrected_by
          where f.tender_id = $1 and f.superseded_by is null order by f.field`,
       [id],
     ),
     q(
       c,
-      `select d.id, d.kind, d.file_name, d.url, d.size_bytes, d.pages, d.mime, d.format, d.notes, d.parent_document_id, d.read_status, d.error, d.created_at, d.read_at,
+      `select d.id, d.kind, d.file_name, d.url, d.size_bytes, d.pages, d.mime, d.format, d.notes, d.parent_document_id,
+        d.read_status, d.error, d.created_at, d.read_at,
              (select count(*)::int from document_pages p where p.document_id = d.id and p.method = 'ocr') as ocr_pages,
-             (select round(avg(p.confidence)::numeric, 2)::float from document_pages p where p.document_id = d.id and p.method = 'ocr') as ocr_confidence
+             (select round(avg(p.confidence)::numeric, 2)::float from document_pages p where p.document_id = d.id
+               and p.method = 'ocr') as ocr_confidence
            from documents d where d.tender_id = $1 order by d.created_at`,
       [id],
     ),
     q(
       c,
-      `select ci.*, u.name as assignee_name from checklist_items ci left join users u on u.id = ci.assignee_id where ci.tender_id = $1 order by ci.origin = 'standing', ci.sort, ci.created_at`,
+      `select ci.*, u.name as assignee_name from checklist_items ci left join users u on u.id = ci.assignee_id
+        where ci.tender_id = $1 order by ci.origin = 'standing', ci.sort, ci.created_at`,
       [id],
     ),
     q(
       c,
-      `select cm.id, cm.body, cm.created_at, u.name as user_name, u.id as user_id from comments cm join users u on u.id = cm.user_id where cm.tender_id = $1 order by cm.created_at`,
+      `select cm.id, cm.body, cm.created_at, u.name as user_name, u.id as user_id from comments cm
+        join users u on u.id = cm.user_id where cm.tender_id = $1 order by cm.created_at`,
       [id],
     ),
     q(
       c,
-      `select v.version, v.changes, v.seen_at, v.reason, u.name as actor_name from tender_versions v left join users u on u.id = v.actor_id where v.tender_id = $1 order by v.version desc`,
+      `select v.version, v.changes, v.seen_at, v.reason, u.name as actor_name from tender_versions v
+        left join users u on u.id = v.actor_id where v.tender_id = $1 order by v.version desc`,
       [id],
     ),
     q(
       c,
-      `select d.from_status, d.to_status, d.reason, d.channel, d.created_at, u.name as user_name from decisions d left join users u on u.id = d.user_id where d.tender_id = $1 order by d.created_at desc`,
+      `select d.from_status, d.to_status, d.reason, d.channel, d.created_at, u.name as user_name from decisions d
+        left join users u on u.id = d.user_id where d.tender_id = $1 order by d.created_at desc`,
       [id],
     ),
     q(
       c,
-      `select id, type, due_at, state, audience from reminders where tender_id = $1 and state = 'pending' order by due_at`,
+      `select id, type, due_at, state, audience from reminders where tender_id = $1 and state = 'pending'
+        order by due_at`,
       [id],
     ),
     q(c, `select id, kind, detail, created_at from review_items where tender_id = $1 and state = 'open'`, [id]),
@@ -230,25 +244,30 @@ export async function tenderDetail(id: string, user: Viewer) {
     ),
     q(
       c,
-      `select id, tender_number, title, relation, team_status from tenders where (id = $2 or parent_tender_id = $1) and id <> $1`,
+      `select id, tender_number, title, relation, team_status from tenders where (id = $2 or parent_tender_id = $1)
+        and id <> $1`,
       [id, t.parent_tender_id],
     ),
     q(
       c,
-      `select m.type, m.channel, m.state, m.created_at, u.name as recipient from messages m left join users u on u.id = m.recipient_id where m.tender_id = $1 order by m.created_at desc limit 30`,
+      `select m.type, m.channel, m.state, m.created_at, u.name as recipient from messages m
+        left join users u on u.id = m.recipient_id where m.tender_id = $1 order by m.created_at desc limit 30`,
       [id],
     ),
     q(
       c,
-      `select fb.relevant, fb.reason, fb.created_at, u.name as user_name from feedback fb left join users u on u.id = fb.user_id where fb.tender_id = $1 order by fb.created_at desc`,
+      `select fb.relevant, fb.reason, fb.created_at, u.name as user_name from feedback fb
+        left join users u on u.id = fb.user_id where fb.tender_id = $1 order by fb.created_at desc`,
       [id],
     ),
     // Both directions of a join: tenders merged into this one, and the one this was merged into.
     q(
       c,
-      `select id, tender_number, title, buyer, team_status, 'merged_here' as direction from tenders where flags ->> 'mergedInto' = $1
+      `select id, tender_number, title, buyer, team_status, 'merged_here' as direction from tenders
+        where flags ->> 'mergedInto' = $1
           union all
-          select o.id, o.tender_number, o.title, o.buyer, o.team_status, 'merged_into' from tenders o where o.id::text = (select flags ->> 'mergedInto' from tenders where id::text = $1)`,
+          select o.id, o.tender_number, o.title, o.buyer, o.team_status, 'merged_into' from tenders o
+            where o.id::text = (select flags ->> 'mergedInto' from tenders where id::text = $1)`,
       [id],
     ),
   ]);
@@ -321,9 +340,13 @@ export async function homeSummary(user: Viewer) {
     c,
     `select
        count(*) filter (where ${live} and t.first_seen_at >= $1)::int as new_today,
-       count(*) filter (where ${live} and t.team_status in ('new','reviewing') and t.alert_level in ('instant','closing_soon','digest') and t.closing_at > now())::int as waiting,
-       count(*) filter (where ${live} and t.team_status in ('interested','preparing','ready_for_approval','approved') and t.closing_at > now())::int as preparing,
-       count(*) filter (where ${live} and t.closing_at > now() and t.closing_at <= now() + interval '3 days' and t.team_status not in ('skipped','missed','submitted','won','lost') and t.portal_status not in ('cancelled','closed'))::int as closing_3d,
+       count(*) filter (where ${live} and t.team_status in ('new','reviewing')
+         and t.alert_level in ('instant','closing_soon','digest') and t.closing_at > now())::int as waiting,
+       count(*) filter (where ${live} and t.team_status in ('interested','preparing','ready_for_approval','approved')
+         and t.closing_at > now())::int as preparing,
+       count(*) filter (where ${live} and t.closing_at > now() and t.closing_at <= now() + interval '3 days'
+         and t.team_status not in ('skipped','missed','submitted','won','lost')
+         and t.portal_status not in ('cancelled','closed'))::int as closing_3d,
        count(*) filter (where t.submitted_at >= $2)::int as submitted_month,
        count(*) filter (where t.team_status = 'ready_for_approval')::int as awaiting_approval
      from tenders t`,
@@ -331,7 +354,8 @@ export async function homeSummary(user: Viewer) {
   ))!;
   const needsAction = await q(
     c,
-    `select t.id, t.tender_number, t.title, t.buyer, t.score, t.alert_level, t.eligibility, t.team_status, t.closing_at, t.closing_time_stated, t.value_paise, t.work_type,
+    `select t.id, t.tender_number, t.title, t.buyer, t.score, t.alert_level, t.eligibility, t.team_status, t.closing_at,
+      t.closing_time_stated, t.value_paise, t.work_type,
             u.name as assignee_name,
             case when t.team_status = 'ready_for_approval' then 'Waiting for approval'
                  when t.team_status in ('new','reviewing') then 'Needs a decision'
@@ -339,7 +363,8 @@ export async function homeSummary(user: Viewer) {
                  else 'In preparation' end as why
        from tenders t left join users u on u.id = t.assignee_id
       where ${live} and t.closing_at > now() and t.portal_status not in ('cancelled','closed')
-        and ((t.team_status in ('new','reviewing') and t.alert_level in ('instant','closing_soon','digest')) or t.team_status in ('interested','preparing','ready_for_approval','approved'))
+        and ((t.team_status in ('new','reviewing') and t.alert_level in ('instant','closing_soon','digest'))
+          or t.team_status in ('interested','preparing','ready_for_approval','approved'))
       order by t.closing_at asc limit 8`,
   );
   const reviewQueue = (await one<{ n: number; oldest: Date | null }>(
@@ -348,12 +373,14 @@ export async function homeSummary(user: Viewer) {
   ))!;
   const mine = (await one<{ n: number }>(
     c,
-    `select count(*)::int as n from tenders where assignee_id = $1 and team_status in ('interested','preparing','ready_for_approval','approved') and closing_at > now()`,
+    `select count(*)::int as n from tenders where assignee_id = $1
+      and team_status in ('interested','preparing','ready_for_approval','approved') and closing_at > now()`,
     [user.id],
   ))!.n;
   const recent = await q(
     c,
-    `select t.id, t.title, t.score, t.alert_level, t.first_seen_at, t.work_type, t.pipeline_stage from tenders t where ${live} order by t.first_seen_at desc limit 6`,
+    `select t.id, t.title, t.score, t.alert_level, t.first_seen_at, t.work_type, t.pipeline_stage from tenders t
+      where ${live} order by t.first_seen_at desc limit 6`,
   );
   return { counts: { ...counts, mine }, needsAction, reviewQueue, recent, sources: await sourceHealth() };
 }
@@ -376,7 +403,8 @@ export async function sourceHealth() {
     check_intervals: Record<string, number>;
   }>(
     db(),
-    `select id, name, type, status, paused_reason, last_success_at, last_failure_at, last_error, consecutive_failures, last_new_tender_at, next_run_at, policy_review, check_intervals from sources order by type = 'portal' desc, name`,
+    `select id, name, type, status, paused_reason, last_success_at, last_failure_at, last_error, consecutive_failures,
+      last_new_tender_at, next_run_at, policy_review, check_intervals from sources order by type = 'portal' desc, name`,
   );
   return rows.map((s) => {
     const stale =

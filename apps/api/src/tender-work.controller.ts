@@ -18,7 +18,8 @@ import { formatINR, formatIST, parseIndianAmount, parseIndianDateTime, WORK_TYPE
 import { CurrentUser, MinRole, parse, type SessionUser } from './http';
 import { readUploads, removeUploads, uploadOptions, type DiskUpload } from './uploads';
 
-/** Work on one tender after it is listed: fact corrections, feedback, reminders, comments, following, uploads, joins and the checklist. */
+/** Work on one tender after it is listed: fact corrections, feedback, reminders, comments, following, uploads, joins
+ * and the checklist. */
 @Controller()
 export class TenderWorkController {
   /** Correct a fact with a reason. Typed fields are parsed with the same tested code the reader uses. */
@@ -189,7 +190,8 @@ export class TenderWorkController {
         throw new DomainError('NOT_FOUND', 'Tender not found', 404);
       const row = await one<{ id: string; version: number }>(
         c,
-        `insert into checklist_items (tender_id, title, origin, required, created_by, sort) values ($1,$2,'person',$3,$4,1000) returning id, version`,
+        `insert into checklist_items (tender_id, title, origin, required, created_by, sort)
+          values ($1,$2,'person',$3,$4,1000) returning id, version`,
         [id, b.title, b.required, user.id],
       );
       await audit(c, {
@@ -203,7 +205,8 @@ export class TenderWorkController {
     });
   }
 
-  /** Assignee or reviewer. Waiving needs a reason. Optimistic version check so two edits do not overwrite each other. */
+  /** Assignee or reviewer. Waiving needs a reason. Optimistic version check so two edits do not overwrite each other.
+   * */
   @Patch('checklist-items/:id')
   async updateItem(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() user: SessionUser) {
     const b = parse(
@@ -241,8 +244,10 @@ export class TenderWorkController {
         throw new DomainError('VERSION_CONFLICT', 'Someone else changed this item', 409, { current: item });
       const row = await one(
         c,
-        `update checklist_items set state = coalesce($2, state), waive_reason = case when $2 = 'waived' then $3 else waive_reason end, title = coalesce($4, title),
-           assignee_id = case when $5 then $6 else assignee_id end, file_link = case when $7 then nullif($8, '') else file_link end, version = version + 1, updated_at = now()
+        `update checklist_items set state = coalesce($2, state), waive_reason = case when $2 = 'waived' then $3
+          else waive_reason end, title = coalesce($4, title),
+           assignee_id = case when $5 then $6 else assignee_id end, file_link = case when $7 then nullif($8, '')
+             else file_link end, version = version + 1, updated_at = now()
          where id = $1 returning *`,
         [
           id,

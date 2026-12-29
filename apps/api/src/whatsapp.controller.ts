@@ -61,7 +61,8 @@ export class SimulatorController {
       db(),
       `select u.id, u.name, u.role, u.phone, u.active, u.whatsapp_opted_out_at,
         (select max(created_at) from messages m where m.recipient_id = u.id and m.channel = 'whatsapp') as last_at,
-        (select count(*)::int from messages m where m.recipient_id = u.id and m.channel = 'whatsapp' and m.state in ('delivered','accepted') and m.created_at > now() - interval '1 day') as unread
+        (select count(*)::int from messages m where m.recipient_id = u.id and m.channel = 'whatsapp'
+          and m.state in ('delivered','accepted') and m.created_at > now() - interval '1 day') as unread
       from users u where u.phone is not null and ($2 or u.id = $1) order by u.id = $1 desc, u.name`,
       // Each person sees only their own thread; admins can look at everyone's, read-only (S-01).
       [user.id, user.role === 'admin'],
@@ -79,12 +80,14 @@ export class SimulatorController {
     if (!u) throw new DomainError('NOT_FOUND', 'User not found', 404);
     const outgoing = await q(
       db(),
-      `select id, type, body, state, channel, provider_id, created_at, sent_at, delivered_at, not_before, error, tender_id from messages where recipient_id = $1 order by created_at desc limit $2`,
+      `select id, type, body, state, channel, provider_id, created_at, sent_at, delivered_at, not_before, error,
+        tender_id from messages where recipient_id = $1 order by created_at desc limit $2`,
       [id, limit],
     );
     const incoming = await q(
       db(),
-      `select id, content, received_at, result from inbound_messages where sender = $1 order by received_at desc limit $2`,
+      `select id, content, received_at, result from inbound_messages where sender = $1 order by received_at desc
+        limit $2`,
       [u.phone ?? '', limit],
     );
     return { outgoing, incoming };
@@ -170,7 +173,8 @@ export class SimulatorController {
     ownOrAdmin(user, id);
     return q(
       db(),
-      `select id, type, body, state, created_at, fallback_of from messages where recipient_id = $1 and channel = 'email' order by created_at desc limit $2`,
+      `select id, type, body, state, created_at, fallback_of from messages where recipient_id = $1 and channel = 'email'
+        order by created_at desc limit $2`,
       [id, limit],
     );
   }
