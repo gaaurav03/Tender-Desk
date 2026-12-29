@@ -1,8 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { LocalFileStore } from './infra';
 
+mkdirSync(join(process.cwd(), 'var'), { recursive: true }); // absent on a fresh checkout
 const base = mkdtempSync(join(process.cwd(), 'var', 'fs-test-'));
 const store = new LocalFileStore(join(base, 'storage'));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
