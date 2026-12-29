@@ -29,10 +29,6 @@ export const JOBS = {
   messageSend: 'message.send',
   messageCheck: 'message.check',
   inbound: 'inbound.handle',
-  tick: 'system.tick',
-  digest: 'digest.send',
-  recheck: 'tender.recheck',
-  cleanup: 'system.cleanup',
 } as const;
 export type JobName = (typeof JOBS)[keyof typeof JOBS];
 
@@ -42,7 +38,6 @@ const JOB_EXPIRY_SECONDS: Record<string, number> = {
   'source.check': 15 * 60, // nightly and catch-up runs read many pages at the polite request rate
   'document.download': 5 * 60,
   'document.read': 5 * 60,
-  'digest.send': 5 * 60,
 };
 
 /** pg-boss on the same PostgreSQL. Workers run maintenance and schedules; the API only sends. */
