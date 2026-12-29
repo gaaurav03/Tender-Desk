@@ -95,6 +95,7 @@ On first boot the container runs the migrations and, when the database is empty,
 | `WEB_URL` | the public `https://` address, used in links and sign-in cookies. Production refuses plain http |
 | `GUEST_ACCESS` | `true` for a public demo: the read-only guest view. Leave it out for a real team |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in for invited people (below). `GOOGLE_ALLOWED_DOMAIN` limits it to a company domain |
+| `UPLOAD_MAX_MB`, `DB_STATEMENT_TIMEOUT_MS` | optional: the upload size cap (25 MB) and the longest a query may run (30 s) |
 
 Production refuses to start with `DEMO_SIGN_IN` set, the development `SESSION_SECRET`, a secret under 32 characters, or an http `WEB_URL`, and says which in one line.
 
