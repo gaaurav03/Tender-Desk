@@ -448,7 +448,7 @@ export function FactsPanel({
                       {Array.isArray(f.flags) &&
                         f.flags
                           .filter((x): x is string => typeof x === 'string')
-                          .filter((x) => !x.startsWith('unparsed'))
+                          .filter((x) => !x.startsWith('unparsed') && x !== 'rule_reader') // the method label already says it
                           .map((x) => (
                             <Badge key={x} tone="warn">
                               {x.replace(/_/g, ' ')}
