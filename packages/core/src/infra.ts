@@ -13,6 +13,7 @@ import {
   type EmailProvider,
   type WhatsAppProvider,
 } from '@tf/messaging';
+import { DEFAULT_SETTINGS, getSettings } from './settings';
 
 // ---------- queue ----------
 
@@ -120,55 +121,6 @@ export async function enqueue(c: Queryable | null, name: JobName, data: object, 
 
 // ---------- settings ----------
 
-export interface Settings {
-  ai: {
-    dailyCapPaise: number;
-    warnPercent: number;
-    pricePaisePerMTok: { input: number; output: number };
-    paused: boolean;
-  };
-  whatsapp: { simulateOutage: boolean; fallbackAfterMinutes: number; deliveryTimeoutMinutes: number };
-  schedules: { fastMinutes: number; keywordMinutes: number; followedMinutes: number; followedFinalMinutes: number };
-  health: {
-    maxRejectedPercent: number;
-    maxTotalChangePercent: number;
-    noNewTenderMinutes: number;
-    maxPagesPerRun: number;
-    consecutiveFailuresToPause: number;
-    maxClockDriftSeconds: number;
-    catchupAfterMinutes: number;
-  };
-  alerts: {
-    alertWaitMinutes: number;
-    manualReminderHours: number;
-    helpEveryHours: number;
-    reviewQueueAlertHours: number;
-    catchupInstantDays: number;
-  };
-}
-
-export const DEFAULT_SETTINGS: Settings = {
-  ai: { dailyCapPaise: 50_000, warnPercent: 80, pricePaisePerMTok: { input: 25_000, output: 125_000 }, paused: false },
-  whatsapp: { simulateOutage: false, fallbackAfterMinutes: 10, deliveryTimeoutMinutes: 15 },
-  schedules: { fastMinutes: 5, keywordMinutes: 30, followedMinutes: 30, followedFinalMinutes: 10 },
-  health: {
-    maxRejectedPercent: 5,
-    maxTotalChangePercent: 40,
-    noNewTenderMinutes: 60,
-    maxPagesPerRun: 40,
-    consecutiveFailuresToPause: 5,
-    maxClockDriftSeconds: 120,
-    catchupAfterMinutes: 60,
-  },
-  alerts: {
-    alertWaitMinutes: 5,
-    manualReminderHours: 2,
-    helpEveryHours: 24,
-    reviewQueueAlertHours: 4,
-    catchupInstantDays: 5,
-  },
-};
-
 /** AI spend for the current IST calendar day, in paise. One definition for the cap, the warning and the screen. */
 export async function aiSpentTodayPaise(c: Queryable = db()): Promise<number> {
   const r = await one<{ paise: string | number }>(
@@ -176,21 +128,6 @@ export async function aiSpentTodayPaise(c: Queryable = db()): Promise<number> {
     `select coalesce(sum(cost_paise),0)::bigint as paise from ai_calls where created_at >= date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'`,
   );
   return Number(r?.paise ?? 0);
-}
-
-export async function getSettings(c: Queryable = db()): Promise<Settings> {
-  const rows = await q<{ key: string; value: unknown }>(c, 'select key, value from settings');
-  const out = structuredClone(DEFAULT_SETTINGS) as unknown as Record<string, Record<string, unknown>>;
-  for (const r of rows) if (r.key in out) out[r.key] = { ...out[r.key], ...(r.value as object) };
-  return out as unknown as Settings;
-}
-
-export async function setSetting(c: Queryable, key: keyof Settings, value: object, userId: string | null) {
-  await c.query(
-    `insert into settings (key, value, updated_by, updated_at) values ($1, $2, $3, now())
-     on conflict (key) do update set value = settings.value || excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
-    [key, JSON.stringify(value), userId],
-  );
 }
 
 // ---------- versioned rules and profile ----------

@@ -2,7 +2,8 @@ import { db, one, q, tx } from '@tf/db';
 import { formatIST, SKIP_REASON_LABEL, TEAM_STATUS_LABEL, type SkipReason, type TeamStatus } from '@tf/domain';
 import { parseWebhook, SKIP_REASON_BUTTONS, type InboundEvent } from '@tf/messaging';
 import { getTender } from './changes';
-import { enqueue, getSettings, JOBS, tenderUrl } from './infra';
+import { enqueue, JOBS, tenderUrl } from './infra';
+import { getSettings } from './settings';
 import { notifyAdmins, queueMessage, type UserRow } from './notify';
 import { assignTender, changeTeamStatus, DomainError, recordFeedback } from './workflow';
 

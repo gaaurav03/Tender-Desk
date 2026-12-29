@@ -2,7 +2,8 @@ import { db, one, q, tx } from '@tf/db';
 import { addWorkingHours, DEFAULT_WORKING_HOURS, formatIST, isWithinWorkingHours, type WorkType } from '@tf/domain';
 import { composeDigest } from '@tf/messaging';
 import { applyTenderChanges } from './changes';
-import { aiSpentTodayPaise, currentRules, enqueue, getSettings, JOBS, svc, tenderUrl } from './infra';
+import { aiSpentTodayPaise, currentRules, enqueue, JOBS, svc, tenderUrl } from './infra';
+import { getSettings } from './settings';
 import { activeUsers, notifyAdmins, queueMessage, type UserRow } from './notify';
 import { markClosed, processDueReminders } from './workflow';
 

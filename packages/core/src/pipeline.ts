@@ -35,7 +35,8 @@ import {
 } from '@tf/documents';
 import { composeTenderAlert } from '@tf/messaging';
 import { applyTenderChanges, getTender, replanReminders, scheduleNoDecision, type TenderRow } from './changes';
-import { aiSpentTodayPaise, currentProfile, currentRules, enqueue, getSettings, JOBS, svc, tenderUrl } from './infra';
+import { aiSpentTodayPaise, currentProfile, currentRules, enqueue, JOBS, svc, tenderUrl } from './infra';
+import { getSettings } from './settings';
 import { env } from '@tf/config';
 import { upsertSimpleFact } from './ingest';
 import { activeUsers, queueMessage } from './notify';

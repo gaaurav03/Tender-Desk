@@ -10,7 +10,8 @@ import {
 } from '@tf/domain';
 import { composeReminder } from '@tf/messaging';
 import { applyTenderChanges, follow, getTender, type TenderRow } from './changes';
-import { currentProfile, enqueue, getSettings, JOBS, tenderUrl } from './infra';
+import { currentProfile, enqueue, JOBS, tenderUrl } from './infra';
+import { getSettings } from './settings';
 import { upsertSimpleFact } from './ingest';
 import { activeUsers, notifyAdmins, queueMessage, type UserRow } from './notify';
 

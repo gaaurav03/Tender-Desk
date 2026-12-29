@@ -10,7 +10,8 @@ import {
   type TenderSource,
 } from '@tf/connectors';
 import { applyTenderChanges, type TenderRow } from './changes';
-import { currentRules, enqueue, getSettings, JOBS, svc } from './infra';
+import { currentRules, enqueue, JOBS, svc } from './infra';
+import { getSettings } from './settings';
 import { notifyAdmins } from './notify';
 
 export type CheckType = 'fast' | 'keyword' | 'nightly' | 'catchup' | 'manual';

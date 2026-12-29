@@ -20,6 +20,8 @@ import {
   sendDigest,
   sendWeeklyFeedbackReview,
   setSetting,
+  settingsPatchSchema,
+  SETTINGS_KEYS,
   skipReasonsReport,
   sourcesReport,
   targetsReport,
@@ -314,24 +316,23 @@ export class AdminController {
     return { settings: s, aiSpentTodayPaise: spentToday, aiCalls: calls, messages };
   }
 
+  /** S-10: one strict schema per group, real ranges, unknown keys and fields refused. */
   @Put('settings/:key')
   async saveSetting(@Param('key') key: string, @Body() body: unknown, @CurrentUser() user: SessionUser) {
-    const keys = ['ai', 'whatsapp', 'schedules', 'health', 'alerts'] as const;
-    const k = parse(z.enum(keys), key) as keyof Settings;
-    const v = parse(
-      z.record(z.string(), z.union([z.number().finite().nonnegative(), z.boolean(), z.record(z.string(), z.number())])),
-      body,
-    );
+    const k = parse(z.enum(SETTINGS_KEYS as [keyof Settings, ...(keyof Settings)[]]), key);
+    const v = parse(settingsPatchSchema(k), body) as Record<string, unknown>;
     await tx(async (c) => {
-      const before = (await getSettings(c))[k];
+      const before = (await getSettings(c))[k] as Record<string, unknown>;
+      const changed = Object.keys(v).filter((f) => JSON.stringify(v[f]) !== JSON.stringify(before[f]));
+      if (!changed.length) return;
       await setSetting(c, k, v, user.id);
       await audit(c, {
         userId: user.id,
         action: 'settings.save',
         recordType: 'settings',
         recordId: k,
-        before,
-        after: v,
+        before: Object.fromEntries(changed.map((f) => [f, before[f]])),
+        after: Object.fromEntries(changed.map((f) => [f, v[f]])),
       });
     });
     return getSettings();
