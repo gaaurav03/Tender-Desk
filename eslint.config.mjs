@@ -31,8 +31,8 @@ export default tseslint.config(
       '@typescript-eslint/no-explicit-any': 'error',
       eqeqeq: ['error', 'always', { null: 'ignore' }],
       'no-console': 'off',
-      // Large files are split as part of the code-quality phase; this keeps new ones small.
-      'max-lines': ['warn', { max: 500, skipBlankLines: true, skipComments: true }],
+      // CLAUDE.md: files under 500 lines, split by topic. Every line counts, tests included (C-09).
+      'max-lines': ['error', { max: 500, skipBlankLines: false, skipComments: false }],
     },
   },
   {
@@ -40,7 +40,10 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.browser } },
   },
   {
-    files: ['**/*.test.ts', '**/*.itest.ts'],
+    // The only files allowed past 500 lines, both in the development stand-in portal, never in the product:
+    // bids.ts is sample bid data, and main.ts is one small server whose handlers share one mutable state object,
+    // so splitting it would mean threading that state through every handler for no gain.
+    files: ['apps/fake-gem/src/bids.ts', 'apps/fake-gem/src/main.ts'],
     rules: { 'max-lines': 'off' },
   },
   prettier,

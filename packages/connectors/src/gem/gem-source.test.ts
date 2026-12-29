@@ -17,6 +17,7 @@ const page = (file: string, status = 200): RawPage => {
   };
 };
 const gem = new GemSource(
+  'gem',
   'http://localhost:4100',
   new PoliteClient({ userAgent: 't', approvedHosts: ['localhost'], allowPrivateHosts: true }),
 );

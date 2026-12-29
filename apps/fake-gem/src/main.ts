@@ -70,6 +70,8 @@ function freshState(): State {
 
 let state: State = existsSync(STATE_FILE) ? (JSON.parse(readFileSync(STATE_FILE, 'utf8')) as State) : freshState();
 const PORTALS: Portal[] = ['mahatenders', 'nprocure'];
+/** What the dashboard's demo controls call each stand-in portal; the keys are the source IDs. */
+const PORTAL_LABELS: Record<'gem' | Portal, string> = { gem: 'GeM', mahatenders: 'Maharashtra', nprocure: 'Gujarat' };
 
 // On a host whose disk is wiped on restart (free Render), the state also lives in PostgreSQL. Without it
 // every restart would begin a new demo calendar, shift every sample date and look like a change notice
@@ -444,6 +446,17 @@ const server = createServer(async (req, res) => {
           corrigenda: state.corrigenda,
           cancelled: state.cancelled,
           statePortals,
+          // The same, as one list the dashboard can show without knowing the portals.
+          portals: [
+            { key: 'gem', label: PORTAL_LABELS.gem, kind: 'main', scenario: state.scenario, queued: queued.length },
+            ...PORTALS.map((p) => ({
+              key: p,
+              label: PORTAL_LABELS[p],
+              kind: 'state',
+              scenario: statePortals[p]!.scenario,
+              queued: statePortals[p]!.queued,
+            })),
+          ],
         }),
         'application/json',
       );

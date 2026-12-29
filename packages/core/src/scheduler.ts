@@ -10,6 +10,7 @@ import {
 import { composeDigest } from '@tf/messaging';
 import { applyTenderChanges } from './changes';
 import { aiSpentTodayPaise, currentRules, enqueue, JOBS, svc, tenderUrl } from './infra';
+import { sourcesWith } from './sources';
 import { getSettings } from './settings';
 import { activeUsers, notifyAdmins, queueMessage, type UserRow } from './notify';
 import { markClosed, processDueReminders } from './workflow';
@@ -69,9 +70,9 @@ async function watchdog() {
   if (!isWithinWorkingHours(now, { ...DEFAULT_WORKING_HOURS, endHour: 18 })) return;
   const quiet = await q<{ id: string; name: string; last_new_tender_at: Date | null }>(
     db(),
-    `select id, name, last_new_tender_at from sources where status = 'active' and id = 'gem' and last_success_at is not null
+    `select id, name, last_new_tender_at from sources where status = 'active' and id = any($2) and last_success_at is not null
        and coalesce(last_new_tender_at, created_at) < now() - ($1 || ' minutes')::interval`,
-    [s.health.noNewTenderMinutes],
+    [s.health.noNewTenderMinutes, sourcesWith('quietAlarm')],
   );
   for (const src of quiet) {
     const day = now.toISOString().slice(0, 10);
@@ -276,14 +277,15 @@ export async function cleanup() {
 export async function queueKeywordBatches() {
   const rules = await currentRules();
   const terms = Object.values(rules.terms.software).flat();
-  for (let i = 0; i < terms.length; i += 8) {
-    await enqueue(
-      null,
-      JOBS.sourceCheck,
-      { sourceId: 'gem', checkType: 'keyword', keywordBatch: terms.slice(i, i + 8) },
-      { priority: 0, singletonKey: `kw:${i}:${new Date().toISOString().slice(0, 15)}` },
-    );
-  }
+  for (const sourceId of sourcesWith('keywordSearch'))
+    for (let i = 0; i < terms.length; i += 8) {
+      await enqueue(
+        null,
+        JOBS.sourceCheck,
+        { sourceId, checkType: 'keyword', keywordBatch: terms.slice(i, i + 8) },
+        { priority: 0, singletonKey: `kw:${sourceId}:${i}:${new Date().toISOString().slice(0, 15)}` },
+      );
+    }
 }
 
 /**

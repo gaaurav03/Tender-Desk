@@ -37,9 +37,10 @@ export const GEM_SELECTORS = {
 } as const;
 
 export class GemSource implements TenderSource {
-  readonly id = 'gem';
   readonly listing = 'paged' as const;
+  /** `id` is the source's ID in the registry and the sources table. */
   constructor(
+    readonly id: string,
     private baseUrl: string,
     private http: PoliteClient,
   ) {}

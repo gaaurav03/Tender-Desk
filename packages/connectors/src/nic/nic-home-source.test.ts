@@ -18,7 +18,7 @@ const raw = (body: string | Buffer, status = 200): RawPage => ({
 const file = (f: string) => raw(readFileSync(join(FIX, f)));
 const http = new PoliteClient({ userAgent: 't', approvedHosts: ['localhost'], allowPrivateHosts: true });
 const nic = new NicHomeSource('mahatenders', 'http://localhost:4100/nic/mahatenders', 'Maharashtra', http);
-const guj = new NprocureSource('http://localhost:4100/nprocure', http);
+const guj = new NprocureSource('nprocure', 'http://localhost:4100/nprocure', http);
 const req = { checkType: 'fast' as const, page: 1 };
 
 describe('NIC home page feed (saved pages)', () => {

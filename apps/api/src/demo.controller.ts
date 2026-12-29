@@ -35,12 +35,26 @@ async function control(path: string, body?: unknown) {
   return data;
 }
 
+/** A portal the sample server stands in for, as it reports it. The keys are source IDs. */
+interface SamplePortal {
+  key: string;
+  label: string;
+  kind: 'main' | 'state';
+  scenario: string;
+  queued: number;
+}
+
+async function samplePortals(): Promise<SamplePortal[]> {
+  return ((await control('state')).portals as SamplePortal[] | undefined) ?? [];
+}
+
+const PortalKey = z.string().trim().min(1).max(40);
 const Action = z.discriminatedUnion('action', [
   z.object({ action: z.literal('publish') }),
-  z.object({ action: z.literal('publish-state'), portal: z.enum(['mahatenders', 'nprocure']) }),
+  z.object({ action: z.literal('publish-state'), portal: PortalKey }),
   z.object({
     action: z.literal('scenario'),
-    portal: z.enum(['gem', 'mahatenders', 'nprocure']),
+    portal: PortalKey,
     mode: z.enum(['normal', 'captcha', 'login', 'empty', 'error']),
   }),
   z.object({
@@ -62,7 +76,7 @@ export class DemoController {
   @Get('demo/portal')
   async state() {
     const s = await control('state');
-    return { scenario: s.scenario, queued: s.queued, statePortals: s.statePortals };
+    return { queued: s.queued, portals: s.portals ?? [] };
   }
 
   @AllowGuest('sample-portal')
@@ -73,6 +87,14 @@ export class DemoController {
     // demo for everyone else looking at it.
     if (viewer.role === 'guest' && b.action !== 'publish' && b.action !== 'publish-state') {
       throw new DomainError('GUEST', 'Guests can publish sample tenders only. Sign in for the failure drills.', 403);
+    }
+    if (b.action === 'publish-state' || b.action === 'scenario') {
+      // The portal must be one the sample server stands in for; publishing one at a time is for state portals.
+      const p = (await samplePortals()).find((x) => x.key === b.portal);
+      if (!p || (b.action === 'publish-state' && p.kind !== 'state'))
+        throw new DomainError('VALIDATION', 'Choose one of the sample portals', 400, {
+          fieldErrors: { portal: 'Not a sample portal' },
+        });
     }
     const result =
       b.action === 'publish'

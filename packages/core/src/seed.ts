@@ -1,8 +1,9 @@
-import { STARTER_RULES } from '@tf/config';
+import { env, STARTER_RULES } from '@tf/config';
 import { closeDb, db, one, q } from '@tf/db';
 import { crore, lakh, type CompanyProfileData } from '@tf/domain';
 import { boss, stopBoss } from './infra';
 import { runSourceCheck } from './ingest';
+import { DRILL_SOURCE_ID, sourceRows } from './sources';
 import { assessTender, classifyTender, downloadDocuments, readDocument } from './pipeline';
 import { assignTender, changeTeamStatus, recordFeedback } from './workflow';
 
@@ -99,9 +100,9 @@ async function main() {
       [u.name, u.email, u.phone, u.role],
     );
   }
-  const admin = (await one<{ id: string }>(
+  const admin = (await one<{ id: string; name: string }>(
     c,
-    `select id from users where role = 'admin' order by created_at limit 1`,
+    `select id, name from users where role = 'admin' order by created_at limit 1`,
   ))!;
   await c.query(
     `insert into company_profiles (version, data, created_by, note) values (1, $1, $2, 'Initial profile') on conflict do nothing`,
@@ -111,56 +112,35 @@ async function main() {
     `insert into rules_versions (version, data, created_by, note) values (1, $1, $2, 'Starter rules from PRD §7 and §15') on conflict do nothing`,
     [JSON.stringify(STARTER_RULES), admin.id],
   );
-  await c.query(
-    `insert into sources (id, name, type, base_url, status, check_intervals, request_limits, policy_review)
-     values ('gem', 'GeM bid listing', 'portal', $1, 'active', '{"fast":5,"keyword":30,"nightly":"01:00"}', '{"minGapMs":2000,"jitterMs":1000,"oneAtATime":true}',
-             $2) on conflict (id) do nothing`,
-    [
-      process.env.GEM_BASE_URL ?? 'http://localhost:4100',
-      JSON.stringify({
-        reviewedOn: new Date().toISOString().slice(0, 10),
-        reviewer: 'Asha Rao',
-        decision: 'allowed',
-        notes:
-          'Allowed for the fake GeM sample server only. Live GeM (bidplus.gem.gov.in) is pending the Phase 0 terms, website policy and robots.txt review.',
-      }),
-    ],
-  );
-  const reviewed = (notes: string) =>
-    JSON.stringify({
-      reviewedOn: new Date().toISOString().slice(0, 10),
-      reviewer: 'Asha Rao',
-      decision: 'allowed',
-      notes,
-    });
-  await c.query(
-    `insert into sources (id, name, type, base_url, status, check_intervals, request_limits, policy_review) values
-      ('mahatenders', 'Maharashtra tenders (NIC home page feed)', 'portal', $1, 'active', '{"fast":5}', '{"minGapMs":2000,"jitterMs":1000,"oneAtATime":true}', $3),
-      ('nprocure', 'Gujarat nProcure', 'portal', $2, 'active', '{"fast":15,"nightly":"01:00"}', '{"minGapMs":2000,"jitterMs":1000,"oneAtATime":true}', $4)
-     on conflict (id) do nothing`,
-    [
-      process.env.MAHATENDERS_BASE_URL ?? 'http://localhost:4100/nic/mahatenders',
-      process.env.NPROCURE_BASE_URL ?? 'http://localhost:4100/nprocure',
-      reviewed(
-        'Allowed for the sample server only. Public home page feed (latest 10 tenders and change notices); the full Active Tenders list asks for a captcha and is never requested. Live mahatenders.gov.in is pending its terms and robots.txt review.',
-      ),
-      reviewed(
-        'Allowed for the sample server only. Public active-tender list, no captcha. Live nprocure.com is pending its terms and robots.txt review.',
-      ),
-    ],
-  );
-  await c.query(
-    `insert into sources (id, name, type, status, policy_review) values
-      ('manual', 'Added by hand', 'manual', 'disabled', null),
-      ('cppp', 'CPPP (central eProcure)', 'portal', 'disabled', '{"reviewedOn":null,"decision":"pending","notes":"Full lists sit behind a captcha and the old public list returns Not Found: daily manual sweep only."}')
-     on conflict (id) do nothing`,
-  );
+  // Every source the registry knows, with its starting row; a source already there keeps what people changed.
+  for (const src of sourceRows(env())) {
+    await c.query(
+      `insert into sources (id, name, type, base_url, status, check_intervals, request_limits, policy_review)
+       values ($1, $2, $3, $4, $5, coalesce($6, '{}'::jsonb), coalesce($7, '{}'::jsonb), $8) on conflict (id) do nothing`,
+      [
+        src.id,
+        src.name,
+        src.type,
+        src.baseUrl,
+        src.status,
+        src.checkIntervals ? JSON.stringify(src.checkIntervals) : null,
+        src.requestLimits ? JSON.stringify(src.requestLimits) : null,
+        src.review &&
+          JSON.stringify({
+            reviewedOn: src.review.decision === 'allowed' ? new Date().toISOString().slice(0, 10) : null,
+            ...(src.review.decision === 'allowed' ? { reviewer: admin.name } : {}),
+            decision: src.review.decision,
+            notes: src.review.notes,
+          }),
+      ],
+    );
+  }
   console.log('Seeded users, company profile v1, rules v1 and sources.');
 
   if (story) {
     await boss('script');
     console.log('Running the first GeM import (quiet, EC-10)...');
-    const r = await runSourceCheck('gem', 'manual');
+    const r = await runSourceCheck(DRILL_SOURCE_ID, 'manual');
     console.log('Import:', r);
     // Process the pipeline in-process so the dashboard is ready; the queued copies are no-ops later.
     const tenders = await q<{ id: string }>(

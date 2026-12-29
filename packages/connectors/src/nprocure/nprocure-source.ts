@@ -36,9 +36,10 @@ export const NPROCURE_SELECTORS = {
 } as const;
 
 export class NprocureSource implements TenderSource {
-  readonly id = 'nprocure';
   readonly listing = 'paged' as const;
+  /** `id` is the source's ID in the registry and the sources table. */
   constructor(
+    readonly id: string,
     private baseUrl: string,
     private http: PoliteClient,
   ) {}

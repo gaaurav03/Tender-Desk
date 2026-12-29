@@ -192,3 +192,18 @@ Format: **context** (what forced a choice), **decision**, **consequences** (what
 - **Consequences:** the cursor is opaque, so its format can change; an old link to page two then gives a 400 and
   the person reloads. Totals are counted on the first page only. A chat-like view (the WhatsApp simulator) is not a
   list: it shows the latest messages with a capped `limit`.
+
+### D-025: One source registry in code; files split by moving code, not rewriting it
+- **Context:** C-09. Source IDs (`'gem'`, `'manual'`) were written in the scheduler, reports, seed, drills and manual
+  entry, and 17 files were over 500 lines.
+- **Decision:** `packages/core/src/sources.ts` holds every source: its row, its connector, and what it can do
+  (keyword search, the quiet-portal alarm, a listed start time). Code asks `sourcesWith(capability)`; a test fails
+  when code outside the registry, tests and the stand-in writes a portal ID as a string. Large files were split by
+  moving whole declarations into topic files, checked statement by statement against the old file, so the split
+  changes no behaviour. Where two parts would import each other, the shared helpers got their own file.
+  `max-lines` is an ESLint error at 500, tests included.
+- **Consequences:** a new portal is one registry entry plus its connector. The source rows stay in the database
+  for history and status; the registry is what the code reads for behaviour. Two stand-in files stay over 500
+  lines, named in the ESLint config with the reason: sample bid data, and one small server whose handlers share one
+  mutable state object.
+

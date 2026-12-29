@@ -66,19 +66,25 @@ Two pull requests:
 
 ### Source registry
 
-- `packages/core/src/sources.ts` is the one place that names sources: it builds the connectors and says what each
-  can do (keyword search, the "no new tenders" alarm, recognising its URLs in a manual add). Code asks the registry
-  ("the sources with keyword search") instead of naming one. The manual source's ID is a constant there.
-- The demo controls and the Sources page read the list of stand-in portals from the API.
-- **Check:** a search for each source ID in `apps/` and `packages/` finds only the registry, the fake portal, the
-  migrations that create the rows, and tests.
+- `packages/core/src/sources.ts` is the one place that names sources: it builds the connectors, gives the seed
+  each source's row, and says what each can do (keyword search, the "no new tenders" alarm, a listed start time for
+  the discovery delay). Code asks the registry ("the sources with keyword search") instead of naming one. The manual
+  source's ID and the drills' source are constants there.
+- The demo controls on the Sources page are built from the list of portals the stand-in reports through the API,
+  and the API checks a portal key against that list.
+- **Check:** a unit test reads every file in `apps/`, `packages/` and `scripts/` and fails when a portal ID is
+  written as a string outside the registry, the fake portal and tests (proved by planting one). SQL migrations,
+  which create the rows, are not scanned.
 
 ### Files under 500 lines
 
 - Each file over 500 lines is split by topic, without changing behaviour. Examples: `pipeline.ts` into classify,
   documents and assess; `sections.tsx` into one file per tab; the Settings page into one file per tab.
-- **Check:** a script in CI fails when a source file passes 500 lines. Test data files (the fake portal's bids) are
-  listed as exceptions, with the reason.
+- Code is moved, not rewritten: whole declarations move to topic files, and a script compares the old file's
+  statements with the new files' (whitespace and an added `export` aside). Where two parts would import each other,
+  their shared helpers get a file of their own.
+- **Check:** ESLint's `max-lines` is an error at 500, counting every line, tests included; lint runs in CI and the
+  pre-commit hook. Two stand-in portal files are listed as exceptions, with the reason (D-025).
 
 ## Acceptance (from PLAN.md)
 

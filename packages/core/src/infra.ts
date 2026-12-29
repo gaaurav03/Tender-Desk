@@ -5,7 +5,7 @@ import { env, STARTER_GLOSSARY_HI, STARTER_RULES } from '@tf/config';
 import { connectionOptions, db, one, q, QUEUE_SCHEMA, type Queryable } from '@tf/db';
 import type { CompanyProfileData, RulesConfig } from '@tf/domain';
 import { ClaudeReader, DeterministicReader, type AiReader } from '@tf/documents';
-import { GemSource, NicHomeSource, NprocureSource, PoliteClient, type TenderSource } from '@tf/connectors';
+import { PoliteClient, type TenderSource } from '@tf/connectors';
 import {
   CloudApiWhatsApp,
   OutboxEmail,
@@ -14,6 +14,7 @@ import {
   type WhatsAppProvider,
 } from '@tf/messaging';
 import { getSettings } from './settings';
+import { buildSources } from './sources';
 
 // ---------- queue ----------
 
@@ -241,11 +242,7 @@ export function svc(): Services {
         e.FILE_STORE === 'db'
           ? new DbFileStore(new LocalFileStore(join(process.cwd(), e.STORAGE_DIR)))
           : new LocalFileStore(join(process.cwd(), e.STORAGE_DIR)),
-      sources: {
-        gem: new GemSource(e.GEM_BASE_URL, http),
-        mahatenders: new NicHomeSource('mahatenders', e.MAHATENDERS_BASE_URL, 'Maharashtra', http),
-        nprocure: new NprocureSource(e.NPROCURE_BASE_URL, http),
-      },
+      sources: buildSources(e, http),
       ai: e.ANTHROPIC_API_KEY
         ? new ClaudeReader(
             e.ANTHROPIC_API_KEY,
