@@ -37,21 +37,32 @@ export async function saveListing(
       ...(l.documentUrl ? [{ url: l.documentUrl, kind: 'bid' }] : []),
       ...l.changeNoticeUrls.map((url) => ({ url, kind: 'corrigendum' })),
     ];
-    const sighting = await one<{ id: number; tender_id: string; last_listing: typeof listing | null }>(
+    const sighting = await one<{
+      id: number;
+      tender_id: string;
+      last_listing: typeof listing | null;
+      portal_status: string;
+    }>(
       c,
-      'select id, tender_id, last_listing from tender_sightings where source_id = $1 and source_ref = $2 for update',
+      `select s.id, s.tender_id, s.last_listing, t.portal_status from tender_sightings s
+        join tenders t on t.id = s.tender_id where s.source_id = $1 and s.source_ref = $2 for update of s`,
       [sourceId, l.sourceRef],
     );
     const portalStatus = l.startAt && l.startAt.getTime() > now.getTime() ? 'upcoming' : 'open';
 
     if (sighting) {
-      // Rule 1: same source and same source ID is the same tender.
+      // Rule 1: same source and same source ID is the same tender. Compared with sorted keys: jsonb reorders
+      // them, so comparing the stored text with the new text called every listing changed on every check.
+      // The same listing can still move an upcoming tender to open once its start has passed.
+      const opens = ['upcoming', 'unknown'].includes(sighting.portal_status) && sighting.portal_status !== portalStatus;
+      if (sameValue(sighting.last_listing, listing) && !opens) {
+        await c.query('update tender_sightings set last_seen_at = now() where id = $1', [sighting.id]);
+        return { outcome: 'unchanged', tenderId: sighting.tender_id };
+      }
       await c.query(
         'update tender_sightings set last_seen_at = now(), last_listing = $2, doc_urls = $3 where id = $1',
         [sighting.id, JSON.stringify(listing), JSON.stringify(docUrls)],
       );
-      if (JSON.stringify(sighting.last_listing) === JSON.stringify(listing))
-        return { outcome: 'unchanged', tenderId: sighting.tender_id };
       const t = (await one<TenderRow>(c, 'select * from tenders where id = $1', [sighting.tender_id]))!;
       const newNotices = l.changeNoticeUrls.filter((u) => !(sighting.last_listing?.docs ?? []).includes(u));
       const { changed } = await applyTenderChanges(
