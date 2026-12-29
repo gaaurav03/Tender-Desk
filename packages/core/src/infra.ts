@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import PgBoss from 'pg-boss';
 import { env, STARTER_GLOSSARY_HI, STARTER_RULES } from '@tf/config';
 import { connectionOptions, db, one, q, type Queryable } from '@tf/db';
@@ -158,9 +158,14 @@ export interface FileStore {
 }
 export class LocalFileStore implements FileStore {
   constructor(private root: string) {}
+  /**
+   * Keys are made by the server (content hashes and record IDs), never taken from a request. The check still
+   * refuses any key that would leave the folder, including a sibling folder sharing its name (storage-old/).
+   */
   private path(key: string) {
-    const p = resolve(this.root, key);
-    if (!p.startsWith(resolve(this.root))) throw new Error('Invalid storage key');
+    const root = resolve(this.root);
+    const p = resolve(root, key);
+    if (!p.startsWith(root + sep) || !/^[\w./%-]+$/.test(key)) throw new Error('Invalid storage key');
     return p;
   }
   async put(key: string, body: Uint8Array | string) {
