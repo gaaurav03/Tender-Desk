@@ -191,10 +191,10 @@ describe('PRD drill: AI spending cap reached', () => {
   });
 });
 
-describe('EC-12 Hindi title translation inside the title checks', () => {
-  // Regression: the translation's cost log was written on another connection while the title checks
-  // held the tender row, and its foreign key waited on that lock forever.
-  it('translates and logs without waiting on its own lock', { timeout: 15_000 }, async () => {
+describe('EC-12 Hindi title translation for a tender added by hand', () => {
+  // The translation is made before the tender row exists (C-01), so its cost log is linked to the tender
+  // afterwards, in the same transaction that saves it.
+  it('translates, and logs the cost against the tender', { timeout: 15_000 }, async () => {
     const neha = (await one<Actor>(db(), `select * from users where email = 'neha@northwind.example'`))!;
     const id = uniq();
     const t = await addManualTender(

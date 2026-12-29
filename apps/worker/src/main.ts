@@ -73,7 +73,7 @@ class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
   /**
    * Small-host mode (WORKER_SLOTS set, e.g. free Render with a pooled database of ~15 connections).
    * The normal mode runs about 26 jobs at once, and a job can hold a second connection while it holds a
-   * first (a run lock, a transaction), so a small pool starves: every connection is held by a job waiting
+   * first (a transaction), so a small pool starves: every connection is held by a job waiting
    * for another. Here a few slots take one job at a time, and only when free: a job is never "active"
    * while it waits, so pg-boss's expiry and retries stay correct. Slot 0 takes everything; the others
    * skip the long jobs (portal checks, document reading) so replies, messages and scoring never queue
