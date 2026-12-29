@@ -4,6 +4,37 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 29 Dec 2026: Phase 4b, source registry and file size (C-09)
+
+Branch `phase-4/registry-and-size`. The spec is [phase-4-spec.md](phase-4-spec.md); the decision is D-025.
+
+**Done**
+- One source registry (`packages/core/src/sources.ts`): each source's row, connector and capabilities. The
+  scheduler, watchdog, reports, seed, manual entry and drills ask it instead of naming `'gem'` or `'manual'`. The
+  Sources page's demo controls are built from the portals the stand-in reports.
+- Every file is now under 500 lines except two stand-in portal files, which are listed with the reason. Seventeen
+  files were split by topic: the settings, tender, tender list and reports pages, the UI kit, the pipeline (one file
+  per step), ingest, manual entry, the drills, the tenders and admin controllers, the stand-in's state-portal data
+  and the domain tests. `max-lines` is now a lint error.
+- The route-table test listed controller files by name and missed the new ones; it now finds them all.
+
+**Checked**
+- Unit tests 172, integration tests 158, lint 0 errors, format and typecheck clean.
+- Each split was compared statement by statement with the old file: code moved, not changed. The only intended
+  differences are a renamed component (`Reports` to `ReportsBody`, which shared a name with a type), the tender
+  list's filter panel taken out as a component, and an unused re-export dropped.
+- The literal-ID test fails when a portal ID is planted in the scheduler; `max-lines` fails on a 505-line file.
+- With every controller included, the route table equals the old one: no route changed its access level.
+- In the running dashboard: the Sources page demo controls (publishing a Maharashtra tender), the tender list
+  filters, settings, reports and a tender page. The `empty` and `reset` drills run.
+
+**Open:** locally on Windows, a few runs of the test suites failed to start every file with "Vitest failed to find
+the runner", then passed unchanged on the next run (ten clean runs in a row after). Not seen in CI.
+
+**Next:** lines over 120 characters (SQL, class strings and comments), the rest of C-09. Then phase 5.
+
+---
+
 ## 29 Dec 2026: Phase 4a, search, paging and load (C-08)
 
 Branch `phase-4/search-and-paging`. The spec is [phase-4-spec.md](phase-4-spec.md).
