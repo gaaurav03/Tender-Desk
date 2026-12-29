@@ -43,6 +43,11 @@ const Env = z.object({
   DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(1000).max(600_000).default(30_000),
   /** Small-host mode for the worker: run this many jobs at a time (0 = the normal per-queue concurrency). */
   WORKER_SLOTS: z.coerce.number().int().min(0).max(16).default(0),
+  /**
+   * Small-host mode: the longest an idle slot waits before it looks for work again. A new job waits at most this
+   * long; once a job runs, the slot looks again after 1 second.
+   */
+  WORKER_IDLE_MAX_SECONDS: z.coerce.number().int().min(1).max(60).default(10),
   /** Comma-separated host names documents may be downloaded from. */
   APPROVED_DOCUMENT_HOSTS: z.string().default('localhost,127.0.0.1,bidplus.gem.gov.in'),
   GEM_BASE_URL: z.string().default('http://localhost:4100'),

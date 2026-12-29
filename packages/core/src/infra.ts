@@ -56,6 +56,16 @@ export function boss(role: 'worker' | 'api' | 'script' = 'api'): Promise<PgBoss>
         supervise: role === 'worker',
         schedule: role === 'worker',
         max: env().PGBOSS_POOL_MAX,
+        // Small-host mode: pg-boss's housekeeping runs a 4 KB statement per queue each minute, the largest
+        // traffic left once the worker stopped fetching from empty queues. Every 5 minutes is enough there:
+        // a crashed job is retried at most 5 minutes later, and a restart retries it at once (D-027).
+        ...(env().WORKER_SLOTS > 0 && {
+          superviseIntervalSeconds: 300,
+          monitorIntervalSeconds: 300,
+          cronWorkerIntervalSeconds: 15,
+          // Keep connections open between those runs: each new one is a TLS handshake to the database.
+          idleTimeoutMillis: 120_000,
+        }),
       });
       b.on('error', (e) => console.error('[pg-boss]', e.message));
       await b.start();
@@ -100,6 +110,24 @@ export async function recoverInterruptedJobs(): Promise<number> {
         message: 'Worker restarted while this job was running; retried from the last saved step',
       });
   return rows.length;
+}
+
+/**
+ * The queues that have a job ready now, in one short query. Small-host mode asks this before it fetches,
+ * instead of one fetch per queue every second: on a host that bills outbound traffic (free Render, with the
+ * database at another provider) those fetches were nearly all of it. Uses pg-boss's own index (D-027).
+ */
+export async function readyQueues(c: Queryable = db()): Promise<Set<string>> {
+  const rows = await q<{ name: string }>(
+    c,
+    `select distinct name from ${QUEUE_SCHEMA}.job where state < 'active' and start_after < now()`,
+  );
+  return new Set(rows.map((r) => r.name));
+}
+
+/** How long an idle worker slot waits after `emptyRounds` rounds in a row found nothing: 1, 2, 4 ... up to the cap. */
+export function idleWaitMs(emptyRounds: number, maxSeconds: number): number {
+  return Math.min(1000 * 2 ** Math.max(0, emptyRounds - 1), maxSeconds * 1000);
 }
 
 export async function stopBoss() {

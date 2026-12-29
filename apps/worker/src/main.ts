@@ -13,11 +13,13 @@ import {
   cleanup,
   downloadDocuments,
   handleInbound,
+  idleWaitMs,
   JOBS,
   queueKeywordBatches,
   queueDueFastChecks,
   queueNightlyChecks,
   readDocument,
+  readyQueues,
   recheckFollowed,
   recoverInterruptedJobs,
   runSourceCheck,
@@ -102,11 +104,16 @@ class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
       ].map((name) => ({ name, fn: this.handlers[name]!.fn, cron: false })),
       ...crons.map((c) => ({ name: c.name, fn: () => c.run(), cron: true })),
     ];
+    const maxIdle = env().WORKER_IDLE_MAX_SECONDS;
     const slot = async (i: number) => {
       const queues = i === 0 ? order : order.filter((q) => !LONG.has(q.name));
+      let emptyRounds = 0;
       while (!this.stopping) {
         let ran = false;
+        // One short query says which queues have work; when it fails, try every queue as before.
+        const ready = await readyQueues().catch(() => null);
         for (const q of queues) {
+          if (ready && !ready.has(q.name)) continue;
           const [job] = await b.fetch<Record<string, unknown>>(q.name, { batchSize: 1 }).catch(() => []);
           if (!job) continue;
           ran = true;
@@ -124,7 +131,9 @@ class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
           }
           break; // back to the top: the most urgent queue goes first again
         }
-        if (!ran) await new Promise((r) => setTimeout(r, 1000));
+        // Idle: wait 1, 2, 4 ... seconds up to WORKER_IDLE_MAX_SECONDS, and back to 1 once a job runs (D-027).
+        emptyRounds = ran ? 0 : emptyRounds + 1;
+        if (!ran) await new Promise((r) => setTimeout(r, idleWaitMs(emptyRounds, maxIdle)));
       }
     };
     for (let i = 0; i < slots; i++) void slot(i);

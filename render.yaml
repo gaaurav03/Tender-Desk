@@ -45,3 +45,7 @@ services:
         value: '2'
       - key: WORKER_SLOTS
         value: '2'
+      # Render's free plan includes 5 GB of outbound traffic a month, and every query to Supabase counts. An idle
+      # worker waits up to this long before it looks for work again (D-027).
+      - key: WORKER_IDLE_MAX_SECONDS
+        value: '10'

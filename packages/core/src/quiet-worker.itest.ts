@@ -1,12 +1,12 @@
 /**
- * D-027: on a host that bills outbound traffic, an idle demo must not talk to the database all day. A portal check
- * that finds a listing unchanged writes one small update.
+ * D-027: on a host that bills outbound traffic, an idle demo must not talk to the database all day. The worker
+ * asks once which queues have work, and a portal check that finds a listing unchanged writes one small update.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeDb, db, one, q } from '@tf/db';
 import { DAY } from '@tf/domain';
 import { type ListedTender } from '@tf/connectors';
-import { boss, saveListing, stopBoss } from './index';
+import { boss, readyQueues, saveListing, stopBoss } from './index';
 
 const SOURCE = 'itest-quiet';
 let n = 0;
@@ -53,6 +53,25 @@ afterAll(async () => {
 });
 
 describe('D-027 a quiet worker on a small host', () => {
+  it('D-027 one query names the queues with a job ready now, and leaves out jobs that are not due yet', async () => {
+    const b = await boss('script');
+    const now = `itest.ready.${uniq().toLowerCase()}`;
+    const later = `itest.later.${uniq().toLowerCase()}`;
+    await b.createQueue(now);
+    await b.createQueue(later);
+    await b.send(now, {});
+    await b.send(later, {}, { startAfter: 3600 });
+
+    const ready = await readyQueues();
+    expect(ready.has(now)).toBe(true);
+    expect(ready.has(later)).toBe(false);
+
+    // Once taken, the job is active, and the queue is no longer ready.
+    const [job] = await b.fetch(now);
+    expect(job).toBeDefined();
+    expect((await readyQueues()).has(now)).toBe(false);
+  });
+
   it('D-027 a listing seen again unchanged is reported unchanged, with only its last-seen time written', async () => {
     const l = listed();
     const first = await saveListing(SOURCE, l, { quiet: true, runStartedAt: new Date() });
