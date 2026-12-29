@@ -45,14 +45,13 @@ export function db(): Pool {
       connectionTimeoutMillis: 10_000,
       idleTimeoutMillis: 30_000,
       application_name: process.env.APP_NAME ?? 'tender-finder',
+      // Awaited before the connection is handed out; if it fails, the connection is dropped, never used unlimited.
+      onConnect: async (client) => {
+        await client.query(sessionSettingsSql(e.DB_STATEMENT_TIMEOUT_MS));
+      },
     });
     // A connection dropped while idle (a restarted database, a pooler timeout) must not crash the process.
     pool.on('error', (err) => console.error('[db] idle connection error:', err.message));
-    pool.on('connect', (client) => {
-      client.query(sessionSettingsSql(e.DB_STATEMENT_TIMEOUT_MS)).catch((err: Error) => {
-        console.error('[db] could not apply session settings:', err.message);
-      });
-    });
   }
   return pool;
 }
