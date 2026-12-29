@@ -24,8 +24,11 @@ Two pull requests:
 - `likeContains(text)` in `@tf/db` escapes `\`, `%` and `_` and wraps the result in `%…%`. Queries use
   `ilike $n escape '\'`. The state filter becomes an exact, case-insensitive match.
 - Migration 012 adds trigram indexes on `buyer` and `tender_number` (title has one already).
-- **Tests:** `100%` finds only a title containing `100%`; `e_office` does not match `eXoffice`; a backslash is literal.
-  `EXPLAIN` on the search uses an index, not a sequential scan, once the table has enough rows.
+- **Tests:** `100%` finds only a title containing `100%`; `e_office` does not match `eXoffice`; a backslash is literal;
+  a word found only inside a document still finds its tender.
+- **Index use** is checked with `EXPLAIN ANALYZE` on the load-test database (5,304 tenders), where the planner has
+  enough rows to prefer an index. The test database is too small for that check to mean anything. The load test
+  found the search scanning every tender; it is now a `union` of one lookup per index (see the report).
 
 ### Paging
 
