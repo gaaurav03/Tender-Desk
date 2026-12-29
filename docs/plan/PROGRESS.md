@@ -22,8 +22,10 @@ flat 150 MB an hour, night included. The database is at Supabase, so every query
 small-host mode, pooled connections kept for 2 minutes, and listings compared with sorted keys. With the sample portal,
 API and worker running for 5 minutes: to the database 85.8 → 3.7 MB an hour, from it 45 → 3.6 MB an hour.
 
-**Checked:** tests named D-027 (the queue check skips jobs not yet due; an unchanged listing does not wait for a
-locked tender, and that test fails on the old code). Unit 185, integration 178, lint, format and typecheck clean.
+**Checked:** tests named D-027: the queue check skips jobs not yet due; an unchanged listing does not wait for a
+locked tender (fails on the old code); an unchanged listing still opens an upcoming tender once its start passes. My
+first version of the listing fix broke that last one, the self-review caught it, and the test fails on that
+version. Unit 185, integration 179, lint, format and typecheck clean.
 
 **Next:** the demo comes back when Render resets the allowance (1 Jan); then deploy and run the smoke test. Phase 5b
 meanwhile, all local.
