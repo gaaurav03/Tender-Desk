@@ -236,9 +236,13 @@ export default function HomePage() {
                       <p className="line-clamp-2 text-[14px] font-medium text-ink sm:line-clamp-none sm:truncate group-hover:underline group-hover:decoration-line-strong group-hover:underline-offset-2">
                         {t.title}
                       </p>
-                      <p className="truncate text-[12.5px] text-muted">
-                        {t.buyer} · <Money paise={t.value_paise} compact />{' '}
-                        {t.work_type && <>· {WORK_TYPE_LABEL[t.work_type]}</>}
+                      {/* A long buyer name is cut short; the value always shows in full (U-02, 375 px). */}
+                      <p className="flex min-w-0 gap-1 whitespace-nowrap text-[12.5px] text-muted">
+                        <span className="min-w-0 truncate">{t.buyer}</span>
+                        <span className="shrink-0">
+                          · <Money paise={t.value_paise} compact />
+                        </span>
+                        {t.work_type && <span className="min-w-0 truncate">· {WORK_TYPE_LABEL[t.work_type]}</span>}
                       </p>
                     </div>
                     <div className="hidden shrink-0 flex-col items-end gap-1 md:flex">
