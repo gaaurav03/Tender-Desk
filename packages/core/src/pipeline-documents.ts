@@ -14,7 +14,7 @@ import { applyTenderChanges, type TenderRow } from './changes';
 import { currentRules, enqueue, JOBS, svc } from './infra';
 import { callAiWithBudget } from './ai-budget';
 import { env } from '@tf/config';
-import { upsertSimpleFact } from './ingest';
+import { upsertSimpleFact } from './listing';
 import { openReview, currentFacts } from './pipeline-shared';
 
 // ---------- step: download ----------

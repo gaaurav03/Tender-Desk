@@ -12,7 +12,7 @@ import { composeReminder } from '@tf/messaging';
 import { applyTenderChanges, follow, getTender, type TenderRow } from './changes';
 import { currentProfile, enqueue, JOBS, tenderUrl } from './infra';
 import { getSettings } from './settings';
-import { upsertSimpleFact } from './ingest';
+import { upsertSimpleFact } from './listing';
 import { activeUsers, notifyAdmins, queueMessage, type UserRow } from './notify';
 
 export class DomainError extends Error {

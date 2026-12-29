@@ -4,7 +4,7 @@ import { getTender, type TenderRow } from './changes';
 import { currentRules, enqueue, JOBS, svc } from './infra';
 import { getSettings } from './settings';
 import { callAiWithBudget } from './ai-budget';
-import { upsertSimpleFact } from './ingest';
+import { upsertSimpleFact } from './listing';
 import { saveRejection } from './pipeline-shared';
 
 // ---------- step: classify ----------
