@@ -39,7 +39,7 @@ afterAll(async () => {
 describe('D-013 a guest looks around read-only', () => {
   it('the sign-in page learns guest access is on, and nothing about people', async () => {
     const r = await request(app.getHttpServer()).get('/auth/options');
-    expect(r.body).toEqual({ google: false, guest: true, demo: true });
+    expect(r.body).toEqual({ google: false, guest: true, demo: true, uploads: { maxMb: 25, maxFiles: 5 } });
   });
 
   it('a guest session has no user row and no personal data', async () => {

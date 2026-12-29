@@ -28,6 +28,8 @@ const Env = z.object({
    * debugging copies, and keeping them in the database would fill a free plan's storage in days.
    */
   FILE_STORE: z.enum(['local', 'db']).default('local'),
+  /** Largest file a person may upload (S-04). Uploads go to a temporary folder on disk, never memory. */
+  UPLOAD_MAX_MB: z.coerce.number().int().min(1).max(200).default(25),
   /** Connections per process. A hosted pooler (Supabase's free session pooler) allows only about 15 in all. */
   DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
   PGBOSS_POOL_MAX: z.coerce.number().int().min(1).max(20).default(5),

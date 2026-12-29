@@ -1,5 +1,6 @@
 export * from './infra';
 export * from './settings';
+export * from './uploads';
 export * from './notify';
 export * from './changes';
 export * from './ingest';

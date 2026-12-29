@@ -25,6 +25,7 @@ import {
   follow,
   JOBS,
   enqueue,
+  MAX_UPLOAD_FILES,
   recordFeedback,
   resolveReviewItem,
   sendManualReminder,
@@ -61,13 +62,22 @@ import {
   type Viewer,
 } from './http';
 import { exportRows, homeSummary, listTenders, ListQuery, tenderDetail } from './queries';
+import { readUploads, removeUploads, uploadOptions, type DiskUpload } from './uploads';
 
-interface Upload {
-  originalname: string;
-  buffer: Buffer;
-  size: number;
+/**
+ * Quarantine (S-04): a file is opened only after the sandboxed reader has read it. Until then it may be anything,
+ * so nobody's browser gets it; a file that could not be read stays closed and is opened from the portal instead.
+ */
+function assertReleased(readStatus: string) {
+  if (readStatus === 'read') return;
+  if (readStatus === 'failed' || readStatus === 'needs_manual')
+    throw new DomainError(
+      'QUARANTINED',
+      'This file could not be read safely, so it is not opened here. Open it on the portal.',
+      409,
+    );
+  throw new DomainError('QUARANTINED', 'This file is still being checked. It opens once it has been read safely.', 409);
 }
-const UPLOAD_LIMITS = { limits: { fileSize: 200 * 1024 * 1024, files: 10 } };
 
 @Controller()
 export class TendersController {
@@ -153,8 +163,16 @@ export class TendersController {
 
   /** Add by hand: a portal link or number plus details, or uploaded files. */
   @Post('tenders')
-  @UseInterceptors(FilesInterceptor('files', 10, UPLOAD_LIMITS))
-  async add(@Body() body: unknown, @UploadedFiles() files: Upload[] | undefined, @CurrentUser() user: SessionUser) {
+  @UseInterceptors(FilesInterceptor('files', MAX_UPLOAD_FILES, uploadOptions(MAX_UPLOAD_FILES)))
+  async add(@Body() body: unknown, @UploadedFiles() files: DiskUpload[] | undefined, @CurrentUser() user: SessionUser) {
+    try {
+      return await this.addTender(body, await readUploads(files), user);
+    } finally {
+      await removeUploads(files);
+    }
+  }
+
+  private async addTender(body: unknown, files: { name: string; body: Buffer }[], user: SessionUser) {
     const b = parse(
       z
         .object({
@@ -225,7 +243,7 @@ export class TendersController {
     const t = await addManualTender(
       user,
       { ...b, closingAt: closing.at, closingTimeStated: closing.timeStated },
-      (files ?? []).map((f) => ({ name: f.originalname, body: f.buffer })),
+      files,
     );
     return { id: t.id };
   }
@@ -417,22 +435,21 @@ export class TendersController {
   }
 
   @Post('tenders/:id/documents')
-  @UseInterceptors(FileInterceptor('file', UPLOAD_LIMITS))
+  @UseInterceptors(FileInterceptor('file', uploadOptions(1)))
   async upload(
     @Param('id', ParseUUIDPipe) id: string,
-    @UploadedFile() file: Upload | undefined,
+    @UploadedFile() file: DiskUpload | undefined,
     @Body() body: { replaces?: string },
     @CurrentUser() user: SessionUser,
   ) {
-    if (!file)
-      throw new DomainError('VALIDATION', 'Choose a file', 400, { fieldErrors: { file: 'Choose a PDF file' } });
-    const replaces = z.string().uuid().safeParse(body?.replaces);
-    return uploadDocument(
-      user,
-      id,
-      { name: file.originalname, body: file.buffer },
-      replaces.success ? replaces.data : null,
-    );
+    try {
+      if (!file) throw new DomainError('VALIDATION', 'Choose a file', 400, { fieldErrors: { file: 'Choose a file' } });
+      const replaces = z.string().uuid().safeParse(body?.replaces);
+      const [upload] = await readUploads([file]);
+      return await uploadDocument(user, id, upload!, replaces.success ? replaces.data : null);
+    } finally {
+      await removeUploads([file]);
+    }
   }
 
   @Post('tenders/:id/split')
@@ -543,8 +560,13 @@ export class TendersController {
   @AllowGuest()
   @Get('documents/:id/link')
   async docLink(@Param('id', ParseUUIDPipe) id: string) {
-    const d = await one<{ storage_key: string | null }>(db(), 'select storage_key from documents where id = $1', [id]);
+    const d = await one<{ storage_key: string | null; read_status: string }>(
+      db(),
+      'select storage_key, read_status from documents where id = $1',
+      [id],
+    );
     if (!d?.storage_key) throw new DomainError('NOT_FOUND', 'This document has no stored file', 404);
+    assertReleased(d.read_status);
     return { url: `/api/files/${fileToken(id)}`, expiresInSeconds: 600 };
   }
 
@@ -559,12 +581,13 @@ export class TendersController {
         'This file link has expired. Open the document again from the tender page.',
         410,
       );
-    const d = await one<{ storage_key: string; file_name: string; mime: string | null }>(
+    const d = await one<{ storage_key: string; file_name: string; mime: string | null; read_status: string }>(
       db(),
-      'select storage_key, file_name, mime from documents where id = $1',
+      'select storage_key, file_name, mime, read_status from documents where id = $1',
       [id],
     );
     if (!d) throw new DomainError('NOT_FOUND', 'Document not found', 404);
+    assertReleased(d.read_status);
     const body = await svc().files.get(d.storage_key);
     // PDFs and images open in the browser; Word, Excel and ZIP files download. Never served as HTML.
     const type = ({ pdf: 'application/pdf', png: 'image/png', jpeg: 'image/jpeg' } as Record<string, string>)[

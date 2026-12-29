@@ -740,7 +740,8 @@ export function DocumentsPanel({ d, onChanged }: { d: TenderDetail; onChanged: (
               <Badge tone={READ[doc.read_status]?.tone ?? 'neutral'} dot>
                 {READ[doc.read_status]?.label ?? doc.read_status}
               </Badge>
-              {doc.mime ? (
+              {/* Quarantine: a file opens only after the sandboxed reader has read it (S-04). */}
+              {doc.mime && doc.read_status === 'read' ? (
                 <Button size="sm" icon="external" onClick={() => open(doc.id)}>
                   Open
                 </Button>

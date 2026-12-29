@@ -19,7 +19,7 @@ import {
   Textarea,
   useToast,
 } from '@/components/ui';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, useApi } from '@/lib/api';
 
 const SOURCES = [
   'GeM (by hand)',
@@ -61,6 +61,9 @@ function AddTenderPageInner() {
     note: '',
   });
   const [files, setFiles] = useState<File[]>([]);
+  // The server decides the limits (UPLOAD_MAX_MB); these defaults hold only until they load.
+  const options = useApi<{ uploads?: { maxMb: number; maxFiles: number } }>('/auth/options');
+  const limits = options.data?.uploads ?? { maxMb: 25, maxFiles: 5 };
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [dup, setDup] = useState<{ existingId?: string; title?: string; similar?: Similar[] } | null>(null);
@@ -118,9 +121,9 @@ function AddTenderPageInner() {
 
   const addFiles = (list: FileList | null) => {
     if (!list) return;
-    const next = [...files, ...Array.from(list)].slice(0, 10);
-    const tooBig = next.find((f) => f.size > 200 * 1024 * 1024);
-    if (tooBig) return setErrors((x) => ({ ...x, files: `${tooBig.name} is larger than 200 MB` }));
+    const next = [...files, ...Array.from(list)].slice(0, limits.maxFiles);
+    const tooBig = next.find((f) => f.size > limits.maxMb * 1024 * 1024);
+    if (tooBig) return setErrors((x) => ({ ...x, files: `${tooBig.name} is larger than ${limits.maxMb} MB` }));
     setFiles(next);
     setErrors((x) => ({ ...x, files: '' }));
   };
@@ -308,12 +311,14 @@ function AddTenderPageInner() {
                     choose files
                   </button>
                 </p>
-                <p className="mt-0.5 text-[12px] text-muted">PDF, Word, Excel or ZIP · up to 10 files · 200 MB each</p>
+                <p className="mt-0.5 text-[12px] text-muted">
+                  PDF, Word, Excel, ZIP, image or text · up to {limits.maxFiles} files · {limits.maxMb} MB each
+                </p>
                 <input
                   ref={fileRef}
                   type="file"
                   multiple
-                  accept=".pdf,.doc,.docx,.xls,.xlsx,.zip"
+                  accept=".pdf,.docx,.xlsx,.zip,.png,.jpg,.jpeg,.txt,.csv"
                   className="sr-only"
                   onChange={(e) => addFiles(e.target.files)}
                 />

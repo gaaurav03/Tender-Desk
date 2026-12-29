@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Logger, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { DomainError } from '@tf/core';
+import { DomainError, MAX_UPLOAD_FILES } from '@tf/core';
 import { demoSignIn, env } from '@tf/config';
 import { audit, db, one, q } from '@tf/db';
 import type { Role } from '@tf/domain';
@@ -19,7 +19,12 @@ export class AuthController {
   @Get('auth/options')
   options() {
     const e = env();
-    return { google: googleEnabled(), guest: e.GUEST_ACCESS, demo: demoSignIn() };
+    return {
+      google: googleEnabled(),
+      guest: e.GUEST_ACCESS,
+      demo: demoSignIn(),
+      uploads: { maxMb: e.UPLOAD_MAX_MB, maxFiles: MAX_UPLOAD_FILES },
+    };
   }
 
   /** Sends the browser to Google. 404 when Google sign-in is not set up. */

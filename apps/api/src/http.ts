@@ -15,7 +15,7 @@ import { Reflector } from '@nestjs/core';
 import type { NextFunction, Request, Response } from 'express';
 import { z, type ZodTypeAny } from 'zod';
 import { env } from '@tf/config';
-import { DomainError, type Actor } from '@tf/core';
+import { DomainError, MAX_UPLOAD_FILES, tooLargeMessage, type Actor } from '@tf/core';
 import { db, one } from '@tf/db';
 import { CSRF_HEADER, csrfMatches, findSession, revokeSession, type SessionRow } from './sessions';
 import type { Role } from '@tf/domain';
@@ -196,10 +196,15 @@ export class ErrorFilter implements ExceptionFilter {
     } else if (e instanceof HttpException) {
       status = e.getStatus();
       const r = e.getResponse();
-      body = {
-        code: status === 404 ? 'NOT_FOUND' : status === 413 ? 'TOO_LARGE' : 'HTTP_ERROR',
-        message: typeof r === 'string' ? r : ((r as { message?: string }).message ?? e.message),
-      };
+      const message = typeof r === 'string' ? r : ((r as { message?: string }).message ?? e.message);
+      body = { code: status === 404 ? 'NOT_FOUND' : 'HTTP_ERROR', message };
+      // The upload limits, raised by multer while the file arrives: say it in words a person can act on.
+      if (status === 413)
+        body = { code: 'TOO_LARGE', message: tooLargeMessage(), fieldErrors: { file: tooLargeMessage() } };
+      if (status === 400 && /multipart|unexpected end of form|malformed/i.test(message))
+        body = { code: 'BAD_UPLOAD', message: 'The upload could not be read. Choose the file again and retry.' };
+      if (status === 400 && /too many files/i.test(message))
+        body = { code: 'TOO_MANY_FILES', message: `Upload at most ${MAX_UPLOAD_FILES} files at a time` };
     } else if (isPgError(e) && e.code === '23505') {
       status = 409;
       body = { code: 'ALREADY_EXISTS', message: 'That record already exists' };
