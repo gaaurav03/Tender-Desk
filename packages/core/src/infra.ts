@@ -13,7 +13,7 @@ import {
   type EmailProvider,
   type WhatsAppProvider,
 } from '@tf/messaging';
-import { DEFAULT_SETTINGS, getSettings } from './settings';
+import { getSettings } from './settings';
 
 // ---------- queue ----------
 
@@ -121,11 +121,16 @@ export async function enqueue(c: Queryable | null, name: JobName, data: object, 
 
 // ---------- settings ----------
 
-/** AI spend for the current IST calendar day, in paise. One definition for the cap, the warning and the screen. */
+/**
+ * AI spend for the current IST calendar day, in paise. One definition for the cap, the warning and the screen.
+ * A call still running, or one whose process died, counts at its reserved worst case (C-02).
+ */
 export async function aiSpentTodayPaise(c: Queryable = db()): Promise<number> {
   const r = await one<{ paise: string | number }>(
     c,
-    `select coalesce(sum(cost_paise),0)::bigint as paise from ai_calls where created_at >= date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'`,
+    `select coalesce(sum(case when state = 'done' then cost_paise else greatest(cost_paise, reserved_paise) end), 0)::bigint
+       as paise
+     from ai_calls where created_at >= date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'`,
   );
   return Number(r?.paise ?? 0);
 }
@@ -242,7 +247,12 @@ export function svc(): Services {
         nprocure: new NprocureSource(e.NPROCURE_BASE_URL, http),
       },
       ai: e.ANTHROPIC_API_KEY
-        ? new ClaudeReader(e.ANTHROPIC_API_KEY, e.AI_MODEL, DEFAULT_SETTINGS.ai.pricePaisePerMTok, deterministic)
+        ? new ClaudeReader(
+            e.ANTHROPIC_API_KEY,
+            e.AI_MODEL,
+            async () => (await getSettings()).ai.pricePaisePerMTok, // the admin's prices, not the defaults (C-04)
+            deterministic,
+          )
         : deterministic,
       fallbackAi: deterministic,
       whatsapp:

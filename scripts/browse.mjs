@@ -3,7 +3,7 @@
 // view. No browser library: Node 22's built-in WebSocket talks to Edge directly.
 //
 //   node scripts/browse.mjs <out-dir> <width> <step> [<step> ...]
-//   steps:  go:/path   click:<button text>   wait:<ms>   shot:<name>
+//   steps:  go:/path   click:<button text>   fill:<field label or placeholder>=<value>   wait:<ms>   shot:<name>
 //   e.g.    node scripts/browse.mjs var/shots 1440 go:/login "click:Look around as a guest" wait:3000 shot:home
 //
 // The throwaway profile lives under var/ (git-ignored) because the C: drive is nearly full.
@@ -44,6 +44,21 @@ const CLICK_BY_TEXT = `function (text) {
   const el = [...this.querySelectorAll('button, a')].find((b) => b.textContent.trim().includes(text));
   if (!el) return false;
   el.click();
+  return true;
+}`;
+// Finds a visible field by its label, aria-label or placeholder and types into it the way React expects (the native
+// value setter, then an input event). Label and value come in as arguments, like the click text.
+const FILL_BY_LABEL = `function (label, value) {
+  const visible = (el) => el.offsetParent !== null;
+  const fields = [...this.querySelectorAll('input, textarea')].filter(visible);
+  const byLabel = [...this.querySelectorAll('label')].filter(visible).find((l) => l.textContent.trim().includes(label));
+  const el =
+    (byLabel && (byLabel.control ?? byLabel.parentElement.querySelector('input, textarea'))) ??
+    fields.find((f) => (f.getAttribute('aria-label') ?? '').includes(label) || (f.placeholder ?? '').includes(label));
+  if (!el) return false;
+  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
   return true;
 }`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -105,6 +120,16 @@ try {
         returnByValue: true,
       });
       if (!r.result.value) throw new Error(`no button or link with the text "${arg}"`);
+    } else if (kind === 'fill') {
+      const at = arg.indexOf('=');
+      const { result: doc } = await send('Runtime.evaluate', { expression: 'document' });
+      const r = await send('Runtime.callFunctionOn', {
+        objectId: doc.objectId,
+        functionDeclaration: FILL_BY_LABEL,
+        arguments: [{ value: arg.slice(0, at) }, { value: arg.slice(at + 1) }],
+        returnByValue: true,
+      });
+      if (!r.result.value) throw new Error(`no field labelled "${arg.slice(0, at)}"`);
     } else if (kind === 'wait') {
       await sleep(Number(arg));
     } else if (kind === 'shot') {

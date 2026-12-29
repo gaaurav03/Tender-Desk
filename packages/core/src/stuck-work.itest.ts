@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { closeDb, db, one, q, QUEUE_SCHEMA } from '@tf/db';
 import {
   addManualTender,
+  aiSpentTodayPaise,
   assessTender,
   boss,
   JOBS,
@@ -159,5 +160,26 @@ describe('C-05 the sweeper moves on work whose job died', () => {
     );
     await sweepStuckWork();
     expect(await queued(JOBS.classify, `classify:${tenderId}`)).toBeGreaterThan(0);
+  });
+
+  it('C-02 an AI reservation left by a dead process is abandoned but still counts against the cap', async () => {
+    const insert = (minutesAgo: number) =>
+      one<{ id: string }>(
+        db(),
+        `insert into ai_calls (provider, model, prompt_version, input_hash, ok, state, reserved_paise, created_at)
+         values ('claude', 'test', 'test', $1, false, 'reserved', 5000, now() - ($2 || ' minutes')::interval)
+         returning id`,
+        [uniq(), minutesAgo],
+      );
+    const old = (await insert(20))!.id;
+    const fresh = (await insert(1))!.id;
+    const spentBefore = await aiSpentTodayPaise();
+    await sweepStuckWork();
+    const state = async (id: string) =>
+      (await one<{ state: string }>(db(), 'select state from ai_calls where id = $1', [id]))!.state;
+    expect(await state(old)).toBe('abandoned');
+    expect(await state(fresh)).toBe('reserved'); // a call that may still be running is left alone
+    expect(await aiSpentTodayPaise()).toBe(spentBefore);
+    await db().query(`delete from ai_calls where id = any($1)`, [[old, fresh]]);
   });
 });

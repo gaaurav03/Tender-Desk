@@ -180,9 +180,16 @@ export async function correctFact(
   value: unknown,
   display: string,
   reason: string,
+  expectedVersion?: number,
 ) {
   if (!reason.trim()) throw new DomainError('REASON_REQUIRED', 'A correction needs a reason', 422);
   return tx(async (c) => {
+    const t = await getTender(c, tenderId, true);
+    if (!t) throw new DomainError('NOT_FOUND', 'Tender not found', 404);
+    if (expectedVersion !== undefined && expectedVersion !== t.version)
+      throw new DomainError('VERSION_CONFLICT', 'This tender changed since you opened it', 409, {
+        currentVersion: t.version,
+      });
     const before = await one(
       c,
       'select value, display from facts where tender_id = $1 and field = $2 and superseded_by is null',
@@ -242,6 +249,13 @@ export async function recordFeedback(
       'insert into feedback (tender_id, user_id, relevant, reason, corrected_work_type, assessment_id, channel) values ($1,$2,$3,$4,$5,$6,$7)',
       [tenderId, actor.id, relevant, reason, correctedWorkType, a?.id ?? null, channel],
     );
+    await audit(c, {
+      userId: actor.id,
+      action: 'tender.feedback',
+      recordType: 'tender',
+      recordId: tenderId,
+      after: { relevant, reason, correctedWorkType, channel },
+    });
   });
 }
 

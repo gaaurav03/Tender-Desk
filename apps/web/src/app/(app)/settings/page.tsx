@@ -146,7 +146,7 @@ function ProfileTab() {
         () =>
           api<{ version: number; reassessing: number }>('/company-profile', {
             method: 'PUT',
-            json: { data: draft, note },
+            json: { data: draft, note, expectedVersion: p.data!.version },
           }),
         (r) => `Profile v${r.version} saved. Re-scoring ${r.reassessing} open tenders.`,
       );
@@ -580,7 +580,11 @@ function RulesTab() {
   const save = async () => {
     await run(
       'save',
-      () => api<{ version: number }>('/rules', { method: 'PUT', json: { rules: draft, note } }),
+      () =>
+        api<{ version: number }>('/rules', {
+          method: 'PUT',
+          json: { rules: draft, note, expectedVersion: r.data!.rules.version },
+        }),
       (x) => `Rules v${x.version} saved`,
     ).catch(() => undefined);
     setNote('');
@@ -831,6 +835,7 @@ interface SettingsData {
   aiSpentTodayPaise: number;
   aiCalls: { provider: string; model: string; n: number; paise: number }[];
   messages: { channel: string; state: string; n: number }[];
+  reader: { kind: 'claude' | 'rules'; model: string | null };
 }
 
 const SETTING_LABEL: Record<string, Record<string, string>> = {
@@ -901,12 +906,25 @@ function AlertsTab() {
               style={{ width: `${pct}%` }}
             />
           </div>
-          <p className="mt-2 text-[12px] text-muted">
+          <p className="mt-3 text-[13px]">
+            {s.data.reader.kind === 'claude' ? (
+              <>
+                Documents are read by <span className="font-medium">Claude ({s.data.reader.model})</span>
+                {draft.ai?.paused ? ', paused: the rule-based reader stands in.' : '.'}
+              </>
+            ) : (
+              <>
+                Documents are read by the <span className="font-medium">rule-based reader</span>: no ANTHROPIC_API_KEY
+                is set. Every fact still needs a quote found on its page.
+              </>
+            )}
+          </p>
+          <p className="mt-1 text-[12px] text-muted">
             {s.data.aiCalls.length
               ? s.data.aiCalls
                   .map((c) => `${c.provider}/${c.model}: ${c.n} calls, ${formatINR(c.paise)} (7 days)`)
                   .join(' · ')
-              : 'No AI calls in 7 days. The deterministic reader is in use (no ANTHROPIC_API_KEY set).'}
+              : 'No AI calls in 7 days.'}
           </p>
         </div>
       </Card>

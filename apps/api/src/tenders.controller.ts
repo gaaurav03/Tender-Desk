@@ -330,7 +330,7 @@ export class TendersController {
   @MinRole('reviewer')
   async assign(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() user: SessionUser) {
     const b = parse(
-      z.object({ assigneeId: z.string().uuid().nullable(), expectedVersion: z.number().int().positive().optional() }),
+      z.object({ assigneeId: z.string().uuid().nullable(), expectedVersion: z.number().int().positive() }),
       body,
     );
     const t = await assignTender(user, id, b.assigneeId, b.expectedVersion);
@@ -350,6 +350,7 @@ export class TendersController {
       z.object({
         input: z.string().trim().min(1, 'Enter the correct value').max(500),
         reason: z.string().trim().min(3, 'Give a reason for the correction').max(500),
+        expectedVersion: z.number().int().positive(),
       }),
       body,
     );
@@ -379,7 +380,7 @@ export class TendersController {
       value = w.data;
       display = WORK_TYPE_LABEL[w.data];
     }
-    await correctFact(user, id, field, value, display, b.reason);
+    await correctFact(user, id, field, value, display, b.reason, b.expectedVersion);
     return { ok: true };
   }
 
@@ -423,6 +424,7 @@ export class TendersController {
         [id, user.id, b.body],
       );
       await follow(c, id, user.id, 'commented');
+      await audit(c, { userId: user.id, action: 'comment.add', recordType: 'tender', recordId: id });
       return row;
     });
   }
@@ -430,9 +432,19 @@ export class TendersController {
   @Post('tenders/:id/follow')
   async followTender(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() user: SessionUser) {
     const b = parse(z.object({ follow: z.boolean() }), body);
-    if (b.follow) await follow(db(), id, user.id, 'manual');
-    else await db().query('delete from tender_followers where tender_id = $1 and user_id = $2', [id, user.id]);
-    return { ok: true };
+    return tx(async (c) => {
+      if (!(await one(c, 'select 1 from tenders where id = $1', [id])))
+        throw new DomainError('NOT_FOUND', 'Tender not found', 404);
+      if (b.follow) await follow(c, id, user.id, 'manual');
+      else await c.query('delete from tender_followers where tender_id = $1 and user_id = $2', [id, user.id]);
+      await audit(c, {
+        userId: user.id,
+        action: b.follow ? 'tender.follow' : 'tender.unfollow',
+        recordType: 'tender',
+        recordId: id,
+      });
+      return { ok: true };
+    });
   }
 
   @Post('tenders/:id/documents')
@@ -470,9 +482,14 @@ export class TendersController {
 
   @Post('tenders/:id/reassess')
   @MinRole('reviewer')
-  async reassess(@Param('id', ParseUUIDPipe) id: string) {
-    await enqueue(null, JOBS.assess, { tenderId: id }, { singletonKey: `assess:${id}` });
-    return { ok: true };
+  async reassess(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: SessionUser) {
+    return tx(async (c) => {
+      if (!(await one(c, 'select 1 from tenders where id = $1', [id])))
+        throw new DomainError('NOT_FOUND', 'Tender not found', 404);
+      await enqueue(c, JOBS.assess, { tenderId: id }, { singletonKey: `assess:${id}` });
+      await audit(c, { userId: user.id, action: 'tender.reassess', recordType: 'tender', recordId: id });
+      return { ok: true };
+    });
   }
 
   // ---------- checklist ----------
@@ -483,12 +500,23 @@ export class TendersController {
       z.object({ title: z.string().trim().min(2, 'Name the item').max(300), required: z.boolean().default(true) }),
       body,
     );
-    const row = await one(
-      db(),
-      `insert into checklist_items (tender_id, title, origin, required, created_by, sort) values ($1,$2,'person',$3,$4,1000) returning id`,
-      [id, b.title, b.required, user.id],
-    );
-    return row;
+    return tx(async (c) => {
+      if (!(await one(c, 'select 1 from tenders where id = $1', [id])))
+        throw new DomainError('NOT_FOUND', 'Tender not found', 404);
+      const row = await one<{ id: string; version: number }>(
+        c,
+        `insert into checklist_items (tender_id, title, origin, required, created_by, sort) values ($1,$2,'person',$3,$4,1000) returning id, version`,
+        [id, b.title, b.required, user.id],
+      );
+      await audit(c, {
+        userId: user.id,
+        action: 'checklist.add',
+        recordType: 'tender',
+        recordId: id,
+        after: { itemId: row!.id, title: b.title, required: b.required },
+      });
+      return row;
+    });
   }
 
   /** Assignee or reviewer. Waiving needs a reason. Optimistic version check so two edits do not overwrite each other. */

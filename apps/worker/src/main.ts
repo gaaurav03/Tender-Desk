@@ -25,6 +25,7 @@ import {
   sendMessage,
   sendWeeklyFeedbackReview,
   stopBoss,
+  rescoreForTimeLeft,
   sweepStuckWork,
   tick,
   type CheckType,
@@ -39,6 +40,8 @@ const CRONS = (demo: boolean) => [
   { name: 'cron.tick', cron: '* * * * *', run: () => tick() },
   // C-05: documents and tenders whose job died are queued again, or failed after their last try.
   { name: 'cron.sweep', cron: '*/5 * * * *', run: () => sweepStuckWork() },
+  // C-06: time-left points follow the clock.
+  { name: 'cron.rescore', cron: '7 * * * *', run: () => rescoreForTimeLeft() },
   { name: 'cron.digest.morning', cron: '0 9 * * *', run: () => sendDigest('morning') },
   { name: 'cron.digest.evening', cron: '0 17 * * *', run: () => sendDigest('evening') },
   { name: 'cron.recheck', cron: '*/10 * * * *', run: () => recheckFollowed() },

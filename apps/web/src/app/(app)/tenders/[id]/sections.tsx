@@ -387,6 +387,12 @@ const METHOD: Record<string, string> = {
   change_notice: 'Change notice',
 };
 
+/** C-04: the rule-based reader stands in for the AI when no key is set; its facts say so. */
+const methodLabel = (f: { method: string; flags?: unknown }) =>
+  f.method === 'ai' && Array.isArray(f.flags) && f.flags.includes('rule_reader')
+    ? 'Read by rules, quote verified'
+    : (METHOD[f.method] ?? f.method);
+
 export function FactsPanel({
   d,
   onEvidence,
@@ -442,7 +448,7 @@ export function FactsPanel({
                       {Array.isArray(f.flags) &&
                         f.flags
                           .filter((x): x is string => typeof x === 'string')
-                          .filter((x) => !x.startsWith('unparsed'))
+                          .filter((x) => !x.startsWith('unparsed') && x !== 'rule_reader') // the method label already says it
                           .map((x) => (
                             <Badge key={x} tone="warn">
                               {x.replace(/_/g, ' ')}
@@ -473,7 +479,7 @@ export function FactsPanel({
                               {f.file_name ?? 'Document'}, page {f.page}
                             </>
                           ) : (
-                            (METHOD[f.method] ?? f.method)
+                            methodLabel(f)
                           )}
                         </span>
                       </button>
@@ -497,7 +503,7 @@ export function FactsPanel({
                     )}
                   </div>
                   <div className="flex items-start gap-2 sm:justify-end">
-                    <span className="text-[11.5px] text-faint">{METHOD[f.method] ?? f.method}</span>
+                    <span className="text-[11.5px] text-faint">{methodLabel(f)}</span>
                     {canReview && (
                       <Button
                         size="sm"
@@ -517,6 +523,7 @@ export function FactsPanel({
       <CorrectFactDialog
         fact={editing}
         tenderId={d.tender.id}
+        tenderVersion={d.tender.version}
         onClose={() => setEditing(null)}
         onSaved={() => {
           setEditing(null);
@@ -530,11 +537,13 @@ export function FactsPanel({
 function CorrectFactDialog({
   fact,
   tenderId,
+  tenderVersion,
   onClose,
   onSaved,
 }: {
   fact: Fact | null;
   tenderId: string;
+  tenderVersion: number;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -555,7 +564,11 @@ function CorrectFactDialog({
     try {
       await run(
         'fact',
-        () => api(`/tenders/${tenderId}/facts/${field}`, { method: 'PATCH', json: { input, reason } }),
+        () =>
+          api(`/tenders/${tenderId}/facts/${field}`, {
+            method: 'PATCH',
+            json: { input, reason, expectedVersion: tenderVersion },
+          }),
         'Correction saved. Re-scoring the tender.',
       );
       setInput('');

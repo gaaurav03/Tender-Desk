@@ -8,6 +8,7 @@ import {
   createRecallSample,
   currentProfile,
   currentRules,
+  activeReader,
   DomainError,
   feedbackReview,
   getSettings,
@@ -102,6 +103,8 @@ export class AdminController {
   async pause(@Param('id') id: string, @Body() body: unknown, @CurrentUser() user: SessionUser) {
     const b = parse(z.object({ reason: z.string().trim().min(3, 'Give a reason').max(300) }), body);
     return tx(async (c) => {
+      if (!(await one(c, 'select 1 from sources where id = $1', [id])))
+        throw new DomainError('NOT_FOUND', 'Source not found', 404);
       const s = await one(
         c,
         `update sources set status = 'paused', paused_reason = $2 where id = $1 and status = 'active' returning id`,
@@ -164,7 +167,8 @@ export class AdminController {
       body ?? {},
     );
     const s = await one<{ status: string }>(db(), 'select status from sources where id = $1', [id]);
-    if (!s || s.status === 'disabled') throw new DomainError('DISABLED', 'This source is disabled', 422);
+    if (!s) throw new DomainError('NOT_FOUND', 'Source not found', 404);
+    if (s.status === 'disabled') throw new DomainError('DISABLED', 'This source is disabled', 422);
     const jobId = await (
       await boss()
     ).send(JOBS.sourceCheck, { sourceId: id, checkType: b.checkType }, { priority: 10 });
@@ -188,10 +192,12 @@ export class AdminController {
         decision: b.decision,
         notes: b.notes,
       };
-      await c.query(
-        `update sources set policy_review = $2, status = case when $3 <> 'allowed' and status = 'active' then 'disabled' else status end where id = $1`,
+      const updated = await one(
+        c,
+        `update sources set policy_review = $2, status = case when $3 <> 'allowed' and status = 'active' then 'disabled' else status end where id = $1 returning id`,
         [id, JSON.stringify(review), b.decision],
       );
+      if (!updated) throw new DomainError('NOT_FOUND', 'Source not found', 404);
       await audit(c, {
         userId: user.id,
         action: 'source.policy_review',
@@ -239,9 +245,21 @@ export class AdminController {
   /** Editing creates a new version. Open tenders are re-assessed against it. */
   @Put('company-profile')
   async saveProfile(@Body() body: unknown, @CurrentUser() user: SessionUser) {
-    const b = parse(z.object({ data: Profile, note: z.string().trim().min(3, 'Describe the change').max(300) }), body);
+    const b = parse(
+      z.object({
+        data: Profile,
+        note: z.string().trim().min(3, 'Describe the change').max(300),
+        expectedVersion: z.number().int().positive(),
+      }),
+      body,
+    );
     return tx(async (c) => {
+      await c.query(`select pg_advisory_xact_lock(hashtext('company-profile.save'))`);
       const cur = await currentProfile(c);
+      if (b.expectedVersion !== cur.version)
+        throw new DomainError('VERSION_CONFLICT', `Someone saved profile v${cur.version} since you opened it`, 409, {
+          currentVersion: cur.version,
+        });
       const version = cur.version + 1;
       await c.query('insert into company_profiles (version, data, created_by, note) values ($1,$2,$3,$4)', [
         version,
@@ -293,10 +311,14 @@ export class AdminController {
   @Put('rules')
   async saveRulesVersion(@Body() body: unknown, @CurrentUser() user: SessionUser) {
     const b = parse(
-      z.object({ note: z.string().trim().min(3, 'Describe the change').max(300), rules: z.unknown() }),
+      z.object({
+        note: z.string().trim().min(3, 'Describe the change').max(300),
+        rules: z.unknown(),
+        expectedVersion: z.number().int().positive(),
+      }),
       body,
     );
-    return saveRules(user, validRules(b.rules), b.note);
+    return saveRules(user, validRules(b.rules), b.note, b.expectedVersion);
   }
 
   // ---------- settings ----------
@@ -313,7 +335,7 @@ export class AdminController {
       db(),
       `select channel, state, count(*)::int as n from messages where created_at > now() - interval '30 days' group by channel, state order by channel, state`,
     );
-    return { settings: s, aiSpentTodayPaise: spentToday, aiCalls: calls, messages };
+    return { settings: s, aiSpentTodayPaise: spentToday, aiCalls: calls, messages, reader: activeReader() };
   }
 
   /** S-10: one strict schema per group, real ranges, unknown keys and fields refused. */

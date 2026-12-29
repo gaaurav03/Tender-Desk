@@ -66,20 +66,26 @@ Two pull requests, so each can be reviewed on its own:
 - The Claude adapter uses the official SDK (`@anthropic-ai/sdk`) with structured outputs (`output_config.format`)
   and a zod schema. The work type is one of the known values, confidence is between 0 and 1, and the field is one of
   the ten free-form fields. Fields the code reads (dates, money) cannot come from the AI. The page is a whole number
-  within the document. The quote is a non-empty string up to 500 characters.
+  (1 to 5000) and the quote a non-empty string up to 500 characters. A page beyond the document's last page passes
+  the schema, but the quote is then not found on that page, so the evidence check leaves that one fact unknown; the
+  rest of the answer is kept.
 - Any answer that is cut off (`max_tokens`), refused, fails the schema at the API (`schema_enforcement_failed`) or
   fails the zod check is logged on its `ai_calls` row with the reason. The rule-based reader is then used, and the
   document is marked for a person.
-- **Test:** a fake provider returning a wrong field, a page out of range, a confidence of 7, and cut-off JSON. Each
-  falls back, and nothing from it is saved.
+- **Test:** a fake provider returning a wrong field, a confidence of 7, a refusal, a cut-off answer and a schema
+  failure. Each falls back, its token use is still logged, and nothing from it is saved.
+- **Not enabled:** the API's server-side refusal fallback (`fallbacks`), which retries a refused request on another
+  model. That model is priced differently, so the reservation could be too small, and the rule-based reader is already
+  the fallback. See D-023.
 
 ### C-04: the AI is on when a key is set, and the page says which reader ran
 
 - The adapter takes its prices from Settings on each call.
 - Facts from the rule-based reader carry a `rule_reader` flag, and the page says "Read by rules, quote verified".
-  Facts from Claude say "Read by AI (model), quote verified".
+  Facts from Claude say "Read by AI, quote verified"; the model is on the `ai_calls` row and in Settings.
 - Settings and the health endpoint show the active reader: Claude with the model, or rules because no key is set.
-  The default model is kept (`claude-sonnet-5-5`), with `max_tokens` raised so thinking cannot cut the answer off.
+  The default model is kept (`claude-sonnet-5-5`), with `max_tokens` raised to 16,000 so thinking cannot cut the
+  answer off.
 
 ### C-06: time-left points follow the deadline
 
@@ -93,6 +99,10 @@ Two pull requests, so each can be reviewed on its own:
 
 - A table of every state-changing route: whether it works on a versioned record (`expectedVersion` required, 409 when
   stale), whether a missing record gives 404, and the audit action it writes. Routes missing any are fixed.
+- The rules and the company profile are versioned too (each save adds a version). A save now takes a lock, sends the
+  version it was built on, and is refused with 409 if someone saved in between.
+- Bulk actions (assign or skip up to 100 tenders) take no version: the person picked rows from a list, not from an
+  open tender. Each tender is still checked and audited one by one.
 - **Test:** one table-driven integration test runs every edit route on a versioned record with a stale version (409)
   and with a missing ID (404), and checks the audit entry after a successful call.
 

@@ -1,5 +1,12 @@
 import { db, one, q, tx } from '@tf/db';
-import { addWorkingHours, DEFAULT_WORKING_HOURS, formatIST, isWithinWorkingHours, type WorkType } from '@tf/domain';
+import {
+  addWorkingHours,
+  DEFAULT_WORKING_HOURS,
+  formatIST,
+  isWithinWorkingHours,
+  timeLeftBand,
+  type WorkType,
+} from '@tf/domain';
 import { composeDigest } from '@tf/messaging';
 import { applyTenderChanges } from './changes';
 import { aiSpentTodayPaise, currentRules, enqueue, JOBS, svc, tenderUrl } from './infra';
@@ -320,4 +327,27 @@ export async function queueNightlyChecks() {
       { priority: 0, singletonKey: `check:${r.id}:nightly`, singletonSeconds: 3600 },
     );
   }
+}
+
+/**
+ * C-06: time-left points are part of the score, so the score must follow the clock. Every hour, an open tender
+ * whose time-left band (10 days or more, 5 to 9, 2 to 4, under 2) has changed since its last assessment is
+ * assessed again: the score drops as the deadline nears, and the "Closing soon" rule can fire. Assessment saves a
+ * new row each time and does not repeat an alert already sent.
+ */
+export async function rescoreForTimeLeft(now = new Date()): Promise<string[]> {
+  const open = await q<{ id: string; closing_at: Date; assessed_at: Date }>(
+    db(),
+    `select t.id, t.closing_at, a.created_at as assessed_at
+     from tenders t join assessments a on a.id = t.latest_assessment_id
+     where t.pipeline_stage = 'assessed' and a.total is not null and t.closing_at > $1`,
+    [now],
+  );
+  const queued: string[] = [];
+  for (const t of open) {
+    if (timeLeftBand(t.closing_at, t.assessed_at) === timeLeftBand(t.closing_at, now)) continue;
+    await enqueue(null, JOBS.assess, { tenderId: t.id }, { singletonKey: `assess:${t.id}` });
+    queued.push(t.id);
+  }
+  return queued;
 }

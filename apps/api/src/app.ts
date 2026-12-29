@@ -3,6 +3,7 @@ import { Module, type LogLevel } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
+import { activeReader } from '@tf/core';
 import { db } from '@tf/db';
 import { AdminController } from './admin.controller';
 import { AuthController } from './auth.controller';
@@ -66,6 +67,7 @@ export async function createApp(opts: { logger?: LogLevel[] | false; rateLimits?
         database: 'ok',
         worker: age === null ? 'starting' : workerOk ? 'ok' : 'stale',
         workerSecondsSinceCheckIn: age,
+        documentReader: activeReader().kind, // C-04: 'claude' when a key is set, 'rules' otherwise
       });
     } catch {
       reply.status(503).json({ ok: false, database: 'unreachable' });
