@@ -150,8 +150,9 @@ async function restoreDrill(keep) {
   // A second API and dashboard on the restored copy, beside the live ones.
   const env = { ...process.env, DATABASE_URL: RESTORE_URL, API_PORT: String(API_PORT) };
   const api = spawn(process.execPath, ['apps/api/dist/main.js'], { env, stdio: 'ignore' });
-  // Next adds its build folder to these two files on start; put them back so the drill leaves no change.
-  const webFiles = ['tsconfig.json', 'next-env.d.ts'].map((f) => join(process.cwd(), 'apps', 'web', f));
+  // Next adds its build folder to tsconfig.json on start; put it back so the drill leaves no change.
+  // (next-env.d.ts is generated and not in git.)
+  const webFiles = ['tsconfig.json'].map((f) => join(process.cwd(), 'apps', 'web', f));
   const saved = webFiles.map((f) => readFileSync(f));
   const web = spawn(
     process.execPath,
