@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import PgBoss from 'pg-boss';
 import { env, STARTER_GLOSSARY_HI, STARTER_RULES } from '@tf/config';
-import { db, one, q, type Queryable } from '@tf/db';
+import { connectionOptions, db, one, q, type Queryable } from '@tf/db';
 import type { CompanyProfileData, RulesConfig } from '@tf/domain';
 import { ClaudeReader, DeterministicReader, type AiReader } from '@tf/documents';
 import { GemSource, NicHomeSource, NprocureSource, PoliteClient, type TenderSource } from '@tf/connectors';
@@ -49,7 +49,7 @@ export function boss(role: 'worker' | 'api' | 'script' = 'api'): Promise<PgBoss>
   if (!bossPromise) {
     bossPromise = (async () => {
       const b = new PgBoss({
-        connectionString: env().DATABASE_URL,
+        ...connectionOptions(env()),
         schema: 'pgboss',
         application_name: `tender-finder-${role}`,
         supervise: role === 'worker',
