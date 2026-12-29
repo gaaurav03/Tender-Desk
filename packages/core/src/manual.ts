@@ -13,11 +13,11 @@ import {
   type ScorableWorkType,
   type SkillsMatch,
 } from '@tf/domain';
-import { sha256, sniffFileType } from '@tf/documents';
 import { follow, getTender, replanReminders, type TenderRow } from './changes';
 import { currentProfile, currentRules, enqueue, JOBS, svc } from './infra';
 import { upsertSimpleFact } from './ingest';
-import { applyTitleChecks, openReview } from './pipeline';
+import { applyTitleChecks } from './pipeline';
+import { checkUpload } from './uploads';
 import { changeTeamStatus, DomainError, recordFeedback, type Actor } from './workflow';
 
 export interface ManualTenderInput {
@@ -38,8 +38,6 @@ export interface UploadedFile {
   name: string;
   body: Buffer;
 }
-
-const MAX_FILE_BYTES = 200 * 1024 * 1024;
 
 /** Finds existing tenders before saving (PRD §10 "Add tender"). Same number + buyer is a match; similar ones are suggestions. */
 export async function findDuplicates(input: {
@@ -96,8 +94,8 @@ export async function addManualTender(actor: Actor, input: ManualTenderInput, fi
   if (value && !value.ok)
     throw new DomainError('VALIDATION', 'Check the value', 400, { fieldErrors: { valueText: value.reason } });
   const valuePaise = value && value.ok ? value.paise : null;
-  for (const f of files)
-    if (f.body.length > MAX_FILE_BYTES) throw new DomainError('VALIDATION', `${f.name} is larger than 200 MB`, 400);
+  // Every file is checked (size, type from its bytes, name) before anything is saved (S-04).
+  const checked = files.map((f) => ({ ...checkUpload(f), body: f.body }));
 
   const dups = await findDuplicates({ ...input, valuePaise });
   if (dups.exact.length) {
@@ -114,14 +112,7 @@ export async function addManualTender(actor: Actor, input: ManualTenderInput, fi
 
   const number =
     input.tenderNumber?.trim() || `MANUAL/${new Date().getFullYear()}/${Date.now().toString(36).toUpperCase()}`;
-  const stored: { key: string; hash: string; name: string; kind: string; size: number }[] = [];
-  for (const f of files) {
-    const hash = sha256(f.body);
-    const kind = sniffFileType(f.body);
-    const key = `uploads/${hash}${UPLOAD_EXT[kind] ?? ''}`;
-    await svc().files.put(key, f.body);
-    stored.push({ key, hash, name: f.name.replace(/[^\w.\- ]+/g, '_').slice(0, 120), kind, size: f.body.length });
-  }
+  for (const f of checked) await svc().files.put(f.storageKey, f.body);
 
   return tx(async (c) => {
     const t = (await one<TenderRow>(
@@ -175,24 +166,12 @@ export async function addManualTender(actor: Actor, input: ManualTenderInput, fi
         reason: 'Added by hand',
       });
     }
-    for (const s of stored) {
-      const doc = await one<{ id: string }>(
-        c,
+    for (const f of checked) {
+      await c.query(
         `insert into documents (tender_id, kind, file_name, hash, size_bytes, mime, storage_key, read_status, uploaded_by)
-         values ($1,'upload',$2,$3,$4,$5,$6,$7,$8) on conflict (tender_id, hash) do nothing returning id`,
-        [
-          t.id,
-          s.name,
-          s.hash,
-          s.size,
-          s.kind,
-          s.key,
-          readableUpload(s.kind, s.name) ? 'pending' : 'needs_manual',
-          actor.id,
-        ],
+         values ($1,'upload',$2,$3,$4,$5,$6,'pending',$7) on conflict (tender_id, hash) do nothing`,
+        [t.id, f.name, f.hash, f.size, f.kind, f.storageKey, actor.id],
       );
-      if (doc && !readableUpload(s.kind, s.name))
-        await openReview(c, t.id, 'unreadable_document', { documentId: doc.id, reason: unreadableReason(s.kind) });
     }
     await follow(c, t.id, actor.id, 'added');
     await audit(c, {
@@ -200,7 +179,7 @@ export async function addManualTender(actor: Actor, input: ManualTenderInput, fi
       action: 'tender.add',
       recordType: 'tender',
       recordId: t.id,
-      after: { title: t.title, source: input.sourceLabel, files: stored.length },
+      after: { title: t.title, source: input.sourceLabel, files: checked.length },
     });
     // Same matching as portal listings: title rules and the listing check first (PRD §10 "Add tender").
     if ((await applyTitleChecks(c, t, await currentRules(c))) === 'rejected') return t;
@@ -217,26 +196,9 @@ export async function addManualTender(actor: Actor, input: ManualTenderInput, fi
   });
 }
 
-const UPLOAD_EXT: Record<string, string> = { pdf: '.pdf', zip: '.zip', png: '.png', jpeg: '.jpg' };
-
-/** PDF (scans via OCR), Word, Excel and ZIP (all sniffed as zip), images, and plain text or CSV. */
-function readableUpload(kind: string, name: string) {
-  return kind in UPLOAD_EXT || (kind === 'unknown' && /\.(txt|csv)$/i.test(name));
-}
-
-function unreadableReason(kind: string) {
-  return kind === 'office_legacy'
-    ? 'Old Word or Excel format (.doc or .xls). Save it as PDF, .docx or .xlsx and upload again'
-    : `This file type (${kind}) cannot be read. Upload a PDF, Word, Excel, ZIP or image file`;
-}
-
 /** EC-26 / EC-29: a person uploads a readable copy of a document that could not be read or downloaded. */
 export async function uploadDocument(actor: Actor, tenderId: string, file: UploadedFile, replacesId: string | null) {
-  if (file.body.length > MAX_FILE_BYTES) throw new DomainError('VALIDATION', 'Files must be 200 MB or smaller', 400);
-  const hash = sha256(file.body);
-  const kind = sniffFileType(file.body);
-  if (!readableUpload(kind, file.name)) throw new DomainError('UNSUPPORTED', unreadableReason(kind), 422);
-  const key = `uploads/${hash}${UPLOAD_EXT[kind] ?? ''}`;
+  const { name, hash, kind, storageKey: key, size } = checkUpload(file);
   await svc().files.put(key, file.body);
   return tx(async (c) => {
     const t = await one(c, 'select id from tenders where id = $1', [tenderId]);
@@ -245,7 +207,7 @@ export async function uploadDocument(actor: Actor, tenderId: string, file: Uploa
       c,
       `insert into documents (tender_id, kind, file_name, hash, size_bytes, mime, storage_key, read_status, uploaded_by)
        values ($1,'upload',$2,$3,$4,$5,$6,'pending',$7) on conflict (tender_id, hash) do nothing returning id`,
-      [tenderId, file.name.replace(/[^\w.\- ]+/g, '_').slice(0, 120), hash, file.body.length, kind, key, actor.id],
+      [tenderId, name, hash, size, kind, key, actor.id],
     );
     if (!doc) throw new DomainError('DUPLICATE_FILE', 'This exact file is already attached to the tender', 409);
     if (replacesId)
@@ -263,7 +225,7 @@ export async function uploadDocument(actor: Actor, tenderId: string, file: Uploa
       action: 'document.upload',
       recordType: 'tender',
       recordId: tenderId,
-      after: { documentId: doc.id, name: file.name },
+      after: { documentId: doc.id, name },
     });
     return { documentId: doc.id };
   });

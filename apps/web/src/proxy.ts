@@ -1,23 +1,36 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { dashboardCsp, HSTS, newNonce } from './lib/csp';
 
-/** Server-side gate: no session cookie, no dashboard. The API still checks the session and role on every request. */
+/**
+ * Runs before every page. Two jobs:
+ * - Server-side gate: no session cookie, no dashboard. The API still checks the session and role on every request.
+ * - Security headers (S-06): a Content-Security-Policy with a fresh nonce, which Next.js reads from the request
+ *   headers and puts on its own scripts, and HSTS when the site is reached over https.
+ */
 export function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
-  if (
-    pathname.startsWith('/login') ||
-    pathname.startsWith('/api') ||
-    pathname.startsWith('/_next') ||
-    pathname === '/favicon.ico'
-  ) {
+  // The API sets its own headers; the rewrite passes them through.
+  if (pathname.startsWith('/api') || pathname.startsWith('/_next') || pathname === '/favicon.ico') {
     return NextResponse.next();
   }
-  if (!req.cookies.get('tf_session')) {
+
+  if (!pathname.startsWith('/login') && !req.cookies.get('tf_session')) {
     const url = req.nextUrl.clone();
     url.pathname = '/login';
     url.search = `?next=${encodeURIComponent(pathname + search)}`;
     return NextResponse.redirect(url);
   }
-  return NextResponse.next();
+
+  const nonce = newNonce();
+  const https = req.headers.get('x-forwarded-proto') === 'https' || req.nextUrl.protocol === 'https:';
+  const csp = dashboardCsp(nonce, { dev: process.env.NODE_ENV !== 'production', https });
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('content-security-policy', csp);
+  const res = NextResponse.next({ request: { headers: requestHeaders } });
+  res.headers.set('content-security-policy', csp);
+  if (https) res.headers.set('strict-transport-security', HSTS);
+  return res;
 }
 
 export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };

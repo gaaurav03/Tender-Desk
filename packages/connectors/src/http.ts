@@ -1,6 +1,7 @@
-import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
 import { createHash } from 'node:crypto';
+import { isIP } from 'node:net';
+import { Agent, fetch } from 'undici';
+import { BlockedAddressError, guardedLookup, isBlockedAddress, resolvePublic, type Resolver } from './net-guard';
 
 /** Polite HTTP for public portal pages (PRD §5 "Request limits and retries"). */
 
@@ -50,40 +51,30 @@ export const DEFAULT_POLICY: HttpPolicy = {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function isPrivateAddress(ip: string): boolean {
-  if (ip === '::1' || ip.startsWith('fe80:') || ip.startsWith('fc') || ip.startsWith('fd')) return true;
-  const m = ip
-    .replace(/^::ffff:/, '')
-    .split('.')
-    .map(Number);
-  if (m.length !== 4) return false;
-  const [a, b] = m as [number, number, number, number];
-  return (
-    a === 10 ||
-    a === 127 ||
-    a === 0 ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 169 && b === 254)
-  );
-}
-
 /**
  * One queue per portal host: one request at a time, a minimum gap plus jitter.
- * Downloads only from approved hosts; redirects are followed manually and each hop is checked.
+ * Downloads only from approved hosts (S-08): http(s) on the standard ports, no credentials in the address, never a
+ * private or local address (checked again when the socket connects), at most 5 redirects each checked, and the body
+ * read as a stream that stops at the size limit.
  */
 export class PoliteClient {
   private last = new Map<string, number>();
   private chains = new Map<string, Promise<unknown>>();
+  private agent: Agent;
 
   constructor(
     private opts: {
       userAgent: string;
       approvedHosts: string[];
+      /** Development and tests only: the stand-in portal runs on this machine. */
       allowPrivateHosts: boolean;
       policy?: Partial<HttpPolicy>;
+      /** A stand-in DNS for tests. */
+      resolver?: Resolver;
     },
-  ) {}
+  ) {
+    this.agent = new Agent(opts.allowPrivateHosts ? {} : { connect: { lookup: guardedLookup(opts.resolver) } });
+  }
 
   get policy(): HttpPolicy {
     return { ...DEFAULT_POLICY, ...this.opts.policy };
@@ -93,12 +84,21 @@ export class PoliteClient {
     const url = new URL(raw);
     if (!['http:', 'https:'].includes(url.protocol))
       throw new DisallowedUrlError(`Scheme not allowed: ${url.protocol}`);
-    const host = url.hostname.toLowerCase();
+    if (url.username || url.password) throw new DisallowedUrlError('A user name or password in the address');
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
     if (!this.opts.approvedHosts.some((h) => host === h || host.endsWith(`.${h}`)))
       throw new DisallowedUrlError(`Host not approved: ${host}`);
     if (!this.opts.allowPrivateHosts) {
-      const addrs = isIP(host) ? [host] : (await lookup(host, { all: true })).map((a) => a.address);
-      if (addrs.some(isPrivateAddress)) throw new DisallowedUrlError(`Private network address blocked: ${host}`);
+      if (url.port && url.port !== '80' && url.port !== '443')
+        throw new DisallowedUrlError(`Port not allowed: ${url.port}`);
+      // A literal address never reaches the DNS lookup, so it is checked here.
+      if (isIP(host)) {
+        if (isBlockedAddress(host)) throw new DisallowedUrlError(`Private network address blocked: ${host}`);
+      } else {
+        await resolvePublic(host, this.opts.resolver).catch((e: Error) => {
+          throw e instanceof BlockedAddressError ? new DisallowedUrlError(e.message) : e;
+        });
+      }
     }
     return url;
   }
@@ -145,14 +145,20 @@ export class PoliteClient {
     let url = await this.assertAllowed(raw);
     const p = this.policy;
     for (let hop = 0; hop < 5; hop++) {
+      const signal = AbortSignal.timeout(kind === 'page' ? p.pageTimeoutMs : p.documentTimeoutMs);
       const res = await this.schedule(url.host, () =>
         fetch(url, {
           redirect: 'manual',
+          dispatcher: this.agent,
           headers: {
             'user-agent': this.opts.userAgent,
             accept: kind === 'page' ? 'text/html,application/json' : '*/*',
           },
-          signal: AbortSignal.timeout(kind === 'page' ? p.pageTimeoutMs : p.documentTimeoutMs),
+          signal,
+        }).catch((e: Error & { cause?: unknown }) => {
+          // Refused by the connection-time check: not a network fault, so never retried.
+          if (e.cause instanceof BlockedAddressError) throw new DisallowedUrlError(e.cause.message);
+          throw e;
         }),
       );
       if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
@@ -167,9 +173,11 @@ export class PoliteClient {
         throw new PortalBlockedError(`Portal refused access (${res.status})`, res.status);
       if (res.status >= 500) throw new TransientError(`Portal error ${res.status}`);
       const len = Number(res.headers.get('content-length') ?? 0);
-      if (len > p.maxBytes) throw new Error(`File larger than ${p.maxBytes} bytes`);
-      const body = Buffer.from(await res.arrayBuffer());
-      if (body.length > p.maxBytes) throw new Error(`File larger than ${p.maxBytes} bytes`);
+      if (len > p.maxBytes) {
+        await res.body?.cancel();
+        throw new TooLargeError(p.maxBytes);
+      }
+      const body = await readCapped(res.body, p.maxBytes);
       return {
         url: url.toString(),
         status: res.status,
@@ -185,6 +193,30 @@ export class PoliteClient {
 }
 
 export class TransientError extends Error {}
+export class TooLargeError extends Error {
+  constructor(readonly maxBytes: number) {
+    super(`File larger than ${Math.round(maxBytes / (1024 * 1024))} MB`);
+  }
+}
+
+/** Reads a body as it arrives and stops as soon as it passes the limit, whatever the headers claimed. */
+async function readCapped(stream: ReadableStream<Uint8Array> | null, maxBytes: number): Promise<Buffer> {
+  if (!stream) return Buffer.alloc(0);
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  const reader = stream.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new TooLargeError(maxBytes);
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks, total);
+}
 
 function parseHttpDate(v: string | null): Date | null {
   if (!v) return null;

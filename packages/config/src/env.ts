@@ -28,9 +28,19 @@ const Env = z.object({
    * debugging copies, and keeping them in the database would fill a free plan's storage in days.
    */
   FILE_STORE: z.enum(['local', 'db']).default('local'),
+  /** Largest file a person may upload (S-04). Uploads go to a temporary folder on disk, never memory. */
+  UPLOAD_MAX_MB: z.coerce.number().int().min(1).max(200).default(25),
   /** Connections per process. A hosted pooler (Supabase's free session pooler) allows only about 15 in all. */
   DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
   PGBOSS_POOL_MAX: z.coerce.number().int().min(1).max(20).default(5),
+  /**
+   * TLS to the database (S-07). off; require = encrypted; verify = encrypted and the server's certificate checked
+   * against DATABASE_CA_CERT (PEM text) or the system's list. When set, it replaces any sslmode in DATABASE_URL.
+   */
+  DATABASE_SSL: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['off', 'require', 'verify']).optional()),
+  DATABASE_CA_CERT: optionalText(),
+  /** A query running longer than this is cancelled by the server. */
+  DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(1000).max(600_000).default(30_000),
   /** Small-host mode for the worker: run this many jobs at a time (0 = the normal per-queue concurrency). */
   WORKER_SLOTS: z.coerce.number().int().min(0).max(16).default(0),
   /** Comma-separated host names documents may be downloaded from. */
@@ -96,7 +106,47 @@ export function productionProblems(e: Env): string[] {
     problems.push('Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither.');
   }
   if (!e.WEB_URL.startsWith('https://')) problems.push('WEB_URL must be https in production.');
+  if (!isPrivateDatabaseHost(e.DATABASE_URL) && !['require', 'verify'].includes(databaseTls(e))) {
+    problems.push('The database is on another network but DATABASE_SSL is not require or verify.');
+  }
   return problems;
+}
+
+/**
+ * How the connection is encrypted: DATABASE_SSL when set, otherwise what the URL's sslmode asks for. A URL that
+ * says prefer, allow or nothing counts as off: the connection may silently fall back to plain text.
+ */
+export function databaseTls(e: Pick<Env, 'DATABASE_SSL' | 'DATABASE_URL'>): 'off' | 'require' | 'verify' {
+  if (e.DATABASE_SSL) return e.DATABASE_SSL;
+  const mode = urlParam(e.DATABASE_URL, 'sslmode');
+  if (mode === 'verify-ca' || mode === 'verify-full') return 'verify';
+  // no-verify is node-postgres's name for require: encrypted, certificate not checked.
+  return mode === 'require' || mode === 'no-verify' ? 'require' : 'off';
+}
+
+/** This machine, a private address, or a bare service name (Docker Compose `db`, a Render private host). */
+export function isPrivateDatabaseHost(url: string): boolean {
+  let host: string;
+  try {
+    host = new URL(url).hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  } catch {
+    return false;
+  }
+  if (host === 'localhost' || host === '::1') return true;
+  if (host.includes(':')) return false; // any other IPv6 address counts as remote
+  if (!host.includes('.')) return true; // a bare service name only resolves inside a private network
+  const ip = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(host);
+  if (!ip) return false;
+  const [a, b] = [Number(ip[1]), Number(ip[2])];
+  return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+function urlParam(url: string, name: string): string | null {
+  try {
+    return new URL(url).searchParams.get(name);
+  } catch {
+    return null;
+  }
 }
 
 let cached: Env | null = null;

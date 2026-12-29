@@ -1,7 +1,8 @@
 import { db, one, q, tx, type Queryable } from '@tf/db';
 import { deliveryTime, makeSendKey } from '@tf/domain';
 import { ProviderDownError, UncertainSendError, type Button } from '@tf/messaging';
-import { enqueue, getSettings, JOBS, svc } from './infra';
+import { enqueue, JOBS, svc } from './infra';
+import { getSettings } from './settings';
 
 export interface UserRow {
   id: string;

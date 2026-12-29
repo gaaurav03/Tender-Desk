@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { demoSignIn, parseEnv, productionProblems } from './env';
+import { databaseTls, demoSignIn, isPrivateDatabaseHost, parseEnv, productionProblems } from './env';
 
 const SECRET = 'a'.repeat(40);
 const prod = (extra: Record<string, string> = {}) =>
@@ -48,5 +48,32 @@ describe('guest access', () => {
   it('is off unless set', () => {
     expect(parseEnv({}).GUEST_ACCESS).toBe(false);
     expect(parseEnv({ GUEST_ACCESS: 'true' }).GUEST_ACCESS).toBe(true);
+  });
+});
+
+describe('S-07 a database on another network is reached over TLS', () => {
+  const remote = 'postgres://u:p@aws-0-ap-south-1.pooler.supabase.com:5432/postgres';
+  it('production refuses a remote database without TLS', () => {
+    expect(productionProblems(prod({ DATABASE_URL: remote })).join(' ')).toMatch(/DATABASE_SSL/);
+    expect(productionProblems(prod({ DATABASE_URL: `${remote}?sslmode=prefer` })).join(' ')).toMatch(/DATABASE_SSL/);
+    expect(productionProblems(prod({ DATABASE_URL: remote, DATABASE_SSL: 'off' })).join(' ')).toMatch(/DATABASE_SSL/);
+  });
+  it('accepts require or verify, from the setting or from the URL', () => {
+    expect(productionProblems(prod({ DATABASE_URL: remote, DATABASE_SSL: 'require' }))).toEqual([]);
+    expect(productionProblems(prod({ DATABASE_URL: remote, DATABASE_SSL: 'verify' }))).toEqual([]);
+    expect(productionProblems(prod({ DATABASE_URL: `${remote}?sslmode=verify-full` }))).toEqual([]);
+    // The hosted demo's Supabase URL ends this way (README): it must keep starting.
+    expect(productionProblems(prod({ DATABASE_URL: `${remote}?sslmode=no-verify` }))).toEqual([]);
+  });
+  it('the setting wins over the URL', () => {
+    expect(databaseTls({ DATABASE_URL: `${remote}?sslmode=require`, DATABASE_SSL: 'off' })).toBe('off');
+  });
+  it('a database on this machine or a private network needs no TLS', () => {
+    for (const host of ['localhost', '127.0.0.1', '[::1]', 'db', '10.0.0.5', '172.20.1.1', '192.168.1.9']) {
+      expect(isPrivateDatabaseHost(`postgres://u:p@${host}:5432/x`), host).toBe(true);
+    }
+    for (const host of ['db.example.com', '8.8.8.8', '172.32.0.1', '[2600::1]']) {
+      expect(isPrivateDatabaseHost(`postgres://u:p@${host}:5432/x`), host).toBe(false);
+    }
   });
 });

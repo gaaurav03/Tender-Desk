@@ -102,6 +102,13 @@ function logicalFields(pages: ExtractedPage[]): Logical[] {
 const yesNo = (v: string) => (/^yes\b/i.test(v) ? 'yes' : /^no\b/i.test(v) ? 'no' : 'unknown');
 
 /** Reads the standard fields of a GeM bid document. */
+/** "05-01-2027 15:00:00 (IST)" without its closing note: from the first "(" when the value ends with ")". */
+function withoutTrailingNote(value: string): string {
+  const v = value.trim();
+  const open = v.indexOf('(');
+  return v.endsWith(')') && open >= 0 ? v.slice(0, open).trim() : v;
+}
+
 export function readGemFields(pages: ExtractedPage[]): FactCandidate[] {
   const facts: FactCandidate[] = [];
   const seen = new Set<string>();
@@ -122,7 +129,7 @@ export function readGemFields(pages: ExtractedPage[]): FactCandidate[] {
       case 'opening_at':
       case 'prebid_at':
       case 'published_at': {
-        const d = parseIndianDateTime(f.value.replace(/\(.*\)$/, '').trim());
+        const d = parseIndianDateTime(withoutTrailingNote(f.value));
         if (d.ok)
           push({
             field: f.field,
@@ -173,8 +180,9 @@ export function readGemFields(pages: ExtractedPage[]): FactCandidate[] {
         break;
       }
       case 'contract_period': {
-        const y = f.value.match(/(\d+)\s*Year/i);
-        const m = f.value.match(/(\d+)\s*Month/i);
+        // Bounded repeats: a hostile run of digits or spaces cannot make these backtrack (S-12).
+        const y = f.value.match(/(\d{1,3}) {0,3}Year/i);
+        const m = f.value.match(/(\d{1,3}) {0,3}Month/i);
         const months = y ? Number(y[1]) * 12 : m ? Number(m[1]) : null;
         push({ field: f.field, value: months, display: f.value, ...base });
         break;

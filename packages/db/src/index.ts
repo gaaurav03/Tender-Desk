@@ -1,5 +1,6 @@
+import type { ConnectionOptions } from 'node:tls';
 import { Pool, types, type PoolClient, type QueryResultRow } from 'pg';
-import { env } from '@tf/config';
+import { env, type Env } from '@tf/config';
 
 // BIGINT (paise) arrives as a string by default. Amounts fit in a JS safe integer; refuse anything that doesn't.
 types.setTypeParser(20, (v) => {
@@ -10,15 +11,48 @@ types.setTypeParser(20, (v) => {
 // NUMERIC (confidence) as number.
 types.setTypeParser(1700, (v) => Number(v));
 
+type DbSettings = Pick<Env, 'DATABASE_URL' | 'DATABASE_SSL' | 'DATABASE_CA_CERT'>;
+
+/**
+ * Address and TLS for every connection, the app's pool and pg-boss's (S-07). With DATABASE_SSL set, the URL's own
+ * sslmode is removed so the setting is the only thing that decides; unset, the URL decides as before.
+ */
+export function connectionOptions(e: DbSettings): { connectionString: string; ssl?: false | ConnectionOptions } {
+  if (!e.DATABASE_SSL) return { connectionString: e.DATABASE_URL };
+  const url = new URL(e.DATABASE_URL);
+  for (const k of ['sslmode', 'ssl', 'sslrootcert', 'sslcert', 'sslkey', 'uselibpqcompat']) url.searchParams.delete(k);
+  const connectionString = url.toString();
+  if (e.DATABASE_SSL === 'off') return { connectionString, ssl: false };
+  if (e.DATABASE_SSL === 'require') return { connectionString, ssl: { rejectUnauthorized: false } };
+  // A PEM pasted into one line of a host's settings arrives with literal \n.
+  const ca = e.DATABASE_CA_CERT?.replace(/\\n/g, '\n');
+  return { connectionString, ssl: { rejectUnauthorized: true, ...(ca ? { ca } : {}) } };
+}
+
+/** Sent on every new connection. SET rather than startup options, so it also works through a pooler. */
+export function sessionSettingsSql(statementTimeoutMs: number) {
+  const ms = Math.trunc(Number(statementTimeoutMs));
+  return `set statement_timeout = ${ms}; set idle_in_transaction_session_timeout = 60000`;
+}
+
 let pool: Pool | null = null;
 export function db(): Pool {
-  if (!pool)
+  if (!pool) {
+    const e = env();
     pool = new Pool({
-      connectionString: env().DATABASE_URL,
-      max: env().DB_POOL_MAX,
-      connectionTimeoutMillis: 20_000,
+      ...connectionOptions(e),
+      max: e.DB_POOL_MAX,
+      connectionTimeoutMillis: 10_000,
+      idleTimeoutMillis: 30_000,
       application_name: process.env.APP_NAME ?? 'tender-finder',
+      // Awaited before the connection is handed out; if it fails, the connection is dropped, never used unlimited.
+      onConnect: async (client) => {
+        await client.query(sessionSettingsSql(e.DB_STATEMENT_TIMEOUT_MS));
+      },
     });
+    // A connection dropped while idle (a restarted database, a pooler timeout) must not crash the process.
+    pool.on('error', (err) => console.error('[db] idle connection error:', err.message));
+  }
   return pool;
 }
 

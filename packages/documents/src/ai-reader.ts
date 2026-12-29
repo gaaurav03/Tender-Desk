@@ -53,7 +53,12 @@ const NO_USAGE: AiUsage = { inputTokens: 0, outputTokens: 0, costPaise: 0 };
 function sentences(sections: Section[]): { page: number; heading: string; s: string }[] {
   const out: { page: number; heading: string; s: string }[] = [];
   for (const sec of sections) {
-    const flat = sec.text.replace(/\s*\n\s*/g, ' ');
+    // Lines joined with one space. split/trim is linear; the regex it replaces could backtrack on long spaces (S-12).
+    const flat = sec.text
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .join(' ');
     for (const s of flat.split(/(?<=[.;])\s+(?=[A-Z0-9])/))
       if (s.trim().length > 3) out.push({ page: sec.page, heading: sec.heading, s: s.trim() });
   }

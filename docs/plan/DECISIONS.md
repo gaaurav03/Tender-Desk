@@ -134,3 +134,22 @@ Format: **context** (what forced a choice), **decision**, **consequences** (what
 - **Consequences:** Express 5 reads query strings without nested objects (`a[b]=1` stays a plain key); the dashboard
   sends filters as comma lists, so nothing changes for it. Moving to NestJS 12 later means moving the apps to ES
   modules, a separate piece of work.
+
+### D-020: The outbound address check runs at connection time
+- **Context:** S-08. Checking a host's address before the request leaves a gap: DNS can answer with a public address
+  for the check and a private one for the connection (DNS rebinding).
+- **Decision:** downloads go through an undici `Agent` whose `connect.lookup` resolves the name and refuses it if any
+  address is private, local, link-local or IPv4 written as IPv6. The socket connects to the address that was checked.
+  The stand-in portal on localhost is reached only with the explicit `allowPrivateHosts` option.
+- **Consequences:** the connectors use undici's `fetch` rather than the global one, so the dispatcher can be passed.
+  A proxy, if one is ever needed, must be added to the same agent.
+
+### D-021: The document reader runs under Node's permission model, not a container
+- **Context:** S-09. The reader parses files from strangers. A separate container per document is too heavy for the
+  free hosting plan, which runs everything in one container.
+- **Decision:** the reader stays a forked child process, started with `--permission`. It may read only the code and the
+  OCR data folder, and write only the OCR cache. It may not start child processes. It has memory and time limits.
+  This needs Node 22.13 or later, set in `engines`.
+- **Consequences:** Node 22's permission model does not cover the network. The reader makes no network calls, but
+  code that took it over could. A bug in the permission model or in a native add-on (the canvas used for OCR) could
+  also escape. A container or a separate machine is the next step if the tool reads documents at scale.

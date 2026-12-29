@@ -1,7 +1,8 @@
 import { fork } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { extractDocument, type ExtractResult } from './extract';
+import { tessdataRoot } from './ocr';
 
 /**
  * PRD §12 Security: "Open documents in a separate process with no network, 2 GB memory and a
@@ -16,8 +17,30 @@ export interface SandboxOptions {
 
 const CHILD = join(__dirname, 'sandbox-child.js');
 
+/**
+ * Node options for the reader process (S-09). Node's permission model limits it to reading the app's code (the
+ * installed packages and our own packages, not the project root with its .env), reading and writing only the
+ * OCR language folder, and starting worker threads and native modules, which OCR and PDF rendering need. No
+ * child processes. The document itself arrives over IPC, so the reader needs no access to it on disk. Memory is
+ * capped for the heap and for the young generation.
+ */
+export function sandboxExecArgv(memoryMb = 2048): string[] {
+  const root = resolve(__dirname, '..', '..', '..');
+  return [
+    `--max-old-space-size=${memoryMb}`,
+    '--max-semi-space-size=16',
+    '--permission',
+    `--allow-fs-read=${join(root, 'node_modules')}`,
+    `--allow-fs-read=${join(root, 'packages')}`,
+    `--allow-fs-read=${tessdataRoot()}`,
+    `--allow-fs-write=${tessdataRoot()}`,
+    '--allow-worker',
+    '--allow-addons',
+  ];
+}
+
 /** Only what the OS and the runtime need to start; Windows needs SystemRoot to load native modules. */
-function sandboxEnv(): NodeJS.ProcessEnv {
+export function sandboxEnv(): NodeJS.ProcessEnv {
   const keep = [
     'PATH',
     'Path',
@@ -39,9 +62,10 @@ export async function extractInSandbox(bytes: Uint8Array, name: string, opts: Sa
   // The built worker always has it, so production reads go through the sandbox.
   if (!existsSync(CHILD)) return extractDocument(bytes, { ocr: opts.ocr }, 1, name);
   const timeoutMs = opts.timeoutMs ?? 5 * 60_000;
+  mkdirSync(tessdataRoot(), { recursive: true }); // the reader may write only inside it, so it must exist
   return new Promise((resolve) => {
     const child = fork(CHILD, [], {
-      execArgv: [`--max-old-space-size=${opts.memoryMb ?? 2048}`],
+      execArgv: sandboxExecArgv(opts.memoryMb),
       serialization: 'advanced',
       // A bare environment: the reader never sees the database address, API keys or other secrets,
       // and nothing a parent process set (watch mode, test runners, loaders) leaks into it.

@@ -31,6 +31,8 @@ async function main() {
     const c = await pool.connect();
     try {
       await c.query('begin');
+      // A migration may rewrite a large table; the 30-second limit is for the app's own queries.
+      await c.query('set local statement_timeout = 0');
       await c.query(readFileSync(join(dir, file), 'utf8'));
       await c.query('insert into schema_migrations (name) values ($1)', [file]);
       await c.query('commit');

@@ -13,6 +13,8 @@ import { DemoController } from './demo.controller';
 import { TendersController } from './tenders.controller';
 import { UsersController } from './users.controller';
 import { SimulatorController, WebhookController } from './whatsapp.controller';
+import { sweepUploadDir } from './uploads';
+import { securityHeaders } from './security-headers';
 
 @Module({
   controllers: [
@@ -39,8 +41,11 @@ export async function createApp(opts: { logger?: LogLevel[] | false; rateLimits?
     rawBody: true,
     logger: opts.logger ?? ['log', 'warn', 'error'],
   });
+  sweepUploadDir();
   // Requests come through the dashboard's /api rewrite on loopback: trust only that hop (see rate-limit.ts).
   app.set('trust proxy', 'loopback');
+  app.disable('x-powered-by');
+  app.use(securityHeaders);
   app.use(requestId);
   app.use(rateLimiter(opts.rateLimits ?? DEFAULT_LIMITS));
   app.use(cookieParser());

@@ -11,6 +11,8 @@ services:
     healthCheckPath: /login
     envVars:
       - key: DATABASE_URL # Supabase "Session pooler" string, ending in ?sslmode=no-verify (README)
+        # The app refuses to start if a remote database is not reached over TLS (S-07). To also check the
+        # certificate, set DATABASE_SSL=verify and DATABASE_CA_CERT to Supabase's CA (Database settings > SSL).
         sync: false
       - key: WEB_URL # the https://....onrender.com address, for links in WhatsApp messages
         sync: false
