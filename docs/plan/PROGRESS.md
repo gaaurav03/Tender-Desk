@@ -4,6 +4,28 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 29 Dec 2026: Phase 3a, connections and stuck work (C-01, C-05, pg-boss 11)
+
+Branch `phase-3/pipeline`. The spec is [phase-3-spec.md](phase-3-spec.md); phase 3 is split in two pull requests.
+
+**Done**
+- C-01: a Hindi or Marathi title is translated before the classify (or manual add) transaction, not inside it with
+  the tender row locked. Document reads and portal checks hold a lease row (`job_leases`) instead of a session
+  advisory lock, so no pool connection is checked out while they wait on a portal, a file or the AI.
+- C-05: each read counts its tries. After the third failure the document is marked failed, a person is asked for a
+  readable copy, and the tender is assessed with what was read. A sweeper (every 5 minutes) queues again a read whose
+  worker died, fails one that died on its last try, and moves on tenders stuck in "listed" or "documents".
+- pg-boss 11 in its own schema (D-022). `npm audit` reports no issues.
+
+**Checked**
+- Unit tests 150, integration tests 104. New: a slow fake AI sees 0 checked-out connections while it answers (1 with
+  the old code, in both paths); leases; a document that always fails; four sweeper cases.
+- The running stack takes a newly published bid through classify, download, read and assess on pg-boss 11.
+
+**Next:** phase 3b, AI and edits (C-02, C-03, C-04, C-06, C-07), and dropping the old `pgboss` schema.
+
+---
+
 ## 29 Dec 2026: Phase 2b, hardening (S-04, S-06 to S-10, S-12)
 
 Branch `phase-2/hardening`. The spec is [phase-2-spec.md](phase-2-spec.md). One commit per item.

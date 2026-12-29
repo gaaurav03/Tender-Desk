@@ -27,7 +27,7 @@ import {
   targetsReport,
   type Settings,
 } from '@tf/core';
-import { audit, db, one, q, tx } from '@tf/db';
+import { audit, db, one, q, QUEUE_SCHEMA, tx } from '@tf/db';
 import type { CompanyProfileData, RulesConfig } from '@tf/domain';
 import { AllowGuest, CurrentUser, CurrentViewer, MinRole, parse, type SessionUser, type Viewer } from './http';
 import { sourceHealth } from './queries';
@@ -345,11 +345,11 @@ export class AdminController {
   async failedJobs() {
     const rows = await q(
       db(),
-      `select id, name, data, output, retry_count, completed_on, created_on from pgboss.job where state = 'failed' order by completed_on desc nulls last limit 50`,
+      `select id, name, data, output, retry_count, completed_on, created_on from ${QUEUE_SCHEMA}.job where state = 'failed' order by completed_on desc nulls last limit 50`,
     ).catch(() => []);
     const queues = await q(
       db(),
-      `select name, count(*) filter (where state in ('created','retry'))::int as waiting, count(*) filter (where state = 'active')::int as active, min(created_on) filter (where state in ('created','retry')) as oldest from pgboss.job group by name order by name`,
+      `select name, count(*) filter (where state in ('created','retry'))::int as waiting, count(*) filter (where state = 'active')::int as active, min(created_on) filter (where state in ('created','retry')) as oldest from ${QUEUE_SCHEMA}.job group by name order by name`,
     ).catch(() => []);
     return { failed: rows, queues };
   }

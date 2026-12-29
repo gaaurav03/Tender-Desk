@@ -1,4 +1,4 @@
-import { db, one, q, tx, withAdvisoryLock, type Queryable } from '@tf/db';
+import { db, one, q, tx, withLease, type Queryable } from '@tf/db';
 import {
   checkEligibility,
   checkExtractedValues,
@@ -17,6 +17,7 @@ import {
   type LocationMatch,
   type RulesConfig,
   type TenderRequirements,
+  type Translation,
   type WorkType,
   type WorkTypeJudgement,
 } from '@tf/domain';
@@ -46,6 +47,7 @@ import { activeUsers, queueMessage } from './notify';
 /** tender.classify: title rules, then the quick listing check. Every listing not clearly rejected gets its documents read. */
 export async function classifyTender(tenderId: string) {
   const rules = await currentRules();
+  await ensureTitleTranslation(tenderId);
   await tx(async (c) => {
     // Lock the tender row first, then check the stage: two overlapping runs (a retry, the seed and the
     // worker) queue up here and the second finds the step already done. Safe to run twice, even at once.
@@ -66,6 +68,54 @@ export async function classifyTender(tenderId: string) {
 }
 
 /**
+ * EC-12: a regional-language title gets an English rendering beside the original, and matching uses both.
+ * The AI is called with no transaction open and no row locked (C-01); only the save is a transaction.
+ */
+export async function ensureTitleTranslation(tenderId: string) {
+  const t = await getTender(db(), tenderId);
+  if (!t || t.pipeline_stage !== 'listed' || t.title_en || !hasIndicScript(t.title)) return;
+  const tr = await translateTitle(t.title, tenderId);
+  if (tr) await tx((c) => saveTitleTranslation(c, tenderId, tr));
+}
+
+export interface TitleTranslation {
+  translation: Translation;
+  /** The cost log row, when the provider was called (not for a cached answer). */
+  callId: string | null;
+}
+
+/** The AI step of a translation. Never call it inside a transaction. */
+export async function translateTitle(title: string, tenderId: string | null): Promise<TitleTranslation | null> {
+  if (!hasIndicScript(title)) return null;
+  const r = await callAiWithBudget(db(), 'translate', { tenderId, documentId: null }, title, (reader) =>
+    reader.translate(title),
+  );
+  return r.value ? { translation: r.value, callId: r.callId } : null;
+}
+
+/**
+ * Saves a translation made before the transaction. A tender added by hand did not exist when its title was
+ * translated, so its cost log row is linked to it here.
+ */
+export async function saveTitleTranslation(
+  c: Queryable,
+  tenderId: string,
+  { translation: tr, callId }: TitleTranslation,
+) {
+  if (callId)
+    await c.query('update ai_calls set tender_id = $1 where id = $2 and tender_id is null', [tenderId, callId]);
+  await c.query('update tenders set title_en = $2 where id = $1', [tenderId, tr.text]);
+  await upsertSimpleFact(c, tenderId, {
+    field: 'title_translation',
+    value: tr,
+    method: svc().ai.provider === 'deterministic' ? 'code' : 'ai',
+    rank: 2,
+    confidence: tr.complete ? 0.9 : 0.6,
+    display: tr.complete ? tr.text : `${tr.text} (partial: ${tr.untranslated.length} word(s) not in the glossary)`,
+  });
+}
+
+/**
  * Stage 1, steps 1 and 2: title rules, then the quick listing check. Shared by portal listings and
  * tenders added by hand, so both go through the same matching.
  */
@@ -74,25 +124,8 @@ export async function applyTitleChecks(
   t: TenderRow,
   rules: RulesConfig,
 ): Promise<'rejected' | 'continue'> {
-  // EC-12: keep the original, store an English rendering beside it, and match on both.
-  let titleEn = t.title_en;
-  if (!titleEn && hasIndicScript(t.title)) {
-    const tr = await callAiWithBudget(c, 'translate', { tenderId: t.id, documentId: null }, t.title, (reader) =>
-      reader.translate(t.title),
-    );
-    if (tr) {
-      titleEn = tr.text;
-      await c.query('update tenders set title_en = $2 where id = $1', [t.id, titleEn]);
-      await upsertSimpleFact(c, t.id, {
-        field: 'title_translation',
-        value: tr,
-        method: svc().ai.provider === 'deterministic' ? 'code' : 'ai',
-        rank: 2,
-        confidence: tr.complete ? 0.9 : 0.6,
-        display: tr.complete ? titleEn : `${titleEn} (partial: ${tr.untranslated.length} word(s) not in the glossary)`,
-      });
-    }
-  }
+  // EC-12: the English rendering was made before this transaction began (`ensureTitleTranslation`).
+  const titleEn = t.title_en;
   const matchText = titleEn ? `${t.title} ${titleEn}` : t.title;
   const title = classifyTitle(matchText, rules);
   await upsertSimpleFact(c, t.id, { field: 'title_rule', value: title, display: title.rule, method: 'code', rank: 2 });
@@ -284,29 +317,75 @@ function rankFor(f: FactCandidate, docKind: string): number {
   return 4;
 }
 
+/** How long a dead reader's lease blocks a retry. A live one renews it every third of this. */
+const LEASE_MS = 2 * 60_000;
+
 const MUST_BE_EVIDENCED = new Set(['closing_at', 'estimated_value', 'emd', 'turnover_requirement']);
 
 /** document.read: text page by page, standard fields with code, free-form sections with the AI reader, evidence verified. */
 export async function readDocument(documentId: string) {
-  // One reader per document at a time. A second run (retry, seed and worker together) skips; if a
-  // reader dies, PostgreSQL drops its lock with the connection, so the retry is never blocked.
-  await withAdvisoryLock(`document.read:${documentId}`, () => readDocumentLocked(documentId));
+  // One reader per document at a time. A second run (retry, seed and worker together) skips. The lease holds
+  // no connection while the file is read or the AI answers; if a reader dies, its lease expires (C-01).
+  await withLease(`document.read:${documentId}`, LEASE_MS, () => readDocumentLocked(documentId));
 }
 
 async function readDocumentLocked(documentId: string) {
   const c = db();
-  const doc = await one<{
-    id: string;
-    tender_id: string;
-    kind: string;
-    storage_key: string;
-    read_status: string;
-    hash: string;
-    file_name: string;
-    parent_document_id: string | null;
-  }>(c, 'select * from documents where id = $1', [documentId]);
-  if (!doc || doc.read_status === 'read') return;
-  await c.query(`update documents set read_status = 'reading' where id = $1`, [documentId]);
+  const doc = await one<DocumentRow>(c, 'select * from documents where id = $1', [documentId]);
+  // A read that failed for good stays failed; a person replaces the file with a readable copy.
+  if (!doc || doc.read_status === 'read' || doc.read_status === 'failed') return;
+  const started = (await one<{ read_attempts: number }>(
+    c,
+    `update documents set read_status = 'reading', read_attempts = read_attempts + 1, read_started_at = now()
+     where id = $1 returning read_attempts`,
+    [documentId],
+  ))!;
+  try {
+    await readAndSave(doc);
+  } catch (e) {
+    // C-05: retry a few times (the queue backs off between tries), then stop and let the tender move on.
+    if (started.read_attempts < MAX_READ_ATTEMPTS) {
+      await c.query(`update documents set read_status = 'pending' where id = $1 and read_status = 'reading'`, [
+        documentId,
+      ]);
+      throw e;
+    }
+    const reason = e instanceof Error ? e.message : String(e);
+    await tx((t) =>
+      failDocument(t, doc.tender_id, documentId, `Could not be read after ${MAX_READ_ATTEMPTS} tries: ${reason}`),
+    );
+  }
+}
+
+/** Tries before a document is failed for good (C-05). */
+export const MAX_READ_ATTEMPTS = 3;
+
+/**
+ * C-05: a document that cannot be read no longer holds up its tender. It is marked failed, a person is asked
+ * for a readable copy, and the tender is assessed with what was read. What this document would have said
+ * stays unknown ("Needs checking"), never zero.
+ */
+export async function failDocument(c: Queryable, tenderId: string, documentId: string, reason: string) {
+  const text = reason.slice(0, 300);
+  await c.query(`update documents set read_status = 'failed', error = $2 where id = $1`, [documentId, text]);
+  await openReview(c, tenderId, 'unreadable_document', { documentId, reason: text });
+  await enqueue(c, JOBS.assess, { tenderId }, { singletonKey: `assess:${tenderId}` });
+}
+
+interface DocumentRow {
+  id: string;
+  tender_id: string;
+  kind: string;
+  storage_key: string;
+  read_status: string;
+  hash: string;
+  file_name: string;
+  parent_document_id: string | null;
+}
+
+async function readAndSave(doc: DocumentRow) {
+  const c = db();
+  const documentId = doc.id;
   const bytes = await svc().files.get(doc.storage_key);
   // PRD §12: documents open in a separate process with no network, 2 GB memory and a 5-minute limit.
   const ex = await extractInSandbox(new Uint8Array(bytes), doc.file_name, { ocr: env().OCR_ENABLED });
@@ -430,14 +509,13 @@ async function readDocumentLocked(documentId: string) {
  * cost log (PRD §8, §12). At the cap, or when the provider fails, reading continues on the rule-based reader.
  */
 async function callAiWithBudget<T>(
-  // The caller's connection: a caller inside a transaction that holds the tender row must log on that
-  // same transaction, or the log row's foreign key waits for the caller's own lock forever.
+  // A pool, never a transaction: nothing may be held while the provider answers (C-01).
   c: Queryable,
   kind: 'free_form' | 'translate',
-  ids: { tenderId: string; documentId: string | null },
+  ids: { tenderId: string | null; documentId: string | null },
   input: unknown,
   call: (reader: AiReader) => Promise<AiResult<T>>,
-): Promise<T | null> {
+): Promise<{ value: T | null; callId: string | null }> {
   const s = await getSettings(c);
   const ai = svc().ai;
   const spent = await aiSpentTodayPaise(c);
@@ -455,11 +533,12 @@ async function callAiWithBudget<T>(
     `select result from ai_calls where input_hash = $1 and prompt_version = $2 and ok and result is not null`,
     [hash, reader.promptVersion],
   );
-  if (cached) return cached.result;
+  if (cached) return { value: cached.result, callId: null };
   const r = await call(reader);
-  await c.query(
+  const logged = await one<{ id: string }>(
+    c,
     `insert into ai_calls (tender_id, document_id, provider, model, prompt_version, input_hash, input_tokens, output_tokens, cost_paise, ok, error, result, kind)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) on conflict do nothing`,
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) on conflict do nothing returning id`,
     [
       ids.tenderId,
       ids.documentId,
@@ -476,11 +555,12 @@ async function callAiWithBudget<T>(
       kind,
     ],
   );
+  const callId = logged?.id ?? null;
   if (!r.ok && reader !== svc().fallbackAi) {
     const fb = await call(svc().fallbackAi); // provider down: keep going on rules
-    return fb.ok ? fb.value : null;
+    return { value: fb.ok ? fb.value : null, callId };
   }
-  return r.ok ? r.value : null;
+  return { value: r.ok ? r.value : null, callId };
 }
 
 const readFreeFormWithBudget = (
@@ -491,7 +571,7 @@ const readFreeFormWithBudget = (
 ) =>
   callAiWithBudget(db(), 'free_form', { tenderId, documentId }, sections, (reader) =>
     reader.readFreeForm({ sections }, rules),
-  );
+  ).then((r) => r.value);
 
 interface CurrentFact {
   id: string;

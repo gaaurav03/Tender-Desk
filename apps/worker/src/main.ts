@@ -25,6 +25,7 @@ import {
   sendMessage,
   sendWeeklyFeedbackReview,
   stopBoss,
+  sweepStuckWork,
   tick,
   type CheckType,
 } from '@tf/core';
@@ -36,6 +37,8 @@ const CRONS = (demo: boolean) => [
   { name: 'cron.keyword', cron: demo ? '*/10 * * * *' : '*/30 * * * *', run: () => queueKeywordBatches() },
   { name: 'cron.nightly', cron: '0 1 * * *', run: () => queueNightlyChecks() },
   { name: 'cron.tick', cron: '* * * * *', run: () => tick() },
+  // C-05: documents and tenders whose job died are queued again, or failed after their last try.
+  { name: 'cron.sweep', cron: '*/5 * * * *', run: () => sweepStuckWork() },
   { name: 'cron.digest.morning', cron: '0 9 * * *', run: () => sendDigest('morning') },
   { name: 'cron.digest.evening', cron: '0 17 * * *', run: () => sendDigest('evening') },
   { name: 'cron.recheck', cron: '*/10 * * * *', run: () => recheckFollowed() },
@@ -73,7 +76,7 @@ class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
   /**
    * Small-host mode (WORKER_SLOTS set, e.g. free Render with a pooled database of ~15 connections).
    * The normal mode runs about 26 jobs at once, and a job can hold a second connection while it holds a
-   * first (a run lock, a transaction), so a small pool starves: every connection is held by a job waiting
+   * first (a transaction), so a small pool starves: every connection is held by a job waiting
    * for another. Here a few slots take one job at a time, and only when free: a job is never "active"
    * while it waits, so pg-boss's expiry and retries stay correct. Slot 0 takes everything; the others
    * skip the long jobs (portal checks, document reading) so replies, messages and scoring never queue
@@ -132,7 +135,7 @@ class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
     if (slots > 0) {
       const crons = CRONS(env().DEMO_FAST_SCHEDULES);
       for (const c of crons) {
-        await b.createQueue(c.name, { name: c.name, retryLimit: 0 }).catch(() => undefined);
+        await b.createQueue(c.name, { retryLimit: 0 }).catch(() => undefined);
         await b.schedule(c.name, c.cron, {}, { tz: 'Asia/Kolkata' });
       }
       await this.runSlots(b, slots, crons);
@@ -163,7 +166,7 @@ class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
     }
     for (const c of CRONS(env().DEMO_FAST_SCHEDULES)) {
       try {
-        await b.createQueue(c.name, { name: c.name, retryLimit: 0 });
+        await b.createQueue(c.name, { retryLimit: 0 });
       } catch {
         /* exists */
       }

@@ -1,4 +1,4 @@
-import { db, one, q, tx, withAdvisoryLock, type Queryable } from '@tf/db';
+import { db, one, q, tx, withLease, type Queryable } from '@tf/db';
 import { DAY, formatINR, formatIST, normalizeBuyer, normalizeTenderNumber, sameValue } from '@tf/domain';
 import {
   isPossibleGap,
@@ -58,7 +58,7 @@ export async function runSourceCheck(sourceId: string, checkType: CheckType, opt
   // separate pieces of work (different search terms), so each batch has its own key; requests to the
   // portal are still one at a time, because the HTTP client serialises them per host.
   const lockKey = `source:${sourceId}:${checkType}${opts.keywordBatch ? ':' + opts.keywordBatch.join('|') : ''}`;
-  const lock = await withAdvisoryLock(lockKey, async () => {
+  const lock = await withLease(lockKey, 2 * 60_000, async () => {
     const source = await one<SourceRow>(pool, 'select * from sources where id = $1', [sourceId]);
     if (!source) throw new Error(`Unknown source ${sourceId}`);
     if (source.status !== 'active' && checkType !== 'manual') {

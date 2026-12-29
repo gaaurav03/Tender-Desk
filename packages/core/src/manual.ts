@@ -16,7 +16,7 @@ import {
 import { follow, getTender, replanReminders, type TenderRow } from './changes';
 import { currentProfile, currentRules, enqueue, JOBS, svc } from './infra';
 import { upsertSimpleFact } from './ingest';
-import { applyTitleChecks } from './pipeline';
+import { applyTitleChecks, saveTitleTranslation, translateTitle } from './pipeline';
 import { checkUpload } from './uploads';
 import { changeTeamStatus, DomainError, recordFeedback, type Actor } from './workflow';
 
@@ -113,6 +113,8 @@ export async function addManualTender(actor: Actor, input: ManualTenderInput, fi
   const number =
     input.tenderNumber?.trim() || `MANUAL/${new Date().getFullYear()}/${Date.now().toString(36).toUpperCase()}`;
   for (const f of checked) await svc().files.put(f.storageKey, f.body);
+  // EC-12: the AI translation is made before the transaction begins, never inside it (C-01).
+  const translation = await translateTitle(input.title, null);
 
   return tx(async (c) => {
     const t = (await one<TenderRow>(
@@ -181,6 +183,10 @@ export async function addManualTender(actor: Actor, input: ManualTenderInput, fi
       recordId: t.id,
       after: { title: t.title, source: input.sourceLabel, files: checked.length },
     });
+    if (translation) {
+      await saveTitleTranslation(c, t.id, translation);
+      t.title_en = translation.translation.text;
+    }
     // Same matching as portal listings: title rules and the listing check first (PRD §10 "Add tender").
     if ((await applyTitleChecks(c, t, await currentRules(c))) === 'rejected') return t;
     // Uploaded files take the place of portal downloads; they are then read like any other.

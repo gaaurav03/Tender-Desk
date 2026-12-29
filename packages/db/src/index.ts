@@ -92,25 +92,6 @@ export async function tx<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
   }
 }
 
-/** Session-level advisory lock for "one run per source and check type" (PRD §5 step 1). */
-export async function withAdvisoryLock<T>(
-  key: string,
-  fn: () => Promise<T>,
-): Promise<{ ran: true; value: T } | { ran: false }> {
-  const c = await db().connect();
-  try {
-    const got = await c.query<{ ok: boolean }>('select pg_try_advisory_lock(hashtext($1)) as ok', [key]);
-    if (!got.rows[0]?.ok) return { ran: false };
-    try {
-      return { ran: true, value: await fn() };
-    } finally {
-      await c.query('select pg_advisory_unlock(hashtext($1))', [key]);
-    }
-  } finally {
-    c.release();
-  }
-}
-
 export async function audit(
   c: Queryable,
   a: {
@@ -141,3 +122,11 @@ export async function closeDb() {
 }
 
 export type { PoolClient } from 'pg';
+
+export { withLease } from './leases';
+
+/**
+ * The job queue's schema. pg-boss 11 cannot upgrade a version 10 schema in place, so it has its own (D-022).
+ * Queries that read the queue's tables use this name.
+ */
+export const QUEUE_SCHEMA = 'pgboss_v11';
