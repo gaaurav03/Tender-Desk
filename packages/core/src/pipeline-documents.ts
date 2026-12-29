@@ -368,8 +368,16 @@ async function saveFact(c: Queryable, tenderId: string, documentId: string, f: F
   const flagged =
     f.flags.some((x) => x.startsWith('unparsed') || x === 'midnight_needs_confirmation') ||
     (f.flags.includes('ocr_read') && MUST_BE_EVIDENCED.has(f.field));
-  const certainty =
-    !certain || flagged ? 'needs_checking' : MUST_BE_EVIDENCED.has(f.field) && !f.quote ? 'needs_checking' : 'certain';
+  // EC-31: one document gave several amounts. The value stays unknown and a person picks.
+  const several = f.flags.includes('several_values');
+  if (several) await openReview(c, tenderId, 'conflict', { field: f.field, values: f.display.split('; ') });
+  const certainty = several
+    ? 'conflict'
+    : !certain || flagged
+      ? 'needs_checking'
+      : MUST_BE_EVIDENCED.has(f.field) && !f.quote
+        ? 'needs_checking'
+        : 'certain';
   const insert = async (supersededBy: string | null, cert = certainty) => {
     const id = (await one<{ id: string }>(c, 'select gen_random_uuid() as id'))!.id;
     await c.query(

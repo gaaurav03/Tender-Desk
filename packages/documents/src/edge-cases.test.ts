@@ -4,6 +4,36 @@ import { freeFormSections, readGemFields } from './gem-fields';
 const pages = (texts: string[]) => texts.map((text, i) => ({ page: i + 1, text, method: 'text' as const }));
 const field = (facts: ReturnType<typeof readGemFields>, name: string) => facts.find((f) => f.field === name);
 
+describe('EC-31 a document that states the value twice', () => {
+  it('EC-31 keeps both amounts with their own words and pages, and picks neither', () => {
+    const facts = readGemFields(
+      pages([
+        'Bid Details\nEstimated Bid Value (Total contract): 1,20,00,000',
+        'Payment Terms\nEstimated Bid Value (per year): 40,00,000',
+      ]),
+    );
+    const v = field(facts, 'estimated_value')!;
+    expect(v.value).toBeNull(); // unknown until a person picks: never one of them silently
+    expect(v.flags).toContain('several_values');
+    expect(v.display).toContain('1,20,00,000');
+    expect(v.display).toContain('Total contract');
+    expect(v.display).toContain('(page 1)');
+    expect(v.display).toContain('40,00,000');
+    expect(v.display).toContain('per year');
+    expect(v.display).toContain('(page 2)');
+    // The evidence is a quote found on its page.
+    expect(v.page).toBe(1);
+    expect(v.quote).toBe('Estimated Bid Value (Total contract): 1,20,00,000');
+  });
+
+  it('EC-31 the same amount written twice is one value', () => {
+    const facts = readGemFields(pages(['Estimated Bid Value: 40,00,000', 'Summary\nEstimated Bid Value: ₹40,00,000']));
+    const v = field(facts, 'estimated_value')!;
+    expect(v.value).toBe(40_00_000 * 100);
+    expect(v.flags).not.toContain('several_values');
+  });
+});
+
 describe('EC-28 a 500-page document', () => {
   const filler = (n: number) => `Technical drawing reference ${n}. Quantities and makes as per the drawing.`;
   const texts = Array.from({ length: 500 }, (_, i) => filler(i + 1));

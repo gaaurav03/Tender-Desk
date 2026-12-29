@@ -122,6 +122,27 @@ export function readGemFields(pages: ExtractedPage[]): FactCandidate[] {
   const fields = logicalFields(pages);
   const emdRequired = fields.find((f) => f.field === 'emd_required');
 
+  // EC-31: a document that states the value more than once with different amounts (a total and a yearly figure,
+  // say) keeps every amount with its own words and page, and leaves the value unknown for a person to pick.
+  const amounts = new Map<number, Logical>();
+  for (const f of fields.filter((x) => x.field === 'estimated_value')) {
+    const a = parseIndianAmount(f.value);
+    if (a.ok && !amounts.has(a.paise)) amounts.set(a.paise, f);
+  }
+  if (amounts.size > 1) {
+    const all = [...amounts.values()];
+    push({
+      field: 'estimated_value',
+      value: null,
+      display: all.map((f) => `${f.quote} (page ${f.page})`).join('; '),
+      rawText: all.map((f) => f.value).join('; '),
+      page: all[0]!.page,
+      quote: all[0]!.quote,
+      confidence: 0,
+      flags: ['several_values'],
+    });
+  }
+
   for (const f of fields) {
     const base = { rawText: f.value, page: f.page, quote: f.quote };
     switch (f.field) {
