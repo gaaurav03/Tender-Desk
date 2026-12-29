@@ -4,6 +4,39 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 29 Dec 2026: Phase 5a, every edge case has a test (T-01)
+
+Branch `phase-5/edge-cases`. The spec is [phase-5-spec.md](phase-5-spec.md).
+
+**Found while writing the tests:** four cases were only partly built.
+- EC-18: after a change notice, nobody was told when eligibility turned to Fail. The assignee now gets one message
+  listing the failed checks, only when a change notice was read since the last score. A rules or profile edit
+  messages nobody.
+- EC-20: a tender cancelled and published again showed up as two unrelated tenders. It is now linked to the
+  cancelled one from the same buyer (same title, within 180 days) as "Reissue of" / "Reissued as", and treated as
+  New.
+- EC-28: each section of a document ran to the next heading, so in a long document the last section took in every
+  page after it. A section now also ends at an Annexure, Schedule or similar part, or 8 pages after its heading.
+- EC-31: inside one document the first amount won and a second one (a yearly figure after a total) was dropped. Both
+  are now kept with their pages, the value stays unknown and a Conflict review item asks a person to pick.
+
+**Done**
+- Tests named after EC-01, 02, 08, 09, 10, 15, 17, 18, 19, 20, 23, 24, 28, 29, 30, 31, 43, 46 and 48. The
+  collecting cases run the real source check against a stub portal that each test controls (rows, page clock,
+  detail page, files).
+- [edge-cases.md](edge-cases.md) lists all 50 cases with the tests that name them. A unit test fails when a case is
+  missing, a listed file is gone, or a listed file has no test named after its case.
+- Windows: the "Vitest failed to find the runner" failures noted in 4b were a lower-case drive letter (`d:\`) in the
+  shell's folder. The test scripts now start Vitest from the folder's real spelling (`scripts/vitest.mjs`).
+
+**Checked**
+- Unit tests 182, integration tests 176 (18 new), lint 0 errors, format and typecheck clean, the 62-check journey.
+- The coverage test fails when a row in edge-cases.md is broken.
+
+**Next:** phase 5b, API, worker, messaging and connector tests and the dashboard in a real browser (T-02).
+
+---
+
 ## 29 Dec 2026: Phase 4c, long lines (C-09)
 
 Branch `phase-4/long-lines`. Decision D-026.
@@ -47,7 +80,8 @@ Branch `phase-4/registry-and-size`. The spec is [phase-4-spec.md](phase-4-spec.m
   filters, settings, reports and a tender page. The `empty` and `reset` drills run.
 
 **Open:** locally on Windows, a few runs of the test suites failed to start every file with "Vitest failed to find
-the runner", then passed unchanged on the next run (ten clean runs in a row after). Not seen in CI.
+the runner", then passed unchanged on the next run (ten clean runs in a row after). Not seen in CI. (Found and fixed
+in 5a: a lower-case drive letter in the shell's folder.)
 
 **Next:** lines over 120 characters in SQL and comments, the rest of C-09 (phase 4c).
 
