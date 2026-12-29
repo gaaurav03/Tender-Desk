@@ -4,6 +4,32 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 29 Dec 2026: Phase 4a, search, paging and load (C-08)
+
+Branch `phase-4/search-and-paging`. The spec is [phase-4-spec.md](phase-4-spec.md).
+
+**Done**
+- Search: `%`, `_` and `\` typed in the search box match themselves; the state filter is an exact match;
+  `newToday=false` is no longer read as true. Trigram indexes on buyer and tender number (migration 012).
+- Paging: one contract for every list (D-024): tenders, audit log, review queue, users and failed jobs take a cursor
+  and a maximum page size. A broken or edited cursor is a 400. The dashboard has "Load more" on each.
+- Load test on 5,304 tenders ([load-test-2026-12-29.md](load-test-2026-12-29.md)): no errors on any route; the
+  search was scanning every tender, and is now a union of index lookups (233 to 475 requests a second with no match).
+- Fixed after #17 merged: CodeQL alert 20, a backtracking regex in the rule-based reader, and three more like it
+  (PR #18).
+- vitest 5 and vite 8: advisories published today put vitest 2 at three critical issues; `npm audit` reports 0.
+
+**Checked**
+- Unit tests 169, integration tests 158. New: `%` and `_` in search, a word inside a document, `newToday`, limits on
+  each list, 60 rows a microsecond apart paged by every sort, a row arriving between pages, broken and edited
+  cursors, and paging on each list. The cursor stability tests also pass on the old code: the old cursor worked, so
+  they guard the new one.
+- In the running dashboard: the review queue, the audit log (with "Load more" after 50) and the users list.
+
+**Next:** phase 4b, the source registry and files under 500 lines (C-09).
+
+---
+
 ## 29 Dec 2026: Phase 3b, AI and edits (C-02, C-03, C-04, C-06, C-07)
 
 Branch `phase-3/ai-and-edits`. The spec is [phase-3-spec.md](phase-3-spec.md).

@@ -124,6 +124,7 @@ export async function closeDb() {
 export type { PoolClient } from 'pg';
 
 export { withLease } from './leases';
+export { escapeLike, likeContains } from './like';
 
 /**
  * The job queue's schema. pg-boss 11 cannot upgrade a version 10 schema in place, so it has its own (D-022).

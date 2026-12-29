@@ -40,7 +40,7 @@ describe('People: an admin edits the team, each person edits their own alerts', 
   it('an admin changes a name and a number, and the audit records that the number changed, not its digits', async () => {
     const r = await put(admin, `/users/${memberId}`, { name: 'Priya T', phone: n(1) });
     expect(r.status).toBe(200);
-    const u = (await admin.agent.get('/users')).body.find((x: { id: string }) => x.id === memberId);
+    const u = (await admin.agent.get('/users')).body.items.find((x: { id: string }) => x.id === memberId);
     expect(u).toMatchObject({ name: 'Priya T', phone: n(1) });
     const a = await db().query(
       `select after from audit_log where action = 'user.update' and record_id = $1 order by created_at desc limit 1`,

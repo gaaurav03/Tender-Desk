@@ -3,7 +3,7 @@
 import { PersonEditDialog, WhatsAppBadge } from '@/components/person-edit';
 import { NotForGuests } from '@/components/guest';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   formatINR,
   formatIST,
@@ -35,7 +35,8 @@ import {
   Textarea,
   useAction,
 } from '@/components/ui';
-import { api, ApiError, useApi } from '@/lib/api';
+import { LoadMore } from '@/components/load-more';
+import { api, ApiError, useApi, usePagedApi, type Page } from '@/lib/api';
 import type { UserLite } from '@/lib/types';
 
 type Tab = 'profile' | 'rules' | 'alerts' | 'users' | 'system';
@@ -1020,7 +1021,7 @@ interface FullUser extends UserLite {
 }
 
 function UsersTab() {
-  const users = useApi<FullUser[]>('/users');
+  const users = usePagedApi<FullUser>('/users');
   const me = useSession().data;
   const { busy, run } = useAction();
   const [invite, setInvite] = useState(false);
@@ -1032,7 +1033,7 @@ function UsersTab() {
     run(`u:${u.id}`, () => api(`/users/${u.id}`, { method: 'PUT', json: patch }), msg)
       .then(() => users.reload())
       .catch(() => undefined);
-  const sorted = useMemo(() => users.data ?? [], [users.data]);
+  const sorted = users.items;
   return (
     <Card>
       <CardHeader
@@ -1091,6 +1092,7 @@ function UsersTab() {
           </li>
         ))}
       </ul>
+      <LoadMore list={users} />
       <Dialog
         open={invite}
         onClose={() => setInvite(false)}
@@ -1180,28 +1182,28 @@ function UsersTab() {
 
 // ---------- system ----------
 
+interface FailedJob {
+  id: string;
+  name: string;
+  data: unknown;
+  output: { message?: string } | null;
+  retry_count: number;
+  completed_on: string | null;
+}
+
 function SystemTab() {
-  const jobs = useApi<{
-    failed: {
-      id: string;
-      name: string;
-      data: unknown;
-      output: { message?: string } | null;
-      retry_count: number;
-      completed_on: string | null;
-    }[];
-    queues: { name: string; waiting: number; active: number; oldest: string | null }[];
-  }>('/jobs/failed', { refreshMs: 10_000 });
-  const auditLog = useApi<
-    {
-      id: number;
-      action: string;
-      record_type: string;
-      record_id: string | null;
-      created_at: string;
-      user_name: string | null;
-    }[]
-  >('/audit');
+  const jobs = usePagedApi<
+    FailedJob,
+    Page<FailedJob> & { queues: { name: string; waiting: number; active: number; oldest: string | null }[] }
+  >('/jobs/failed', { refreshMs: 10_000 });
+  const auditLog = usePagedApi<{
+    id: string;
+    action: string;
+    record_type: string;
+    record_id: string | null;
+    created_at: string;
+    user_name: string | null;
+  }>('/audit');
   const { busy, run } = useAction();
   return (
     <div className="space-y-5">
@@ -1285,41 +1287,44 @@ function SystemTab() {
               </Badge>
             ))}
         </div>
-        {jobs.data && jobs.data.failed.length === 0 ? (
+        {jobs.data && jobs.items.length === 0 ? (
           <p className="border-t border-line px-5 py-3 text-[13px] text-muted">
             <Icon name="check" size={13} className="mr-1 inline text-ok" />
             No failed jobs.
           </p>
         ) : (
-          <ul className="divide-y divide-line border-t border-line">
-            {jobs.data?.failed.map((j) => (
-              <li key={j.id} className="flex flex-wrap items-center gap-3 px-5 py-2.5 text-[12.5px]">
-                <code className="font-mono">{j.name}</code>
-                <span className="min-w-0 flex-1 truncate text-bad">{j.output?.message ?? 'Failed'}</span>
-                <span className="text-muted">
-                  {j.retry_count} retries · {j.completed_on ? formatIST(j.completed_on) : ''}
-                </span>
-                <Button
-                  size="sm"
-                  icon="refresh"
-                  loading={busy === j.id}
-                  onClick={() =>
-                    run(j.id, () => api(`/jobs/${j.name}/${j.id}/retry`, { method: 'POST' }), 'Retry queued')
-                      .then(() => jobs.reload())
-                      .catch(() => undefined)
-                  }
-                >
-                  Retry
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="divide-y divide-line border-t border-line">
+              {jobs.items.map((j) => (
+                <li key={j.id} className="flex flex-wrap items-center gap-3 px-5 py-2.5 text-[12.5px]">
+                  <code className="font-mono">{j.name}</code>
+                  <span className="min-w-0 flex-1 truncate text-bad">{j.output?.message ?? 'Failed'}</span>
+                  <span className="text-muted">
+                    {j.retry_count} retries · {j.completed_on ? formatIST(j.completed_on) : ''}
+                  </span>
+                  <Button
+                    size="sm"
+                    icon="refresh"
+                    loading={busy === j.id}
+                    onClick={() =>
+                      run(j.id, () => api(`/jobs/${j.name}/${j.id}/retry`, { method: 'POST' }), 'Retry queued')
+                        .then(() => jobs.reload())
+                        .catch(() => undefined)
+                    }
+                  >
+                    Retry
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            <LoadMore list={jobs} />
+          </>
         )}
       </Card>
       <Card>
         <CardHeader title="Audit log" icon="history" description="Append only." />
         <ul className="scrollbar-thin max-h-[420px] divide-y divide-line overflow-y-auto text-[12.5px]">
-          {auditLog.data?.map((a) => (
+          {auditLog.items.map((a) => (
             <li key={a.id} className="flex flex-wrap gap-x-3 px-5 py-2">
               <span className="num text-faint">{formatIST(a.created_at)}</span>
               <span className="font-medium">{a.user_name ?? 'system'}</span>
@@ -1328,6 +1333,7 @@ function SystemTab() {
             </li>
           ))}
         </ul>
+        <LoadMore list={auditLog} />
       </Card>
     </div>
   );

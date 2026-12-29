@@ -180,3 +180,15 @@ Format: **context** (what forced a choice), **decision**, **consequences** (what
 - **Consequences:** a reservation is usually much larger than the real cost, so near the cap a call may be refused
   that would have fitted. That errs on the side of the cap. A reservation left by a process that died is marked
   abandoned after 15 minutes and still counts at its estimate for the rest of the day.
+
+### D-024: One paging contract for every list
+- **Context:** C-08. Lists had fixed caps and no way to read further; the tender list had its own cursor code, and
+  ignored a cursor it could not read.
+- **Decision:** every list takes `cursor` and `limit` (with a per-list maximum) and returns `{ items, nextCursor }`
+  (`apps/api/src/paging.ts`). A cursor is base64url JSON of the last row's sort values in PostgreSQL's text form, cast
+  back in the query, with a tie-breaking ID. Each value is checked against its kind before use, and a cursor that
+  fails is a 400. A list whose order depends on the time (the review queue) puts that time in its cursor. The
+  dashboard reads lists with `usePagedApi` and a "Load more" button.
+- **Consequences:** the cursor is opaque, so its format can change; an old link to page two then gives a 400 and
+  the person reloads. Totals are counted on the first page only. A chat-like view (the WhatsApp simulator) is not a
+  list: it shows the latest messages with a capped `limit`.

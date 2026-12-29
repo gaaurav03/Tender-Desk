@@ -42,7 +42,7 @@ import {
   Textarea,
   useAction,
 } from '@/components/ui';
-import { api, qs, useApi } from '@/lib/api';
+import { api, qs, useApi, type Page } from '@/lib/api';
 import type { TenderListItem, UserLite } from '@/lib/types';
 
 interface ListResponse {
@@ -653,7 +653,7 @@ function BulkDialog({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const users = useApi<UserLite[]>(mode === 'assign' ? '/users' : null);
+  const users = useApi<Page<UserLite>>(mode === 'assign' ? '/users' : null);
   const [assignee, setAssignee] = useState('');
   const [reasonCode, setReasonCode] = useState<SkipReason | ''>('');
   const [reason, setReason] = useState('');
@@ -711,8 +711,8 @@ function BulkDialog({
         <Field label="Assignee">
           <Select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
             <option value="">Unassigned</option>
-            {users.data
-              ?.filter((u) => u.active !== false)
+            {users.data?.items
+              .filter((u) => u.active !== false)
               .map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.name} ({u.role})

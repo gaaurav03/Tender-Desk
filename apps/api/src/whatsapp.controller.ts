@@ -50,6 +50,9 @@ function ownOrAdmin(user: SessionUser, userId: string) {
   }
 }
 
+const ChatQuery = (defaultLimit: number) =>
+  z.object({ userId: z.string().uuid(), limit: z.coerce.number().int().min(1).max(100).default(defaultLimit) });
+
 @Controller('simulator')
 export class SimulatorController {
   @Get('threads')
@@ -67,21 +70,22 @@ export class SimulatorController {
     return { users, mode: env().WHATSAPP_MODE, outage: s.whatsapp.simulateOutage };
   }
 
+  /** A chat window: the latest messages only, up to `limit` (C-08). */
   @Get('messages')
-  async messages(@Query('userId') userId: string, @CurrentUser() user: SessionUser) {
-    const id = parse(z.string().uuid(), userId);
+  async messages(@Query() query: unknown, @CurrentUser() user: SessionUser) {
+    const { userId: id, limit } = parse(ChatQuery(80), query);
     ownOrAdmin(user, id);
     const u = await one<{ phone: string | null }>(db(), 'select phone from users where id = $1', [id]);
     if (!u) throw new DomainError('NOT_FOUND', 'User not found', 404);
     const outgoing = await q(
       db(),
-      `select id, type, body, state, channel, provider_id, created_at, sent_at, delivered_at, not_before, error, tender_id from messages where recipient_id = $1 order by created_at desc limit 80`,
-      [id],
+      `select id, type, body, state, channel, provider_id, created_at, sent_at, delivered_at, not_before, error, tender_id from messages where recipient_id = $1 order by created_at desc limit $2`,
+      [id, limit],
     );
     const incoming = await q(
       db(),
-      `select id, content, received_at, result from inbound_messages where sender = $1 order by received_at desc limit 80`,
-      [u.phone ?? ''],
+      `select id, content, received_at, result from inbound_messages where sender = $1 order by received_at desc limit $2`,
+      [u.phone ?? '', limit],
     );
     return { outgoing, incoming };
   }
@@ -161,13 +165,13 @@ export class SimulatorController {
   }
 
   @Get('email')
-  async email(@Query('userId') userId: string, @CurrentUser() user: SessionUser) {
-    const id = parse(z.string().uuid(), userId);
+  async email(@Query() query: unknown, @CurrentUser() user: SessionUser) {
+    const { userId: id, limit } = parse(ChatQuery(50), query);
     ownOrAdmin(user, id);
     return q(
       db(),
-      `select id, type, body, state, created_at, fallback_of from messages where recipient_id = $1 and channel = 'email' order by created_at desc limit 50`,
-      [id],
+      `select id, type, body, state, created_at, fallback_of from messages where recipient_id = $1 and channel = 'email' order by created_at desc limit $2`,
+      [id, limit],
     );
   }
 }
