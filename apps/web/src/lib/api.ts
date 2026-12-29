@@ -133,6 +133,44 @@ export function useApi<T>(path: string | null, opts: { refreshMs?: number } = {}
   return { data, error, loading, refreshing, reload: load, setData: (fn) => setDataState(fn) };
 }
 
+export interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+/**
+ * A list read in pages: the first page as `useApi` reads it (and refreshes it), then "Load more" adds the next ones.
+ * A refresh starts again from the first page.
+ */
+export function usePagedApi<T, P extends Page<T> = Page<T>>(path: string | null, opts: { refreshMs?: number } = {}) {
+  const first = useApi<P>(path, opts);
+  const [extra, setExtra] = useState<T[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  useEffect(() => {
+    setExtra([]);
+    setCursor(first.data?.nextCursor ?? null);
+  }, [first.data]);
+  const loadMore = async () => {
+    if (!cursor || !path) return;
+    setLoadingMore(true);
+    try {
+      const r = await api<P>(`${path}${path.includes('?') ? '&' : '?'}cursor=${encodeURIComponent(cursor)}`);
+      setExtra((x) => [...x, ...r.items]);
+      setCursor(r.nextCursor);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+  return {
+    ...first,
+    items: first.data ? [...first.data.items, ...extra] : [],
+    hasMore: !!cursor,
+    loadMore,
+    loadingMore,
+  };
+}
+
 export function qs(params: Record<string, string | number | boolean | null | undefined | string[]>) {
   const u = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {

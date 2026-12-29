@@ -5,7 +5,7 @@ import { SKIP_REASON_LABEL, SKIP_REASONS, TEAM_STATUS_LABEL, type SkipReason, ty
 import { Icon } from '@/components/icons';
 import { useCan, useIsGuest, useSession } from '@/components/session';
 import { Button, Dialog, Field, Input, Notice, Select, Textarea, useAction } from '@/components/ui';
-import { api, ApiError, useApi } from '@/lib/api';
+import { api, ApiError, useApi, type Page } from '@/lib/api';
 import type { TenderDetail, UserLite } from '@/lib/types';
 
 const ACTION_LABEL: Partial<Record<TeamStatus, string>> = {
@@ -31,7 +31,7 @@ export function DecisionPanel({ d, onChanged }: { d: TenderDetail; onChanged: ()
   const [conflict, setConflict] = useState<{ message: string; teamStatus?: string; by?: string | null } | null>(null);
   const { busy, run } = useAction();
   const closed = !!t.closing_at && new Date(t.closing_at).getTime() <= Date.now();
-  const users = useApi<UserLite[]>(canReview ? '/users' : null);
+  const users = useApi<Page<UserLite>>(canReview ? '/users' : null);
 
   const change = async (to: TeamStatus, extra: Record<string, unknown> = {}) => {
     setConflict(null);
@@ -174,8 +174,8 @@ export function DecisionPanel({ d, onChanged }: { d: TenderDetail; onChanged: ()
               onChange={(e) => assign(e.target.value || null)}
             >
               <option value="">Unassigned</option>
-              {users.data
-                ?.filter((u) => u.active !== false || u.id === t.assignee_id)
+              {users.data?.items
+                .filter((u) => u.active !== false || u.id === t.assignee_id)
                 .map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.name}

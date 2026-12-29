@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { deactivateUser, DomainError } from '@tf/core';
 import { audit, db, one, q, tx, type Queryable } from '@tf/db';
 import type { Role } from '@tf/domain';
 import { CurrentUser, MinRole, parse, type SessionUser } from './http';
+import { decodeCursor, PageQuery, toPage } from './paging';
 import { revokeUserSessions } from './sessions';
 
 /**
@@ -129,11 +130,22 @@ async function applyPatch(c: Queryable, id: string, patch: Patch, actor: Session
 export class UsersController {
   /** Admins manage people and see every field. Everyone else needs names only, to assign work (S-02). */
   @Get('users')
-  async users(@CurrentUser() user: SessionUser) {
-    if (user.role !== 'admin') {
-      return q(db(), `select id, name, role from users where active order by name`);
-    }
-    return q(db(), `select ${PROFILE_COLUMNS} from users order by active desc, name`);
+  async users(@CurrentUser() user: SessionUser, @Query() query: unknown) {
+    const pg = parse(PageQuery(200, 200), query);
+    const admin = user.role === 'admin';
+    const [inactive, name, after] = pg.cursor ? decodeCursor(pg.cursor, ['int', 'text', 'uuid']) : [null, null, null];
+    // Active people first, then by name; others see active people only, and names only (S-02).
+    const rows = await q<{ id: string; name: string; inactive: number }>(
+      db(),
+      `select * from (
+         select ${admin ? PROFILE_COLUMNS : 'id, name, role'}, case when active then 0 else 1 end as inactive
+           from users where $1 or active) u
+        where $2::int is null or (inactive, name, id) > ($2::int, $3::text, $4::uuid)
+        order by inactive, name, id limit $5`,
+      [admin, inactive, name, after, pg.limit + 1],
+    );
+    const { items, nextCursor } = toPage(rows, pg.limit, (r) => [String(r.inactive), r.name, r.id]);
+    return { items: items.map(({ inactive: _i, ...r }) => r), nextCursor };
   }
 
   @Post('users')

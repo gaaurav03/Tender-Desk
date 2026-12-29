@@ -31,6 +31,7 @@ import {
 import { audit, db, one, q, QUEUE_SCHEMA, tx } from '@tf/db';
 import type { CompanyProfileData, RulesConfig } from '@tf/domain';
 import { AllowGuest, CurrentUser, CurrentViewer, MinRole, parse, type SessionUser, type Viewer } from './http';
+import { decodeCursor, PageQuery, toPage } from './paging';
 import { sourceHealth } from './queries';
 
 const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2027-03-31');
@@ -364,16 +365,23 @@ export class AdminController {
 
   /** Failed jobs appear in the admin screen with their error and a Retry button. */
   @Get('jobs/failed')
-  async failedJobs() {
-    const rows = await q(
+  async failedJobs(@Query() query: unknown) {
+    const pg = parse(PageQuery(50, 100), query);
+    const [at, after] = pg.cursor ? decodeCursor(pg.cursor, ['ts', 'uuid']) : [null, null];
+    const rows = await q<{ id: string; at: string }>(
       db(),
-      `select id, name, data, output, retry_count, completed_on, created_on from ${QUEUE_SCHEMA}.job where state = 'failed' order by completed_on desc nulls last limit 50`,
-    ).catch(() => []);
+      `select id, name, data, output, retry_count, completed_on, created_on, coalesce(completed_on, created_on)::text as at
+         from ${QUEUE_SCHEMA}.job where state = 'failed'
+          and ($1::timestamptz is null or (coalesce(completed_on, created_on), id) < ($1::timestamptz, $2::uuid))
+        order by coalesce(completed_on, created_on) desc, id desc limit $3`,
+      [at, after, pg.limit + 1],
+    );
+    const page = toPage(rows, pg.limit, (r) => [r.at, r.id]);
     const queues = await q(
       db(),
       `select name, count(*) filter (where state in ('created','retry'))::int as waiting, count(*) filter (where state = 'active')::int as active, min(created_on) filter (where state in ('created','retry')) as oldest from ${QUEUE_SCHEMA}.job group by name order by name`,
     ).catch(() => []);
-    return { failed: rows, queues };
+    return { ...page, queues };
   }
 
   @Post('jobs/:name/:id/retry')
@@ -459,11 +467,17 @@ export class AdminController {
   }
 
   @Get('audit')
-  async auditLog() {
-    return q(
+  async auditLog(@Query() query: unknown) {
+    const pg = parse(PageQuery(50, 100), query);
+    const [before] = pg.cursor ? decodeCursor(pg.cursor, ['int']) : [null];
+    const rows = await q<{ id: string }>(
       db(),
-      `select a.id, a.action, a.record_type, a.record_id, a.after, a.created_at, u.name as user_name from audit_log a left join users u on u.id = a.user_id order by a.id desc limit 100`,
+      `select a.id::text as id, a.action, a.record_type, a.record_id, a.after, a.created_at, u.name as user_name
+         from audit_log a left join users u on u.id = a.user_id
+        where ($1::bigint is null or a.id < $1::bigint) order by a.id desc limit $2`,
+      [before, pg.limit + 1],
     );
+    return toPage(rows, pg.limit, (r) => [r.id]);
   }
 }
 

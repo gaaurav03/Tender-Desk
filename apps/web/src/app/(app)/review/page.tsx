@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { formatIST, SCORABLE_WORK_TYPES, WORK_TYPE_LABEL, type WorkType } from '@tf/domain';
 import { useCan, useIsGuest } from '@/components/session';
 import { Closing, Money } from '@/components/tender-bits';
@@ -23,7 +23,8 @@ import {
   useAction,
   type Tone,
 } from '@/components/ui';
-import { api, useApi } from '@/lib/api';
+import { LoadMore } from '@/components/load-more';
+import { api, usePagedApi, type Page } from '@/lib/api';
 
 interface Item {
   id: string;
@@ -70,14 +71,14 @@ const KIND: Record<Item['kind'], { label: string; tone: Tone; help: string }> = 
 };
 
 export default function ReviewPage() {
-  const q = useApi<{ items: Item[] }>('/review-queue', { refreshMs: 30_000 });
+  const q = usePagedApi<Item, Page<Item> & { total: number | null }>('/review-queue', { refreshMs: 30_000 });
   const canReview = useCan('reviewer');
   const guest = useIsGuest();
   const router = useRouter();
   const [index, setIndex] = useState(0);
   const [workType, setWorkType] = useState<WorkType>('custom_build');
   const { busy, run } = useAction();
-  const items = useMemo(() => q.data?.items ?? [], [q.data]);
+  const items = q.items;
   const current = items[Math.min(index, items.length - 1)];
 
   useEffect(() => {
@@ -108,7 +109,9 @@ export default function ReviewPage() {
           }),
         label,
       ).catch(() => undefined);
-      q.setData((d) => (d ? { items: d.items.filter((i) => i.id !== current.id) } : d));
+      q.setData((d) =>
+        d ? { ...d, items: d.items.filter((i) => i.id !== current.id), total: d.total && d.total - 1 } : d,
+      );
       void q.reload();
     },
     [current, busy, run, workType, q],
@@ -189,7 +192,7 @@ export default function ReviewPage() {
       {items.length > 0 && current && (
         <div className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
           <Card className="lg:sticky lg:top-6 lg:self-start">
-            <CardHeader title={`${items.length} waiting`} />
+            <CardHeader title={`${q.data?.total ?? items.length} waiting`} />
             <ul
               className="scrollbar-thin max-h-[70vh] divide-y divide-line overflow-y-auto"
               role="listbox"
@@ -216,6 +219,7 @@ export default function ReviewPage() {
                 </li>
               ))}
             </ul>
+            <LoadMore list={q} />
           </Card>
 
           <Card className="animate-[var(--animate-fade-in)]" key={current.id}>

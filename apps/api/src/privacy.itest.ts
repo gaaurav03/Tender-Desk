@@ -39,14 +39,14 @@ describe('S-02: people see only the personal data they need', () => {
   it('a member gets names and roles from /users, no email or phone', async () => {
     const r = await member.agent.get('/users');
     expect(r.status).toBe(200);
-    expect(r.body.length).toBeGreaterThan(0);
-    for (const u of r.body) expect(Object.keys(u).sort()).toEqual(['id', 'name', 'role']);
+    expect(r.body.items.length).toBeGreaterThan(0);
+    for (const u of r.body.items) expect(Object.keys(u).sort()).toEqual(['id', 'name', 'role']);
   });
 
   it('an admin gets the full records', async () => {
     const r = await admin.agent.get('/users');
-    expect(r.body[0]).toHaveProperty('email');
-    expect(r.body[0]).toHaveProperty('phone');
+    expect(r.body.items[0]).toHaveProperty('email');
+    expect(r.body.items[0]).toHaveProperty('phone');
   });
 });
 

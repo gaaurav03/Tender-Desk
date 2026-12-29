@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import { db, one, q } from '@tf/db';
+import { db, likeContains, one, q } from '@tf/db';
 import { availableActions, DAY, startOfISTDay, TEAM_STATUSES, WORK_TYPES, type TeamStatus } from '@tf/domain';
 import type { Viewer } from './http';
+import { decodeCursor, pageFields, toPage } from './paging';
 
 // ---------- list ----------
 
@@ -28,19 +29,25 @@ export const ListQuery = z.object({
   eligibility: csv(z.enum(['pass', 'pass_relaxation', 'fail', 'unknown'])),
   unknown: csv(z.enum(['value', 'deposit', 'closing'])),
   alert: csv(z.enum(['instant', 'closing_soon', 'digest', 'dashboard'])),
-  newToday: z.coerce.boolean().optional(),
+  // Not z.coerce.boolean(): that reads the string 'false' as true.
+  newToday: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
   sort: z.enum(['newest', 'closing', 'score', 'value']).default('newest'),
-  cursor: z.string().max(200).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(25),
+  ...pageFields(25, 100),
 });
 export type ListQuery = z.infer<typeof ListQuery>;
 
-/** Sort expressions with unknown values last (PRD §10). Keyset paging on (expression, id). */
+/**
+ * Sort expressions with unknown values last (PRD §10). Keyset paging on (expression, id); the cursor holds the
+ * expression as text and casts it back to `type`, so the comparison is exact (C-08).
+ */
 const SORTS = {
-  newest: { expr: `extract(epoch from t.first_seen_at)`, dir: 'desc' },
-  closing: { expr: `coalesce(extract(epoch from t.closing_at), 9e12)`, dir: 'asc' },
-  score: { expr: `coalesce(t.score, -1)`, dir: 'desc' },
-  value: { expr: `coalesce(t.value_paise, -1)`, dir: 'desc' },
+  newest: { expr: `t.first_seen_at`, type: 'timestamptz', kind: 'ts', dir: 'desc' },
+  closing: { expr: `coalesce(t.closing_at, 'infinity'::timestamptz)`, type: 'timestamptz', kind: 'ts', dir: 'asc' },
+  score: { expr: `coalesce(t.score, -1)`, type: 'int', kind: 'int', dir: 'desc' },
+  value: { expr: `coalesce(t.value_paise, -1)`, type: 'bigint', kind: 'int', dir: 'desc' },
 } as const;
 
 /** WHERE clause shared by the list, the counters and CSV export. */
@@ -51,9 +58,10 @@ export function buildWhere(f: ListQuery, user: Viewer) {
   if (f.view === 'software') where.push(`t.pipeline_stage <> 'rejected'`);
   if (f.view === 'rejected') where.push(`t.pipeline_stage = 'rejected'`);
   if (f.q) {
-    const like = p(`%${f.q}%`);
+    const like = p(likeContains(f.q)); // % and _ typed in the box match themselves (C-08)
     const ts = p(f.q);
-    where.push(`(t.search @@ plainto_tsquery('simple', ${ts}) or t.title ilike ${like} or t.buyer ilike ${like} or t.tender_number ilike ${like}
+    where.push(`(t.search @@ plainto_tsquery('simple', ${ts}) or t.title ilike ${like} escape '\\' or t.buyer ilike ${like} escape '\\'
+      or t.tender_number ilike ${like} escape '\\'
       or exists (select 1 from documents d join document_pages dp on dp.document_id = d.id where d.tender_id = t.id and dp.search @@ plainto_tsquery('simple', ${ts})))`);
   }
   if (f.workType?.length) where.push(`t.work_type = any(${p(f.workType)})`);
@@ -62,7 +70,7 @@ export function buildWhere(f: ListQuery, user: Viewer) {
   if (f.scoreMax !== undefined) where.push(`t.score <= ${p(f.scoreMax)}`);
   if (f.valueMinLakh !== undefined) where.push(`t.value_paise >= ${p(Math.round(f.valueMinLakh * 1e7))}`);
   if (f.valueMaxLakh !== undefined) where.push(`t.value_paise <= ${p(Math.round(f.valueMaxLakh * 1e7))}`);
-  if (f.state) where.push(`t.state ilike ${p(f.state)}`);
+  if (f.state) where.push(`lower(t.state) = lower(${p(f.state)})`);
   if (f.closing === 'open') where.push(`t.closing_at > now()`);
   if (f.closing === 'closed') where.push(`t.closing_at <= now()`);
   if (f.closing && f.closing.endsWith('d'))
@@ -95,26 +103,17 @@ export async function listTenders(f: ListQuery, user: Viewer) {
   const sort = SORTS[f.sort];
   let keyset = '';
   if (f.cursor) {
-    try {
-      const [k, id] = JSON.parse(Buffer.from(f.cursor, 'base64url').toString()) as [number, string];
-      if (typeof k === 'number' && z.string().uuid().safeParse(id).success) {
-        keyset = ` and (${sort.expr}, t.id) ${sort.dir === 'desc' ? '<' : '>'} (${p(k)}, ${p(id)})`;
-      }
-    } catch {
-      /* a bad cursor reads from the start */
-    }
+    const [k, id] = decodeCursor(f.cursor, [sort.kind, 'uuid']);
+    keyset = ` and (${sort.expr}, t.id) ${sort.dir === 'desc' ? '<' : '>'} (${p(k)}::${sort.type}, ${p(id)}::uuid)`;
   }
   const limit = f.limit;
-  const rows = await q<Record<string, unknown> & { id: string; sort_key: number }>(
+  const rows = await q<Record<string, unknown> & { id: string; sort_key: string }>(
     db(),
-    `select ${LIST_COLUMNS}, ${sort.expr}::float8 as sort_key from tenders t left join users u on u.id = t.assignee_id
+    `select ${LIST_COLUMNS}, (${sort.expr})::text as sort_key from tenders t left join users u on u.id = t.assignee_id
       where ${where}${keyset} order by ${sort.expr} ${sort.dir}, t.id ${sort.dir} limit ${p(limit + 1)}`,
     params,
   );
-  const more = rows.length > limit;
-  const items = rows.slice(0, limit);
-  const last = items[items.length - 1];
-  const nextCursor = more && last ? Buffer.from(JSON.stringify([last.sort_key, last.id])).toString('base64url') : null;
+  const { items, nextCursor } = toPage(rows, limit, (r) => [r.sort_key, r.id]);
   const total = f.cursor
     ? null
     : (await one<{ n: number }>(db(), `select count(*)::int as n from tenders t where ${where}`, filterParams))!.n;
