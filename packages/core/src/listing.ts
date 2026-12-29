@@ -45,13 +45,16 @@ export async function saveListing(
     const portalStatus = l.startAt && l.startAt.getTime() > now.getTime() ? 'upcoming' : 'open';
 
     if (sighting) {
-      // Rule 1: same source and same source ID is the same tender.
+      // Rule 1: same source and same source ID is the same tender. Compared with sorted keys: jsonb reorders
+      // them, so comparing the stored text with the new text called every listing changed on every check.
+      if (sameValue(sighting.last_listing, listing)) {
+        await c.query('update tender_sightings set last_seen_at = now() where id = $1', [sighting.id]);
+        return { outcome: 'unchanged', tenderId: sighting.tender_id };
+      }
       await c.query(
         'update tender_sightings set last_seen_at = now(), last_listing = $2, doc_urls = $3 where id = $1',
         [sighting.id, JSON.stringify(listing), JSON.stringify(docUrls)],
       );
-      if (JSON.stringify(sighting.last_listing) === JSON.stringify(listing))
-        return { outcome: 'unchanged', tenderId: sighting.tender_id };
       const t = (await one<TenderRow>(c, 'select * from tenders where id = $1', [sighting.tender_id]))!;
       const newNotices = l.changeNoticeUrls.filter((u) => !(sighting.last_listing?.docs ?? []).includes(u));
       const { changed } = await applyTenderChanges(
