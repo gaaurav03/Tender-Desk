@@ -207,3 +207,13 @@ Format: **context** (what forced a choice), **decision**, **consequences** (what
   lines, named in the ESLint config with the reason: sample bid data, and one small server whose handlers share one
   mutable state object.
 
+### D-026: Lines over 120: SQL and comments wrapped, product text left whole
+- **Context:** C-09. Prettier (D-017) wraps code at 120 columns but never text inside a template literal or a
+  comment, so SQL in template literals ran to 300 characters.
+- **Decision:** SQL in template literals is broken before its keywords, only at spaces outside quoted values and
+  never on a line that holds a `--` comment, by a script that refuses any file whose content changes with whitespace
+  collapsed. Long comments are rewrapped. ESLint `max-len` 120 now fails lint for comments and code. Strings and
+  template literals are exempt: messages, labels and class lists are not broken mid-sentence, and a short SQL string
+  a few characters over stays as written.
+- **Consequences:** 277 lines of strings remain over 120 (94 in the stand-in): product text, test names, CSS classes,
+  sample data and XML. New SQL is wrapped by hand; review catches it, the linter does not.
