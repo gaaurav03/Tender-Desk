@@ -225,7 +225,14 @@ export default function TenderPage({ params }: { params: Promise<{ id: string }>
         <Notice tone="neutral" icon="link" className="mb-5" title="Linked tenders">
           {d.data.related.map((r) => (
             <Link key={r.id} href={`/tenders/${r.id}`} className="mr-3 underline">
-              {r.relation === 'reverse_auction' ? 'Price round' : 'Original bid'}: {r.tender_number}
+              {r.id === t.parent_tender_id
+                ? t.relation === 'reissue'
+                  ? 'Reissue of'
+                  : 'Original bid'
+                : r.relation === 'reissue'
+                  ? 'Reissued as'
+                  : 'Price round'}
+              : {r.tender_number}
             </Link>
           ))}
         </Notice>

@@ -122,6 +122,27 @@ export function readGemFields(pages: ExtractedPage[]): FactCandidate[] {
   const fields = logicalFields(pages);
   const emdRequired = fields.find((f) => f.field === 'emd_required');
 
+  // EC-31: a document that states the value more than once with different amounts (a total and a yearly figure,
+  // say) keeps every amount with its own words and page, and leaves the value unknown for a person to pick.
+  const amounts = new Map<number, Logical>();
+  for (const f of fields.filter((x) => x.field === 'estimated_value')) {
+    const a = parseIndianAmount(f.value);
+    if (a.ok && !amounts.has(a.paise)) amounts.set(a.paise, f);
+  }
+  if (amounts.size > 1) {
+    const all = [...amounts.values()];
+    push({
+      field: 'estimated_value',
+      value: null,
+      display: all.map((f) => `${f.quote} (page ${f.page})`).join('; '),
+      rawText: all.map((f) => f.value).join('; '),
+      page: all[0]!.page,
+      quote: all[0]!.quote,
+      confidence: 0,
+      flags: ['several_values'],
+    });
+  }
+
   for (const f of fields) {
     const base = { rawText: f.value, page: f.page, quote: f.quote };
     switch (f.field) {
@@ -260,12 +281,21 @@ export function readChangeNotice(pages: ExtractedPage[]): FactCandidate[] {
 export function freeFormSections(pages: ExtractedPage[]): { heading: string; page: number; text: string }[] {
   const HEADINGS =
     /^(Scope of Work|Buyer Added Bid Specific Terms and Conditions|Additional Terms|Qualification Criteria|Payment Terms|Disclaimer|Eligibility Criteria)\s*$/i;
+  // EC-28: a section ends where a new part of the document starts, or 8 pages after its heading, so a 500-page
+  // document sends its relevant sections to the AI reader, not everything after the last heading.
+  const NEW_PART =
+    /^(Annexure|Appendix|Schedule|Section\s+\d|Chapter|Part\s+[IVX\d]|Bill of Quantities|Technical Specifications?)\b/i;
+  const MAX_PAGES = 8;
   const out: { heading: string; page: number; text: string }[] = [];
   let cur: { heading: string; page: number; text: string } | null = null;
+  let start = 0;
   for (const { page, line } of linesOf(pages)) {
     if (HEADINGS.test(line)) {
       cur = { heading: line, page, text: '' };
+      start = page;
       out.push(cur);
+    } else if (cur && (NEW_PART.test(line) || page - start >= MAX_PAGES)) {
+      cur = null;
     } else if (cur) {
       if (page !== cur.page) {
         cur = { heading: cur.heading, page, text: '' };

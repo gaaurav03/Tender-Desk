@@ -1,5 +1,14 @@
-import { one, tx, type Queryable } from '@tf/db';
-import { DAY, formatINR, formatIST, normalizeBuyer, normalizeTenderNumber, sameValue } from '@tf/domain';
+import { one, q, tx, type Queryable } from '@tf/db';
+import {
+  DAY,
+  formatINR,
+  formatIST,
+  normalizeBuyer,
+  normalizeTenderNumber,
+  reissueOf,
+  sameValue,
+  type ReissueCandidate,
+} from '@tf/domain';
 import { type ListedTender } from '@tf/connectors';
 import { applyTenderChanges, type TenderRow } from './changes';
 import { enqueue, JOBS, svc } from './infra';
@@ -87,6 +96,23 @@ export async function saveListing(
           [normalizeTenderNumber(l.parentNumber), buyerNorm],
         )
       : null;
+    // EC-20: a tender the same buyer cancelled and has now published again is linked to it, and treated as New.
+    const reissued =
+      parent || l.isReverseAuction
+        ? null
+        : reissueOf(
+            { tenderNumber: l.tenderNumber, buyer: l.buyer, title: l.fullTitle ?? l.title },
+            await q<ReissueCandidate>(
+              c,
+              `select t.id, t.tender_number as "tenderNumber", t.buyer, t.title,
+                coalesce((select max(v.seen_at) from tender_versions v where v.tender_id = t.id
+                  and v.changes @> '[{"field":"portal_status","new":"cancelled"}]'), t.updated_at) as "cancelledAt"
+                from tenders t where t.buyer_norm = $1 and t.portal_status = 'cancelled' and not t.is_reverse_auction
+                  and t.updated_at > now() - interval '180 days'`,
+              [buyerNorm],
+            ),
+            now,
+          );
     const isLimited = /limited tender|invited sellers/i.test(`${l.title} ${l.fullTitle ?? ''}`);
     // Catch-up and first import: one summary, and instant alerts only for those closing within N days (EC-09, EC-10).
     const instantDays = (await getSettings(c)).alerts.catchupInstantDays;
@@ -113,8 +139,8 @@ export async function saveListing(
         portalStatus,
         l.isReverseAuction,
         isLimited,
-        parent?.id ?? null,
-        l.isReverseAuction ? 'reverse_auction' : null,
+        parent?.id ?? reissued?.id ?? null,
+        l.isReverseAuction ? 'reverse_auction' : reissued ? 'reissue' : null,
         l.url,
         quiet,
         // foundInImport: published before the system was looking (first import or catch-up). Discovery and

@@ -7,6 +7,7 @@ import {
   csvCell,
   deliveryTime,
   duplicateVerdict,
+  reissueOf,
   findTerms,
   formatINR,
   formatINRCompact,
@@ -303,5 +304,37 @@ describe('duplicates and safety', () => {
     expect(verifyEvidence(page, 'EMD Amount 1,90,000', '1,90,000')).toBe(true);
     expect(verifyEvidence(page, 'EMD Amount 2,00,000', '2,00,000')).toBe(false);
     expect(verifyEvidence(page, 'Bid End Date/Time 21-08-2026 11:00:00', '22-08-2026')).toBe(false);
+  });
+});
+
+describe('EC-20 cancelled, then reissued', () => {
+  const now = new Date('2027-01-10T06:00:00Z');
+  const old = {
+    id: 'old',
+    tenderNumber: 'GEM/2026/B/7700001',
+    buyer: 'Pune Municipal Corporation',
+    title: 'Development of citizen grievance portal and mobile app',
+    cancelledAt: new Date('2026-12-20T06:00:00Z'),
+  };
+  const fresh = {
+    tenderNumber: 'GEM/2027/B/7800002',
+    buyer: 'Pune Municipal Corporation Ltd',
+    title: 'Re-tender: Development of citizen grievance portal and mobile app (2nd call)',
+  };
+
+  it('EC-20 links a new tender to the cancelled one it reissues, ignoring words like re-tender', () => {
+    expect(reissueOf(fresh, [old], now)?.id).toBe('old');
+  });
+
+  it('EC-20 never links across buyers, on the same number, on a different title, or after 180 days', () => {
+    expect(reissueOf({ ...fresh, buyer: 'Nagpur Municipal Corporation' }, [old], now)).toBeNull();
+    expect(reissueOf({ ...fresh, tenderNumber: old.tenderNumber }, [old], now)).toBeNull();
+    expect(reissueOf({ ...fresh, title: 'Supply of desktop computers and printers' }, [old], now)).toBeNull();
+    expect(reissueOf(fresh, [{ ...old, cancelledAt: new Date('2026-06-01T06:00:00Z') }], now)).toBeNull();
+  });
+
+  it('EC-20 picks the closest title when the buyer cancelled several', () => {
+    const other = { ...old, id: 'other', title: 'Development of citizen grievance portal' };
+    expect(reissueOf(fresh, [other, old], now)?.id).toBe('old');
   });
 });
