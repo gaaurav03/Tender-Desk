@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import {
   accuracyReport,
@@ -58,7 +58,8 @@ export class ReportsController {
   @Get('reports/recall-sample')
   @MinRole('reviewer')
   async recallSample(@Query('id') id?: string) {
-    return { sample: await getRecallSample(id ? Number(id) : undefined) };
+    const n = id === undefined ? undefined : parse(z.coerce.number().int().positive(), id);
+    return { sample: await getRecallSample(n) };
   }
 
   @Post('reports/recall-sample')
@@ -76,20 +77,24 @@ export class ReportsController {
 
   @Post('reports/recall-sample/:id/label')
   @MinRole('reviewer')
-  async labelRecall(@Param('id') id: string, @Body() body: unknown, @CurrentUser() user: SessionUser) {
+  async labelRecall(@Param('id', ParseIntPipe) id: number, @Body() body: unknown, @CurrentUser() user: SessionUser) {
     const b = parse(z.object({ tenderId: z.string().uuid(), software: z.boolean() }), body);
-    if (!(await labelRecallItem(Number(id), b.tenderId, b.software, user.id)))
+    if (!(await labelRecallItem(id, b.tenderId, b.software, user.id)))
       throw new DomainError('NOT_FOUND', 'That listing is not in an open sample', 404);
     return { ok: true };
   }
 
   @Post('reports/recall-sample/:id/close')
   @MinRole('reviewer')
-  async closeRecall(@Param('id') id: string, @CurrentUser() user: SessionUser) {
-    if (!(await closeRecallSample(Number(id), user.id)))
-      throw new DomainError('NOT_FOUND', 'That sample is not open', 404);
-    await audit(db(), { userId: user.id, action: 'recall_sample.close', recordType: 'recall_sample', recordId: id });
-    return { sample: await getRecallSample(Number(id)) };
+  async closeRecall(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: SessionUser) {
+    if (!(await closeRecallSample(id, user.id))) throw new DomainError('NOT_FOUND', 'That sample is not open', 404);
+    await audit(db(), {
+      userId: user.id,
+      action: 'recall_sample.close',
+      recordType: 'recall_sample',
+      recordId: String(id),
+    });
+    return { sample: await getRecallSample(id) };
   }
 
   @Post('reports/feedback-review/send')

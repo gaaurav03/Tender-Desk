@@ -23,7 +23,7 @@ export class WebhookController {
     const n = /^\d{1,30}$/.test(challenge ?? '') ? BigInt(challenge) : null;
     if (mode === 'subscribe' && token === env().WHATSAPP_VERIFY_TOKEN && n !== null)
       return res.status(200).type('text/plain').send(n.toString());
-    return res.status(403).send('Forbidden');
+    throw new DomainError('FORBIDDEN', 'The verify token does not match', 403);
   }
 
   /** Check the signature, save, answer immediately, process from the queue. */

@@ -24,6 +24,8 @@ async function control(path: string, body?: unknown) {
     method: body === undefined ? 'GET' : 'POST',
     headers: { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch(() => {
+    throw new DomainError('SAMPLE_PORTAL_DOWN', 'The sample portal is not answering. Try again in a minute.', 503);
   });
   const data = (await r.json().catch(() => ({}))) as Record<string, unknown>;
   if (!r.ok)

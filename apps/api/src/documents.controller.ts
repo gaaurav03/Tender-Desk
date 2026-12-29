@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import { z } from 'zod';
 import { DomainError, svc } from '@tf/core';
 import { db, one } from '@tf/db';
-import { AllowGuest, fileToken, readFileToken, Public } from './http';
+import { AllowGuest, fileToken, parse, readFileToken, Public } from './http';
 import { documentCsp } from './security-headers';
 
 /**
@@ -78,7 +78,7 @@ export class DocumentsController {
   @AllowGuest()
   @Get('documents/:id/pages/:page')
   async page(@Param('id', ParseUUIDPipe) id: string, @Param('page') page: string) {
-    const n = z.coerce.number().int().positive().parse(page);
+    const n = parse(z.coerce.number().int().positive().max(100_000), page);
     const row = await one<{ text: string; method: string; label: string | null; confidence: number | null }>(
       db(),
       'select text, method, label, confidence from document_pages where document_id = $1 and page = $2',
