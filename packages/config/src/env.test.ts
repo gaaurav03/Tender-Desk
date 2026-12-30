@@ -107,3 +107,26 @@ describe('D-015 outside services are off by default and refuse to start half set
     expect(adapterProblems(parseEnv({ VIRUS_SCAN: 'clamav', CLAMAV_HOST: 'clamav' }))).toEqual([]);
   });
 });
+
+describe('T-05 the alert mailbox and licensed feed settings', () => {
+  it('T-05 a mailbox host needs its user and password; a feed needs its address and key together', () => {
+    expect(adapterProblems(parseEnv({ MAILBOX_HOST: 'imap.example.com' }))).toEqual([
+      'MAILBOX_HOST is set but MAILBOX_USER, MAILBOX_PASS not set.',
+    ]);
+    expect(adapterProblems(parseEnv({ FEED_URL: 'https://feed.example.com/v1/tenders' }))).toEqual([
+      'Set both FEED_URL and FEED_API_KEY, or neither.',
+    ]);
+  });
+  it('T-05 production: the feed over https and the mailbox over TLS', () => {
+    const p = productionProblems(
+      prod({
+        FEED_URL: 'http://feed.example.com',
+        FEED_API_KEY: 'k',
+        MAILBOX_HOST: 'imap.example.com',
+        MAILBOX_TLS: 'false',
+      }),
+    ).join(' ');
+    expect(p).toMatch(/FEED_URL must be https/);
+    expect(p).toMatch(/MAILBOX_TLS must be on/);
+  });
+});

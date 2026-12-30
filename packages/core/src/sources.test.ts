@@ -14,7 +14,9 @@ describe('C-09 the source registry', () => {
     const rows = new Map(sourceRows(env()).map((r) => [r.id, r]));
     for (const [id, connector] of Object.entries(built)) {
       expect(connector.id).toBe(id);
-      expect(rows.get(id)?.baseUrl).toBeTruthy();
+      // A source that starts active is read from somewhere; one off until set up may have no address yet.
+      if (rows.get(id)?.status === 'active') expect(rows.get(id)?.baseUrl).toBeTruthy();
+      else expect(rows.get(id)).toBeDefined();
     }
     expect(rows.get(MANUAL_SOURCE_ID)?.type).toBe('manual');
     expect(built[DRILL_SOURCE_ID]).toBeDefined();
@@ -61,5 +63,35 @@ describe('C-09 the source registry', () => {
       )
       .map(({ f, i, line }) => `${f}:${i + 1}: ${line.trim()}`);
     expect(found).toEqual([]);
+  });
+});
+
+describe('T-05 the alert mailbox and the licensed feed', () => {
+  const http = new PoliteClient({ userAgent: 't', approvedHosts: [], allowPrivateHosts: true });
+  const rows = () => new Map(sourceRows(env()).map((r) => [r.id, r]));
+  const streams = () => Object.values(buildSources(env(), http)).filter((s) => s.listing === 'stream');
+
+  it('T-05 both start off; the mailbox is allowed (our own inbox), the feed waits for its licence', () => {
+    const kinds = streams().map((s) => ({ id: s.id, row: rows().get(s.id)! }));
+    expect(kinds).toHaveLength(2);
+    for (const k of kinds) expect(k.row.status).toBe('disabled');
+    expect(kinds.map((k) => k.row.review?.decision).sort()).toEqual(['allowed', 'pending']);
+  });
+
+  it('T-05 turned on without settings, each says what to set instead of reading anything', async () => {
+    const messages = await Promise.all(
+      streams().map((s) =>
+        Promise.resolve()
+          .then(() => s.fetchPage({ checkType: 'fast', page: 1 }))
+          .then(
+            () => '',
+            (e: Error) => e.message,
+          ),
+      ),
+    );
+    expect(messages.sort()).toEqual([
+      'The alert mailbox is not set up: set MAILBOX_HOST, MAILBOX_USER and MAILBOX_PASS.',
+      'The licensed feed is not set up: set FEED_URL and FEED_API_KEY.',
+    ]);
   });
 });
