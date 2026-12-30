@@ -62,7 +62,8 @@ describe('U-03 links in messages', () => {
     expect(links.length).toBeGreaterThan(0);
     for (const m of made) {
       expect(m.text, m.type).not.toMatch(/localhost|127\.0\.0\.1/);
-      for (const link of m.text.match(/https?:\/\/\S+/g) ?? []) expect(link.startsWith(SITE), link).toBe(true);
+      // The origin, not a prefix: https://desk.example.com.evil.test starts with the site's address too.
+      for (const link of m.text.match(/https?:\/\/\S+/g) ?? []) expect(new URL(link).origin, link).toBe(SITE);
     }
   });
 });
