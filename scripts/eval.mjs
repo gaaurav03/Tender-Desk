@@ -100,8 +100,10 @@ async function get(path) {
   for (let i = 0; i < 60; i++) {
     try {
       const r = await fetch(BASE + path);
+      if (!r.ok) throw new Error(`The sample portal answered ${r.status} for ${path}`);
       return { status: r.status, bytes: new Uint8Array(await r.arrayBuffer()) };
-    } catch {
+    } catch (e) {
+      if (e instanceof Error && e.message.startsWith('The sample portal answered')) throw e;
       await new Promise((r) => setTimeout(r, 500));
     }
   }
@@ -122,7 +124,6 @@ const FIELDS = [
   'epbg_percent',
 ];
 
-/** The value read for a field, in the shape of the label. Not found is null. */
 /** The document's work type, as pipeline-documents.ts sets it: lower confidence when any page was read by OCR. */
 async function judge(pages) {
   const answer = await reader.readFreeForm({ sections: freeFormSections(pages) }, rules);
@@ -131,6 +132,7 @@ async function judge(pages) {
   return pages.some((p) => p.method === 'ocr') ? { ...j, confidence: Math.max(0, j.confidence - 0.15) } : j;
 }
 
+/** The value read for a field, in the shape of the label. Not found is null. */
 function readValue(facts, field) {
   const f = facts.find((x) => x.field === field);
   if (!f || f.value === null || f.value === undefined) return null;
