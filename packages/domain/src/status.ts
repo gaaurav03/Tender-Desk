@@ -1,4 +1,4 @@
-import { ACTIVE_PURSUIT, MISSABLE, type Role, type TeamStatus } from './types';
+import { ACTIVE_PURSUIT, MISSABLE, type PortalStatus, type Role, type TeamStatus } from './types';
 
 /** Team status machine (PRD §6). Portal status is a separate field and never changes here. */
 
@@ -15,6 +15,31 @@ export const TRANSITIONS: Record<TeamStatus, TeamStatus[]> = {
   skipped: ['reviewing'],
   missed: ['reviewing'],
 };
+
+/** U-05: portal statuses after which a tender takes no more bids, whatever its closing date says. */
+export const ENDED_PORTAL_STATUSES: readonly PortalStatus[] = ['closed', 'under_evaluation', 'awarded', 'cancelled'];
+
+/**
+ * U-05: why a tender takes no more bids, or null while it still does. The portal's own status wins; otherwise a
+ * closing time in the past means closed. One rule for the buttons, the labels and the home counts.
+ */
+export function endedReason(
+  t: { closingAt: Date | string | null | undefined; portalStatus?: string | null },
+  now: Date,
+): 'closed' | 'under_evaluation' | 'awarded' | 'cancelled' | null {
+  const portal = t.portalStatus as PortalStatus | undefined;
+  if (portal && ENDED_PORTAL_STATUSES.includes(portal))
+    return portal as 'closed' | 'under_evaluation' | 'awarded' | 'cancelled';
+  if (t.closingAt && new Date(t.closingAt).getTime() <= now.getTime()) return 'closed';
+  return null;
+}
+
+const ENDED_MESSAGE = {
+  closed: 'The tender has closed',
+  under_evaluation: 'The portal is evaluating bids; it takes no more',
+  awarded: 'The tender has been awarded on the portal',
+  cancelled: 'The tender was cancelled on the portal',
+} as const;
 
 export interface TransitionContext {
   from: TeamStatus;
@@ -49,10 +74,11 @@ export function checkTransition(c: TransitionContext): TransitionCheck {
   if (c.channel === 'whatsapp' && ['approved', 'submitted', 'won', 'lost'].includes(c.to)) {
     return fail('DASHBOARD_ONLY', 'Approval and submission need a signed-in dashboard user');
   }
-  const isOpen = !c.closingAt || c.closingAt.getTime() > c.now.getTime();
+  const ended = endedReason({ closingAt: c.closingAt, portalStatus: c.portalStatus }, c.now);
   if (ACTIVE_PURSUIT.includes(c.to) || c.to === 'reviewing') {
-    if (!isOpen && c.from !== 'submitted') return fail('CLOSED', 'The tender has closed');
-    if (c.portalStatus === 'cancelled') return fail('CANCELLED', 'The tender was cancelled on the portal');
+    if (ended === 'cancelled') return fail('CANCELLED', ENDED_MESSAGE.cancelled);
+    // A submitted bid may still be sent back to Approved by an admin (EC-50) after the portal closes.
+    if (ended && c.from !== 'submitted') return fail('CLOSED', ENDED_MESSAGE[ended]);
   }
   switch (c.to) {
     case 'skipped':
@@ -76,7 +102,7 @@ export function checkTransition(c: TransitionContext): TransitionCheck {
         return fail('SUBMISSION_REF_REQUIRED', "Enter the portal's submission reference and time");
       break;
     case 'reviewing':
-      if ((c.from === 'skipped' || c.from === 'missed') && !isOpen)
+      if ((c.from === 'skipped' || c.from === 'missed') && ended)
         return fail('CLOSED', 'Only an open tender can be reopened');
       break;
   }
