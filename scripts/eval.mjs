@@ -9,6 +9,7 @@
 // document states). Uses the rule-based reader, as the demo does: no AI key, no cost, the same answer every run.
 // The documents come from the sample portal, started here on its own port with a fresh state.
 import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { STARTER_GLOSSARY_HI, STARTER_RULES } from '../packages/config/dist/index.js';
@@ -27,6 +28,8 @@ const rules = STARTER_RULES;
 const reader = new DeterministicReader(STARTER_GLOSSARY_HI);
 const titles = JSON.parse(readFileSync('eval/titles.json', 'utf8')).titles;
 const documents = JSON.parse(readFileSync('eval/documents.json', 'utf8')).documents;
+// What to download comes from the sample portal's own bid list; eval/documents.json only says what each one states.
+const { BIDS } = createRequire(import.meta.url)('../apps/fake-gem/dist/bids.js');
 const pct = (a, b) => (b ? `${((100 * a) / b).toFixed(1)}%` : '–');
 
 // ---------- matching ----------
@@ -151,19 +154,21 @@ async function documentAccuracy() {
     const results = [];
     for (const d of documents) {
       const started = Date.now();
-      const doc = await get(`/showbidDocument/${d.bidId}`);
+      const bid = BIDS.find((b) => b.bidNumber === d.tenderNumber);
+      if (!bid) throw new Error(`${d.tenderNumber} is not a sample bid`);
+      const doc = await get(`/showbidDocument/${bid.id}`);
       const ex = await extractDocument(doc.bytes, { ocr: true });
       const pages = ex.ok ? ex.pages : [];
       const facts = readGemFields(pages);
       // Each file is read on its own; a linked attachment is read after the bid document and its work type replaces
       // the bid document's (pipeline-documents.ts).
       let judgement = ex.ok ? await judge(pages) : null;
-      if (d.attachment) {
-        const att = await get(`/resources/upload/${d.bidId}/${d.attachment}`);
+      if (bid.attachment) {
+        const att = await get(`/resources/upload/${bid.id}/${bid.attachment.file}`);
         const ax = await extractDocument(att.bytes, { ocr: true });
         if (ax.ok) judgement = (await judge(ax.pages)) ?? judgement;
       }
-      const base = d.queued ? state.published[d.bidId] : state.dayStart;
+      const base = bid.queued ? state.published[bid.id] : state.dayStart;
       const expect = {
         ...d.expect,
         // The document states the closing time to the minute.
