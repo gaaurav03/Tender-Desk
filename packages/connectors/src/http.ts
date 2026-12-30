@@ -122,12 +122,16 @@ export class PoliteClient {
     return next;
   }
 
-  async get(raw: string, kind: 'page' | 'document' = 'page'): Promise<RawPage> {
+  /**
+   * `headers` are extra request headers, such as a licensed feed's key. They go only to the host first asked: a
+   * redirect to another host is followed without them, so a key never leaves for a host it was not meant for.
+   */
+  async get(raw: string, kind: 'page' | 'document' = 'page', headers: Record<string, string> = {}): Promise<RawPage> {
     const p = this.policy;
     let attempt = 0;
     for (;;) {
       try {
-        return await this.once(raw, kind);
+        return await this.once(raw, kind, headers);
       } catch (e) {
         const retryable =
           !(e instanceof PortalBlockedError || e instanceof DisallowedUrlError || e instanceof RateLimitedError) &&
@@ -141,8 +145,9 @@ export class PoliteClient {
     }
   }
 
-  private async once(raw: string, kind: 'page' | 'document'): Promise<RawPage> {
+  private async once(raw: string, kind: 'page' | 'document', extra: Record<string, string>): Promise<RawPage> {
     let url = await this.assertAllowed(raw);
+    const firstHost = url.host;
     const p = this.policy;
     for (let hop = 0; hop < 5; hop++) {
       const signal = AbortSignal.timeout(kind === 'page' ? p.pageTimeoutMs : p.documentTimeoutMs);
@@ -151,6 +156,7 @@ export class PoliteClient {
           redirect: 'manual',
           dispatcher: this.agent,
           headers: {
+            ...(url.host === firstHost ? extra : {}),
             'user-agent': this.opts.userAgent,
             accept: kind === 'page' ? 'text/html,application/json' : '*/*',
           },
