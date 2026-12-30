@@ -17,7 +17,9 @@ export function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
-  if (!pathname.startsWith('/login') && !req.cookies.get('tf_session')) {
+  // The landing page and the sign-in page are public; every dashboard page needs a session.
+  const isPublic = pathname === '/' || pathname.startsWith('/login');
+  if (!isPublic && !req.cookies.get('tf_session')) {
     const url = req.nextUrl.clone();
     url.pathname = '/login';
     url.search = `?next=${encodeURIComponent(pathname + search)}`;
