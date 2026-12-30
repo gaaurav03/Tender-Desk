@@ -236,3 +236,21 @@ Format: **context** (what forced a choice), **decision**, **consequences** (what
   has been idle, and a crashed job is retried up to 5 minutes later (a restart still retries it at once).
   `readyQueues` reads pg-boss's job table directly, as `recoverInterruptedJobs` already did, so a pg-boss upgrade
   must recheck it; its test fails if the table or states change.
+
+### D-028: How the outside-service adapters behave
+- **Context:** phase 6 adds SMTP email, S3-compatible storage and ClamAV scanning behind settings (D-015). Each needs
+  a rule for what happens when the service is missing, slow or says no.
+- **Decision:**
+  - **S3** requests are signed in our own code (AWS Signature Version 4, about 60 lines) instead of the AWS SDK: one
+    PUT and one GET is all we need. The signer is tested against AWS's published examples.
+  - **Scanning fails closed.** While the scanner cannot answer, uploads are refused with a 503 and downloads fail
+    their job and run again later. A file with a virus is never stored: an upload is refused by name, a download is
+    recorded as failed and opens a Review item.
+  - **SMTP email is "accepted", not "delivered"**: a mail server only takes the message. A busy or unreachable server
+    is retried like WhatsApp (3 times); a refused address or a wrong password is not. Email has no "uncertain" state:
+    the uncertain path re-sends WhatsApp only, and a duplicate email is better than a missing alert.
+  - A service switched on without its settings stops the API and worker at start, in every environment.
+- **Consequences:** a scanner outage stops uploads until it is back. Plain SMTP is allowed only to this machine or a
+  private address outside production, for a local mail catcher. CodeQL (js/file-access-to-http) reports that file
+  data reaches an outbound request in the S3 store: that is the store's purpose, the destination is only ever the
+  configured S3_ENDPOINT, and the alert is left for the owner to review rather than worked around.

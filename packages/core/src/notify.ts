@@ -199,9 +199,12 @@ export async function sendMessage(messageId: string) {
         subject: m.body.subject,
         text: m.body.text.replace(/\*/g, ''),
       });
+      // The outbox is the dashboard itself, so it is delivered at once; a mail server only says it accepted it.
       await c.query(
-        `update messages set state = 'delivered', provider_id = $2, sent_at = now(), delivered_at = now(), error = null
-          where id = $1`,
+        svc().email.mode === 'outbox'
+          ? `update messages set state = 'delivered', provider_id = $2, sent_at = now(), delivered_at = now(),
+              error = null where id = $1`
+          : `update messages set state = 'accepted', provider_id = $2, sent_at = now(), error = null where id = $1`,
         [messageId, providerId],
       );
     }

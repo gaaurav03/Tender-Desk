@@ -5,6 +5,7 @@ import {
   freeFormSections,
   readChangeNotice,
   readGemFields,
+  ScannerUnavailableError,
   sha256,
   sniffFileType,
   verifyAnswerEvidence,
@@ -60,6 +61,27 @@ async function fetchDocument(
   if (known) return false;
   try {
     const page = await connector.fetchDocument(url);
+    // T-05: scanned before it is stored or read. A file with a virus is never kept; a scanner that cannot answer
+    // fails the job, which runs again later.
+    const verdict = await svc().scanner.scan(page.body);
+    if (!verdict.clean) {
+      await c.query(
+        `insert into documents (tender_id, kind, file_name, url, hash, size_bytes, read_status, error, parent_document_id)
+          values ($1,$2,$3,$4,$5,$6,'failed',$7,$8) on conflict (tender_id, hash) do nothing`,
+        [
+          tenderId,
+          kind,
+          url.split('/').pop() ?? 'document',
+          url,
+          sha256(page.body),
+          page.body.length,
+          `Virus found (${verdict.virus}); the file was not kept`,
+          parentId,
+        ],
+      );
+      await openReview(c, tenderId, 'unreadable_document', { url, reason: `Virus found: ${verdict.virus}` });
+      return false;
+    }
     const type = sniffFileType(page.body);
     const hash = sha256(page.body);
     const readable = READABLE.has(type);
@@ -98,6 +120,7 @@ async function fetchDocument(
         reason: `Unsupported file type: ${type}`,
       });
   } catch (e) {
+    if (e instanceof ScannerUnavailableError) throw e;
     // EC-29: link expired or blocked. Show "Document needs manual download" with an upload button.
     await c.query(
       `insert into documents (tender_id, kind, file_name, url, read_status, error, parent_document_id)

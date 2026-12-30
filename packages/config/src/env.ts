@@ -27,7 +27,27 @@ const Env = z.object({
    * restart (a free Render instance). Raw portal pages stay on the local disk either way: they are only
    * debugging copies, and keeping them in the database would fill a free plan's storage in days.
    */
-  FILE_STORE: z.enum(['local', 'db']).default('local'),
+  FILE_STORE: z.enum(['local', 'db', 's3']).default('local'),
+  /** FILE_STORE=s3: any S3-compatible service (T-05, D-015). Path style for MinIO and most non-AWS services. */
+  S3_ENDPOINT: optionalText(),
+  S3_REGION: z.string().default('ap-south-1'),
+  S3_BUCKET: optionalText(),
+  S3_ACCESS_KEY_ID: optionalText(),
+  S3_SECRET_ACCESS_KEY: optionalText(),
+  S3_PATH_STYLE: flag(false),
+  /** Email: the dashboard outbox, or a mail server over SMTP (T-04, D-015). */
+  EMAIL_MODE: z.enum(['outbox', 'smtp']).default('outbox'),
+  SMTP_HOST: optionalText(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  /** TLS from the first byte (port 465). Otherwise STARTTLS is required. */
+  SMTP_SECURE: flag(false),
+  SMTP_USER: optionalText(),
+  SMTP_PASS: optionalText(),
+  SMTP_FROM: optionalText(),
+  /** Virus scanning of uploads and downloaded documents through clamd (T-05, D-015). */
+  VIRUS_SCAN: z.enum(['off', 'clamav']).default('off'),
+  CLAMAV_HOST: optionalText(),
+  CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
   /** Largest file a person may upload (S-04). Uploads go to a temporary folder on disk, never memory. */
   UPLOAD_MAX_MB: z.coerce.number().int().min(1).max(200).default(25),
   /** Connections per process. A hosted pooler (Supabase's free session pooler) allows only about 15 in all. */
@@ -94,6 +114,20 @@ export function demoSignIn(e: Env = env()): boolean {
   return true;
 }
 
+/** An outside service switched on without the settings it needs. Checked everywhere, not only in production. */
+export function adapterProblems(e: Env): string[] {
+  const missing = (keys: (keyof Env)[]) => keys.filter((k) => !e[k]);
+  const problems: string[] = [];
+  const s3 = missing(['S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY']);
+  if (e.FILE_STORE === 's3' && s3.length) problems.push(`FILE_STORE is s3 but ${s3.join(', ')} not set.`);
+  const smtp = missing(['SMTP_HOST', 'SMTP_FROM']);
+  if (e.EMAIL_MODE === 'smtp' && smtp.length) problems.push(`EMAIL_MODE is smtp but ${smtp.join(', ')} not set.`);
+  if (e.EMAIL_MODE === 'smtp' && Boolean(e.SMTP_USER) !== Boolean(e.SMTP_PASS))
+    problems.push('Set both SMTP_USER and SMTP_PASS, or neither.');
+  if (e.VIRUS_SCAN === 'clamav' && !e.CLAMAV_HOST) problems.push('VIRUS_SCAN is clamav but CLAMAV_HOST is not set.');
+  return problems;
+}
+
 /** Settings a production server must not start with (S-03, S-10, C-10). Empty when all is well. */
 export function productionProblems(e: Env): string[] {
   if (e.NODE_ENV !== 'production') return [];
@@ -111,6 +145,8 @@ export function productionProblems(e: Env): string[] {
     problems.push('Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither.');
   }
   if (!e.WEB_URL.startsWith('https://')) problems.push('WEB_URL must be https in production.');
+  if (e.FILE_STORE === 's3' && e.S3_ENDPOINT && !e.S3_ENDPOINT.startsWith('https://'))
+    problems.push('S3_ENDPOINT must be https in production.');
   if (!isPrivateDatabaseHost(e.DATABASE_URL) && !['require', 'verify'].includes(databaseTls(e))) {
     problems.push('The database is on another network but DATABASE_SSL is not require or verify.');
   }
@@ -129,7 +165,10 @@ export function databaseTls(e: Pick<Env, 'DATABASE_SSL' | 'DATABASE_URL'>): 'off
   return mode === 'require' || mode === 'no-verify' ? 'require' : 'off';
 }
 
-/** This machine, a private address, or a bare service name (Docker Compose `db`, a Render private host). */
+/**
+ * This machine, a private address, or a bare service name (Docker Compose `db`, a Render private host). Used for
+ * the database and for a local mail catcher.
+ */
 export function isPrivateDatabaseHost(url: string): boolean {
   let host: string;
   try {
@@ -173,6 +212,8 @@ export function env(): Env {
         `Invalid configuration: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`,
       );
     }
+    const adapters = adapterProblems(parsed.data);
+    if (adapters.length) throw new Error(`Invalid configuration: ${adapters.join(' ')}`);
     const problems = productionProblems(parsed.data);
     if (problems.length) throw new Error(`Refusing to start in production: ${problems.join(' ')}`);
     cached = parsed.data;

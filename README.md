@@ -161,10 +161,28 @@ Test the image locally against an empty database with `docker build -t tender-fi
 | GeM portal | **Simulated** by `apps/fake-gem`, which serves listing pages, PDF bid documents, change notices, reverse auctions and captcha or login pages in the shape of the public site | PRD §4 and Phase 0: read the terms and robots.txt first and get a written yes, and the PRD records that GeM's robots.txt could not be read. The connector (`packages/connectors/src/gem`) is tested on saved pages; it points at the real site by changing `GEM_BASE_URL` once that review allows it |
 | Maharashtra (NIC home page feed) and Gujarat nProcure | **Simulated** by the same fake server, in the shapes PRD §4 describes | Same Phase 0 reason. Each connector folder has a README with its terms review, sample pages and known problems |
 | WhatsApp | **Simulated** delivery. Replies take the real webhook path, including the signature check | The Cloud API needs Meta business verification and approved templates (days). The `CloudApiWhatsApp` adapter is written; set `WHATSAPP_MODE=cloud` with a token to switch |
-| Email fallback | Written to an outbox shown on the WhatsApp screen | No mail server needed for the demo |
+| Email fallback | Written to an outbox shown on the WhatsApp screen. **SMTP adapter written**: `EMAIL_MODE=smtp` | No mail server needed for the demo. See "Switching on outside services" |
+| File storage | Local disk, or PostgreSQL on the demo (its disk is wiped on restart). **S3-compatible adapter written**: `FILE_STORE=s3` | No cloud account needed for the demo |
 | AI document reading | **Deterministic reader** by default. Claude is used when `ANTHROPIC_API_KEY` is set | Both sit behind one `AiReader` interface. Every answer, from either, must quote text that exists on the stated page, or the field stays unknown (§8). Cost is logged per call, with a daily cap: the admin is warned at 80%, and AI reading pauses at 100% while collection carries on |
 | Sign-in | **Real**: Google sign-in (OpenID Connect) for invited people, sessions kept on the server and revocable, a read-only guest view for the public demo. A development picker exists only outside production | Microsoft sign-in is not built. Two-step verification is whatever the Google account enforces |
-| Document formats | **Real**: PDF text page by page, Tesseract OCR in English and Hindi for scanned or rotated pages, Word, Excel and ZIP (at most 100 files, 500 MB unpacked, 2 levels) | Each file is opened in a separate process with no network, a 2 GB heap and a 5-minute limit. Virus scanning of uploads is not built |
+| Document formats | **Real**: PDF text page by page, Tesseract OCR in English and Hindi for scanned or rotated pages, Word, Excel and ZIP (at most 100 files, 500 MB unpacked, 2 levels) | Each file is opened in a separate process with no network, a 2 GB heap and a 5-minute limit. **Virus scanning** through ClamAV is written and off on the demo: `VIRUS_SCAN=clamav` |
+
+### Switching on outside services
+
+Each one is off on the demo and needs only settings (D-015). With a service switched on but a setting missing, the
+API and worker refuse to start and say which setting.
+
+| Service | Settings | What changes | Tested against |
+|---|---|---|---|
+| Email over SMTP | `EMAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, and `SMTP_USER` with `SMTP_PASS`. `SMTP_SECURE=true` for port 465; otherwise STARTTLS is required | Fallback emails go to the mail server and show as "accepted" (the server took it) rather than "delivered". A busy or unreachable server is retried 3 times; a refused address is not | A local SMTP server (`smtp-server`) in `smtp.test.ts` |
+| S3-compatible files | `FILE_STORE=s3`, `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`; `S3_PATH_STYLE=true` for MinIO, R2 and most non-AWS services. https only in production | Documents and uploads go to the bucket. Requests are signed with AWS Signature Version 4, no SDK | AWS's published signature examples, and a local stand-in, in `s3-store.test.ts` |
+| Virus scanning | `VIRUS_SCAN=clamav`, `CLAMAV_HOST`, `CLAMAV_PORT` (3310) | Uploads with a virus are refused by name; downloaded documents with one are not kept and go to Review. While the scanner cannot answer, uploads are refused and downloads wait and retry: nothing goes through unscanned | A stand-in clamd and the EICAR test file in `clamav.test.ts`; uploads and downloads in `virus-scan.itest.ts` |
+| WhatsApp Cloud API | `WHATSAPP_MODE=cloud`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET` | Alerts go to real phones | Request shapes and errors in `messaging.test.ts` |
+| Claude | `ANTHROPIC_API_KEY` | Free-form sections are read by Claude, within the daily AI spending cap | `ai-drills.itest.ts` |
+
+To try them for real on one machine: `docker run -p 1025:1025 -p 8025:8025 axllent/mailpit` (SMTP on 1025, its inbox
+on 8025; outside production, plain SMTP is allowed to this machine or a private address), MinIO for S3
+(`S3_PATH_STYLE=true`), and `clamav/clamav` for scanning.
 
 ---
 

@@ -5,6 +5,7 @@ import { currentRules, enqueue, JOBS, svc } from './infra';
 import { MANUAL_SOURCE_ID } from './sources';
 import { upsertSimpleFact } from './listing';
 import { applyTitleChecks, saveTitleTranslation, translateTitle } from './pipeline';
+import { refuseInfected } from './scanning';
 import { checkUpload } from './uploads';
 import { changeTeamStatus, DomainError, recordFeedback, type Actor } from './workflow';
 import { joinTenders } from './joins';
@@ -88,6 +89,7 @@ export async function addManualTender(actor: Actor, input: ManualTenderInput, fi
   const valuePaise = value && value.ok ? value.paise : null;
   // Every file is checked (size, type from its bytes, name) before anything is saved (S-04).
   const checked = files.map((f) => ({ ...checkUpload(f), body: f.body }));
+  await refuseInfected(checked);
 
   const dups = await findDuplicates({ ...input, valuePaise });
   if (dups.exact.length) {
@@ -205,6 +207,7 @@ export async function addManualTender(actor: Actor, input: ManualTenderInput, fi
 /** EC-26 / EC-29: a person uploads a readable copy of a document that could not be read or downloaded. */
 export async function uploadDocument(actor: Actor, tenderId: string, file: UploadedFile, replacesId: string | null) {
   const { name, hash, kind, storageKey: key, size } = checkUpload(file);
+  await refuseInfected([{ name, body: file.body }]);
   await svc().files.put(key, file.body);
   return tx(async (c) => {
     const t = await one(c, 'select id from tenders where id = $1', [tenderId]);
