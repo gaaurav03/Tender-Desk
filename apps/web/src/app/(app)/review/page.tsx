@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatIST, SCORABLE_WORK_TYPES, WORK_TYPE_LABEL, type WorkType } from '@tf/domain';
 import { useCan, useIsGuest } from '@/components/session';
 import { Closing, Money } from '@/components/tender-bits';
@@ -77,10 +77,19 @@ export default function ReviewPage() {
   const guest = useIsGuest();
   const router = useRouter();
   const [index, setIndex] = useState(0);
+  const detailRef = useRef<HTMLDivElement>(null);
   const [workType, setWorkType] = useState<WorkType>('custom_build');
   const { busy, run } = useAction();
   const items = q.items;
   const current = items[Math.min(index, items.length - 1)];
+
+  // On a phone the detail sits below the list, so picking an item brings the detail into view.
+  const pick = (n: number) => {
+    setIndex(n);
+    if (window.matchMedia('(max-width: 1023px)').matches) {
+      requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    }
+  };
 
   useEffect(() => {
     if (
@@ -202,7 +211,7 @@ export default function ReviewPage() {
               {items.map((i, n) => (
                 <li key={i.id} role="option" aria-selected={i.id === current.id}>
                   <button
-                    onClick={() => setIndex(n)}
+                    onClick={() => pick(n)}
                     className={cx(
                       'block w-full px-4 py-3 text-left transition-colors',
                       i.id === current.id
@@ -223,139 +232,145 @@ export default function ReviewPage() {
             <LoadMore list={q} />
           </Card>
 
-          <Card className="animate-[var(--animate-fade-in)]" key={current.id}>
-            <div className="border-b border-line px-5 py-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge tone={KIND[current.kind].tone}>{KIND[current.kind].label}</Badge>
-                <span className="font-mono text-[12px] text-muted">{current.tender_number}</span>
+          <div ref={detailRef} className="scroll-mt-20">
+            <Card className="animate-[var(--animate-fade-in)]" key={current.id}>
+              <div className="border-b border-line px-5 py-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone={KIND[current.kind].tone}>{KIND[current.kind].label}</Badge>
+                  <span className="font-mono text-[12px] text-muted">{current.tender_number}</span>
+                </div>
+                <h2 className="mt-2 text-[18px] font-semibold leading-snug">{current.title}</h2>
+                <p className="mt-0.5 text-[13px] text-muted">{current.buyer}</p>
+                {current.listed_title && current.listed_title !== current.title && (
+                  <p className="mt-1 text-[12px] text-faint">Listed as “{current.listed_title}”</p>
+                )}
               </div>
-              <h2 className="mt-2 text-[18px] font-semibold leading-snug">{current.title}</h2>
-              <p className="mt-0.5 text-[13px] text-muted">{current.buyer}</p>
-              {current.listed_title && current.listed_title !== current.title && (
-                <p className="mt-1 text-[12px] text-faint">Listed as “{current.listed_title}”</p>
-              )}
-            </div>
-            <div className="space-y-4 px-5 py-4">
-              <Notice tone="neutral" icon="info">
-                {KIND[current.kind].help}
-              </Notice>
-              <dl className="grid gap-4 sm:grid-cols-3">
-                <div>
-                  <dt className="text-[12px] font-medium text-muted">Closes</dt>
-                  <dd className="mt-0.5">
-                    <Closing
-                      at={current.closing_at}
-                      timeStated={current.closing_time_stated}
-                      portalStatus={current.portal_status}
-                    />
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[12px] font-medium text-muted">Value</dt>
-                  <dd className="mt-0.5 text-[13.5px]">
-                    <Money paise={current.value_paise} />
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[12px] font-medium text-muted">Best guess</dt>
-                  <dd className="mt-0.5 text-[13.5px]">
-                    {current.assessment ? (
-                      <>
-                        {WORK_TYPE_LABEL[current.assessment.workType]}{' '}
-                        <span className="num text-muted">
-                          (
-                          {current.assessment.confidence !== null
-                            ? Number(current.assessment.confidence).toFixed(2)
-                            : '—'}
-                          )
-                        </span>
-                      </>
-                    ) : (
-                      'Not classified'
-                    )}
-                  </dd>
-                </div>
-              </dl>
-              {current.scope ? (
-                <div>
-                  <h3 className="mb-1 text-[12px] font-medium text-muted">Scope from the document</h3>
-                  <p className="rounded-lg border border-line bg-canvas px-3.5 py-3 text-[13.5px] leading-relaxed text-ink-2">
-                    {current.scope}
-                  </p>
-                </div>
-              ) : (
-                <p className="text-[13px] italic text-muted">
-                  No readable scope of work. Open the tender to see the documents.
-                </p>
-              )}
-              {current.assessment?.reasons?.filter(Boolean).length ? (
-                <ul className="list-disc space-y-0.5 pl-5 text-[12.5px] text-muted">
-                  {current.assessment.reasons.filter(Boolean).map((r, i) => (
-                    <li key={i}>{r}</li>
-                  ))}
-                </ul>
-              ) : null}
-              {current.kind === 'possible_duplicate' && current.other && (
-                <div className="rounded-lg border border-[#d5dcf7] bg-brand-soft/50 p-3.5">
-                  <p className="text-[12px] font-medium text-brand-ink">Looks like</p>
-                  <Link
-                    href={`/tenders/${current.other.id}`}
-                    className="mt-0.5 block text-[13.5px] font-medium hover:underline"
-                  >
-                    {current.other.title}
-                  </Link>
-                  <p className="font-mono text-[12px] text-muted">{current.other.tenderNumber}</p>
-                </div>
-              )}
-            </div>
-            <div className="flex flex-col gap-3 border-t border-line bg-canvas/60 px-5 py-3.5 sm:flex-row sm:items-center">
-              {current.kind === 'possible_duplicate' ? (
-                <>
-                  <Button variant="primary" icon="link" loading={busy === 'join'} onClick={() => resolve('join')}>
-                    Join <Kbd>M</Kbd>
-                  </Button>
-                  <Button loading={busy === 'keep_separate'} onClick={() => resolve('keep_separate')}>
-                    Keep separate <Kbd>S</Kbd>
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <div className="flex items-center gap-2">
-                    <Select
-                      aria-label="Work type"
-                      value={workType}
-                      onChange={(e) => setWorkType(e.target.value as WorkType)}
-                      className="w-[200px]"
-                    >
-                      {SCORABLE_WORK_TYPES.map((w) => (
-                        <option key={w} value={w}>
-                          {WORK_TYPE_LABEL[w]}
-                        </option>
-                      ))}
-                    </Select>
-                    <Button
-                      variant="primary"
-                      icon="check"
-                      loading={busy === 'relevant'}
-                      onClick={() => resolve('relevant')}
-                    >
-                      Relevant <Kbd>R</Kbd>
-                    </Button>
+              <div className="space-y-4 px-5 py-4">
+                <Notice tone="neutral" icon="info">
+                  {KIND[current.kind].help}
+                </Notice>
+                <dl className="grid gap-4 sm:grid-cols-3">
+                  <div>
+                    <dt className="text-[12px] font-medium text-muted">Closes</dt>
+                    <dd className="mt-0.5">
+                      <Closing
+                        at={current.closing_at}
+                        timeStated={current.closing_time_stated}
+                        portalStatus={current.portal_status}
+                      />
+                    </dd>
                   </div>
-                  <Button icon="x" loading={busy === 'not_relevant'} onClick={() => resolve('not_relevant')}>
-                    Not relevant <Kbd>N</Kbd>
-                  </Button>
-                </>
-              )}
-              <ButtonLink href={`/tenders/${current.tender_id}`} variant="ghost" icon="external" className="sm:ml-auto">
-                Open tender
-              </ButtonLink>
-            </div>
-          </Card>
+                  <div>
+                    <dt className="text-[12px] font-medium text-muted">Value</dt>
+                    <dd className="mt-0.5 text-[13.5px]">
+                      <Money paise={current.value_paise} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[12px] font-medium text-muted">Best guess</dt>
+                    <dd className="mt-0.5 text-[13.5px]">
+                      {current.assessment ? (
+                        <>
+                          {WORK_TYPE_LABEL[current.assessment.workType]}{' '}
+                          <span className="num text-muted">{confidenceText(current.assessment.confidence)}</span>
+                        </>
+                      ) : (
+                        'Not classified'
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+                {current.scope ? (
+                  <div>
+                    <h3 className="mb-1 text-[12px] font-medium text-muted">Scope from the document</h3>
+                    <p className="rounded-lg border border-line bg-canvas px-3.5 py-3 text-[13.5px] leading-relaxed text-ink-2">
+                      {current.scope}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-[13px] italic text-muted">
+                    No readable scope of work. Open the tender to see the documents.
+                  </p>
+                )}
+                {current.assessment?.reasons?.filter(Boolean).length ? (
+                  <ul className="list-disc space-y-0.5 pl-5 text-[12.5px] text-muted">
+                    {current.assessment.reasons.filter(Boolean).map((r, i) => (
+                      <li key={i}>{r}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                {current.kind === 'possible_duplicate' && current.other && (
+                  <div className="rounded-lg border border-[#d5dcf7] bg-brand-soft/50 p-3.5">
+                    <p className="text-[12px] font-medium text-brand-ink">Looks like</p>
+                    <Link
+                      href={`/tenders/${current.other.id}`}
+                      className="mt-0.5 block text-[13.5px] font-medium hover:underline"
+                    >
+                      {current.other.title}
+                    </Link>
+                    <p className="font-mono text-[12px] text-muted">{current.other.tenderNumber}</p>
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-col gap-3 border-t border-line bg-canvas/60 px-5 py-3.5 sm:flex-row sm:items-center">
+                {current.kind === 'possible_duplicate' ? (
+                  <>
+                    <Button variant="primary" icon="link" loading={busy === 'join'} onClick={() => resolve('join')}>
+                      Join <Kbd>M</Kbd>
+                    </Button>
+                    <Button loading={busy === 'keep_separate'} onClick={() => resolve('keep_separate')}>
+                      Keep separate <Kbd>S</Kbd>
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <Select
+                        aria-label="Work type"
+                        value={workType}
+                        onChange={(e) => setWorkType(e.target.value as WorkType)}
+                        className="w-[200px]"
+                      >
+                        {SCORABLE_WORK_TYPES.map((w) => (
+                          <option key={w} value={w}>
+                            {WORK_TYPE_LABEL[w]}
+                          </option>
+                        ))}
+                      </Select>
+                      <Button
+                        variant="primary"
+                        icon="check"
+                        loading={busy === 'relevant'}
+                        onClick={() => resolve('relevant')}
+                      >
+                        Relevant <Kbd>R</Kbd>
+                      </Button>
+                    </div>
+                    <Button icon="x" loading={busy === 'not_relevant'} onClick={() => resolve('not_relevant')}>
+                      Not relevant <Kbd>N</Kbd>
+                    </Button>
+                  </>
+                )}
+                <ButtonLink
+                  href={`/tenders/${current.tender_id}`}
+                  variant="ghost"
+                  icon="external"
+                  className="sm:ml-auto"
+                >
+                  Open tender
+                </ButtonLink>
+              </div>
+            </Card>
+          </div>
         </div>
       )}
     </>
   );
+}
+
+/** How sure the classifier was, as people say it: "62% sure". */
+function confidenceText(confidence: number | null): string {
+  return confidence === null ? '(no confidence given)' : `(${Math.round(Number(confidence) * 100)}% sure)`;
 }
 
 /** The queue as a guest sees it: what needs a person and why, without the buttons that resolve it (D-013). */
