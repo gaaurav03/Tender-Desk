@@ -4,6 +4,36 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 30 Dec 2026: Ended tenders and form errors (phase 7b, U-04, U-05)
+
+Branch `phase-7/closed-forms`.
+
+**Done:**
+- **U-05, one rule for "ended"** (`endedReason` in `packages/domain/src/status.ts`): the portal saying closed, under
+  evaluation, awarded or cancelled wins over a closing date still ahead; otherwise a past closing time means closed.
+  - Status changes: an awarded or evaluated tender can no longer be pursued (before, only the clock and "cancelled"
+    were checked). A submitted bid can still record won or lost.
+  - Screens: the countdown shows "Awarded", "Cancelled" or "Under evaluation" in grey; the alert badge and the alert
+    colour of the score ring go; the pursuit buttons are hidden, not shown disabled, with a line saying why.
+  - Lists: the home counts and "needs action", the "open" and "closing within N days" filters, and the review
+    queue's urgent group all use the same rule (`STILL_OPEN`, built from the domain's list).
+- **U-04, forms.** A summary at the top of a refused form (add tender, company profile, my profile) takes the focus
+  and links to each field. Every rule is on screen before it is broken: the 5-character title, the 2-character name,
+  the 3-character change note. The client and the server use the same words. A disabled Save says why in text, not a
+  tooltip. Files over the limit are no longer dropped silently. `Field` ties its label and message to its control
+  (`htmlFor`, `aria-describedby`, `aria-invalid`), giving one an id when the page did not.
+
+**Bug found on the way:** the tender list's "Closed" filter answered 500. `'closed'.endsWith('d')` is true, so it
+was read as "N days" with N = NaN. Fixed and covered by `ended-tenders.itest.ts`.
+
+**Checked:** `status-ended.test.ts` (unit); home, detail actions and list filters with an awarded tender against
+PostgreSQL (`ended-tenders.itest.ts`); the error summary, its focus, its links and the title rule in the browser at
+both sizes (`forms.spec.ts`). Unit 288, integration 200, browser 54/54.
+
+**Next:** phase 7c, the landing page (U-01).
+
+---
+
 ## 30 Dec 2026: Error pages, icons and links people can open (phase 7a, U-03, U-06)
 
 Branch `phase-7/errors`.
