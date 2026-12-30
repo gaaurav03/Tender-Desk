@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { databaseTls, demoSignIn, isPrivateDatabaseHost, parseEnv, productionProblems } from './env';
+import { adapterProblems, databaseTls, demoSignIn, isPrivateDatabaseHost, parseEnv, productionProblems } from './env';
 
 const SECRET = 'a'.repeat(40);
 const prod = (extra: Record<string, string> = {}) =>
@@ -75,5 +75,35 @@ describe('S-07 a database on another network is reached over TLS', () => {
     for (const host of ['db.example.com', '8.8.8.8', '172.32.0.1', '[2600::1]']) {
       expect(isPrivateDatabaseHost(`postgres://u:p@${host}:5432/x`), host).toBe(false);
     }
+  });
+});
+
+describe('D-015 outside services are off by default and refuse to start half set up', () => {
+  it('D-015 the defaults are the outbox, the local disk and no scanning: nothing to set up', () => {
+    const e = parseEnv({});
+    expect([e.EMAIL_MODE, e.FILE_STORE, e.VIRUS_SCAN]).toEqual(['outbox', 'local', 'off']);
+    expect(adapterProblems(e)).toEqual([]);
+  });
+  it('T-04 SMTP needs a host and a sender, and the user and password together', () => {
+    expect(adapterProblems(parseEnv({ EMAIL_MODE: 'smtp' }))).toEqual([
+      'EMAIL_MODE is smtp but SMTP_HOST, SMTP_FROM not set.',
+    ]);
+    const half = parseEnv({ EMAIL_MODE: 'smtp', SMTP_HOST: 'smtp.example.com', SMTP_FROM: 'a@b.c', SMTP_USER: 'u' });
+    expect(adapterProblems(half)).toEqual(['Set both SMTP_USER and SMTP_PASS, or neither.']);
+  });
+  it('T-05 S3 needs its endpoint, bucket and keys, and https in production', () => {
+    expect(adapterProblems(parseEnv({ FILE_STORE: 's3', S3_BUCKET: 'tenders' })).join(' ')).toBe(
+      'FILE_STORE is s3 but S3_ENDPOINT, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY not set.',
+    );
+    const s3 = { FILE_STORE: 's3', S3_BUCKET: 'b', S3_ACCESS_KEY_ID: 'k', S3_SECRET_ACCESS_KEY: 's' };
+    expect(productionProblems(prod({ ...s3, S3_ENDPOINT: 'http://minio:9000' })).join(' ')).toMatch(
+      /S3_ENDPOINT must be https/,
+    );
+  });
+  it('T-05 ClamAV needs its host', () => {
+    expect(adapterProblems(parseEnv({ VIRUS_SCAN: 'clamav' }))).toEqual([
+      'VIRUS_SCAN is clamav but CLAMAV_HOST is not set.',
+    ]);
+    expect(adapterProblems(parseEnv({ VIRUS_SCAN: 'clamav', CLAMAV_HOST: 'clamav' }))).toEqual([]);
   });
 });

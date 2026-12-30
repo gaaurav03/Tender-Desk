@@ -18,3 +18,5 @@ export * from './recall-sample';
 export * from './sweeper';
 export * from './ai-budget';
 export * from './sources';
+export * from './scanning';
+export * from './s3-store';

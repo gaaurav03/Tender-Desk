@@ -1,20 +1,29 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import PgBoss from 'pg-boss';
-import { env, STARTER_GLOSSARY_HI, STARTER_RULES } from '@tf/config';
+import { env, isPrivateDatabaseHost, STARTER_GLOSSARY_HI, STARTER_RULES, type Env } from '@tf/config';
 import { connectionOptions, db, one, q, QUEUE_SCHEMA, type Queryable } from '@tf/db';
 import type { CompanyProfileData, RulesConfig } from '@tf/domain';
-import { ClaudeReader, DeterministicReader, type AiReader } from '@tf/documents';
+import {
+  ClamdScanner,
+  ClaudeReader,
+  DeterministicReader,
+  NoScanner,
+  type AiReader,
+  type VirusScanner,
+} from '@tf/documents';
 import { PoliteClient, type TenderSource } from '@tf/connectors';
 import {
   CloudApiWhatsApp,
   OutboxEmail,
   SimulatorWhatsApp,
+  SmtpEmail,
   type EmailProvider,
   type WhatsAppProvider,
 } from '@tf/messaging';
 import { getSettings } from './settings';
 import { buildSources } from './sources';
+import { S3FileStore } from './s3-store';
 
 // ---------- queue ----------
 
@@ -237,6 +246,21 @@ export class DbFileStore implements FileStore {
   }
 }
 
+function fileStore(e: Env): FileStore {
+  const local = new LocalFileStore(join(process.cwd(), e.STORAGE_DIR));
+  if (e.FILE_STORE === 'db') return new DbFileStore(local);
+  if (e.FILE_STORE === 's3')
+    return new S3FileStore({
+      endpoint: e.S3_ENDPOINT!,
+      region: e.S3_REGION,
+      bucket: e.S3_BUCKET!,
+      accessKeyId: e.S3_ACCESS_KEY_ID!,
+      secretAccessKey: e.S3_SECRET_ACCESS_KEY!,
+      pathStyle: e.S3_PATH_STYLE,
+    });
+  return local;
+}
+
 // ---------- service registry ----------
 
 export interface Services {
@@ -246,6 +270,7 @@ export interface Services {
   fallbackAi: AiReader;
   whatsapp: WhatsAppProvider;
   email: EmailProvider;
+  scanner: VirusScanner;
   webUrl: string;
 }
 
@@ -263,10 +288,7 @@ export function svc(): Services {
     });
     const deterministic = new DeterministicReader(STARTER_GLOSSARY_HI);
     services = {
-      files:
-        e.FILE_STORE === 'db'
-          ? new DbFileStore(new LocalFileStore(join(process.cwd(), e.STORAGE_DIR)))
-          : new LocalFileStore(join(process.cwd(), e.STORAGE_DIR)),
+      files: fileStore(e),
       sources: buildSources(e, http),
       ai: e.ANTHROPIC_API_KEY
         ? new ClaudeReader(
@@ -281,7 +303,21 @@ export function svc(): Services {
         e.WHATSAPP_MODE === 'cloud' && e.WHATSAPP_TOKEN && e.WHATSAPP_PHONE_NUMBER_ID
           ? new CloudApiWhatsApp(e.WHATSAPP_TOKEN, e.WHATSAPP_PHONE_NUMBER_ID)
           : new SimulatorWhatsApp(async () => (await getSettings()).whatsapp.simulateOutage),
-      email: new OutboxEmail(),
+      // adapterProblems() has checked that each switched-on service has its settings.
+      email:
+        e.EMAIL_MODE === 'smtp'
+          ? new SmtpEmail({
+              host: e.SMTP_HOST!,
+              port: e.SMTP_PORT,
+              secure: e.SMTP_SECURE,
+              user: e.SMTP_USER,
+              pass: e.SMTP_PASS,
+              from: e.SMTP_FROM!,
+              // A mail catcher on this machine or a private network (Mailpit) may skip TLS; never in production.
+              allowPlainText: e.NODE_ENV !== 'production' && isPrivateDatabaseHost(`smtp://${e.SMTP_HOST}`),
+            })
+          : new OutboxEmail(),
+      scanner: e.VIRUS_SCAN === 'clamav' ? new ClamdScanner(e.CLAMAV_HOST!, e.CLAMAV_PORT) : new NoScanner(),
       webUrl: e.WEB_URL,
     };
   }
