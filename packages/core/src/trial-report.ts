@@ -168,7 +168,8 @@ const SENT = new Set(['accepted', 'delivered', 'read']);
 /** States a person should look at: the alert may not have reached anyone. */
 const TROUBLE = new Set(['failed', 'uncertain', 'held']);
 
-const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\s+/g, ' ');
+/** Text for a Markdown table cell: backslashes first, then pipes, so neither can end the cell early. */
+const cell = (s: string) => s.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\s+/g, ' ');
 
 /** Things the reader should act on today, worst first. Empty means a quiet day. */
 export function trialWarnings(d: TrialDay): string[] {

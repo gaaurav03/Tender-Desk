@@ -59,6 +59,12 @@ describe('T-05 daily trial report', () => {
     expect(text).toContain('| Feed \\| Two | disabled |'); // a pipe in a name does not break the table
   });
 
+  it('T-05 a backslash before a pipe cannot undo the escaping (CodeQL incomplete-sanitization)', () => {
+    const d = day({ sources: [{ ...day().sources[0]!, name: 'Odd \\', lastError: 'a\\|b' }] });
+    expect(renderTrialDay(d)).toContain('| Odd \\\\ | active |');
+    expect(renderTrialDay(d)).toContain('| a\\\\\\|b |');
+  });
+
   it('T-05 failures, gaps, lost alerts and the AI limit come first, worst first', () => {
     const d = day({
       sources: [
