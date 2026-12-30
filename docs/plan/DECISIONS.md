@@ -251,4 +251,6 @@ Format: **context** (what forced a choice), **decision**, **consequences** (what
     the uncertain path re-sends WhatsApp only, and a duplicate email is better than a missing alert.
   - A service switched on without its settings stops the API and worker at start, in every environment.
 - **Consequences:** a scanner outage stops uploads until it is back. Plain SMTP is allowed only to this machine or a
-  private address outside production, for a local mail catcher.
+  private address outside production, for a local mail catcher. CodeQL (js/file-access-to-http) reports that file
+  data reaches an outbound request in the S3 store: that is the store's purpose, the destination is only ever the
+  configured S3_ENDPOINT, and the alert is left for the owner to review rather than worked around.

@@ -96,6 +96,8 @@ export class S3FileStore implements FileStore {
     const { host: _host, ...sent } = headers; // fetch sets Host itself
     let res: Response;
     try {
+      // The file's bytes go to the storage the admin configured (S3_ENDPOINT, https in production): storing them
+      // is this class's job. CodeQL's js/file-access-to-http reports this flow; D-028 records why it stays.
       res = await fetch(t.url, {
         method,
         headers: { ...sent, authorization, ...(body ? { 'content-type': 'application/octet-stream' } : {}) },
