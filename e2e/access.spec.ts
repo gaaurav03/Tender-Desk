@@ -21,7 +21,7 @@ test('D-013 a guest reads tenders but has no buttons that change them', async ({
 
 test('S-02 a guest sees no team member names, phone numbers or messages', async ({ page }) => {
   await enterAsGuest(page);
-  await page.goto('/');
+  await page.goto('/home');
   await page.waitForLoadState('networkidle');
   const text = await page.locator('body').innerText();
   for (const name of Object.values(PEOPLE)) expect(text).not.toContain(name);

@@ -22,7 +22,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
           <Button variant="primary" icon="refresh" onClick={reset}>
             Try again
           </Button>
-          <ButtonLink href="/" icon="home">
+          <ButtonLink href="/home" icon="home">
             Go to the dashboard
           </ButtonLink>
         </>

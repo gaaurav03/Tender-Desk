@@ -127,7 +127,7 @@ describe('S-05 Google sign-in (OpenID Connect with PKCE)', () => {
   it('lets an invited person in with their own role, and records it', async () => {
     const flow = await start();
     const back = await finish(flow, { email: USERS.reviewer.toUpperCase() });
-    expect(back).toBe('http://localhost:3000/');
+    expect(back).toBe('http://localhost:3000/home');
     const me = await flow.agent.get('/me');
     expect(me.body.user.email).toBe(USERS.reviewer);
     expect(me.body.user.role).toBe('reviewer');
@@ -179,7 +179,7 @@ describe('S-05 Google sign-in (OpenID Connect with PKCE)', () => {
     expect(outside.to.searchParams.get('hd')).toBe('northwind.example');
     expect(await finish(outside, { email: USERS.reviewer })).toMatch(/error=google_domain$/);
     const inside = await start();
-    expect(await finish(inside, { email: USERS.reviewer, hd: 'northwind.example' })).toBe('http://localhost:3000/');
+    expect(await finish(inside, { email: USERS.reviewer, hd: 'northwind.example' })).toBe('http://localhost:3000/home');
   });
 
   it('a code can be used once: the sign-in cookie is cleared on the first callback', async () => {

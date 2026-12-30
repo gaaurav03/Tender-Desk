@@ -4,6 +4,28 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 30 Dec 2026: Landing page (phase 7c, U-01)
+
+Branch `phase-7/landing`.
+
+**Done:**
+- A public landing page at `/` (`apps/web/src/app/page.tsx`): what the tool does, an example WhatsApp alert, how it
+  works in four steps, and what it will not do (submit a bid, guess a number, let AI decide the score, force its way
+  into a portal). Static text only, so a public route carries no personal data. Someone signed in is offered the
+  dashboard instead of "Try the demo".
+- The dashboard moved to `/home`: navigation, logo, sign-in redirect, Google sign-in callback, 404 and error pages.
+  The proxy lets `/` through without a session.
+- "Try the demo" opens the sign-in page rather than promising guest access or Google sign-in, either of which a
+  deployment may have switched off.
+
+**Checked:** browser tests at both sizes (`landing.spec.ts`): the page loads for a visitor with no errors or
+sideways scrolling and names no team member; the button leads to sign-in; a signed-in person reaches `/home`. The
+Google callback test now expects `/home`. Screenshots looked at by eye at 1440 and 375 px.
+
+**Next:** phase 7d, the layout pass with committed screenshots (U-02, U-07).
+
+---
+
 ## 30 Dec 2026: Ended tenders and form errors (phase 7b, U-04, U-05)
 
 Branch `phase-7/closed-forms`.
