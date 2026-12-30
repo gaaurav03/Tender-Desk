@@ -107,6 +107,17 @@ describe('T-02 no route answers bad input with a server error', () => {
     expect(r.status).toBe(400);
     expectPeopleError('POST /tenders/check-duplicates', r as never);
   });
+
+  it('U-06 an address with no route gets a sentence for people and a request ID, not "Cannot GET"', async () => {
+    const r = await call(admin, 'get', '/no-such-page');
+    expect(r.status).toBe(404);
+    expect(r.body).toMatchObject({
+      code: 'NOT_FOUND',
+      message: 'There is nothing at this address. Check the link, or go back and try again.',
+    });
+    expect(r.text).not.toContain('Cannot GET');
+    expectPeopleError('GET /no-such-page', r as never);
+  });
 });
 
 describe('T-02 the main flow through the API', () => {

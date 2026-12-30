@@ -60,9 +60,7 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
       details?: Record<string, unknown>;
       requestId?: string;
     };
-    const message =
-      b.message ??
-      (res.status >= 500 ? 'The server had a problem. Try again in a moment.' : `Request failed (${res.status})`);
+    const message = b.message ?? fallbackMessage(res.status);
     throw new ApiError(
       res.status,
       b.code ?? 'HTTP',
@@ -73,6 +71,22 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
     );
   }
   return body as T;
+}
+
+/**
+ * U-06: words for an error that arrived without the API's own message (a proxy, a timeout, a server restarting).
+ * Never "Request failed (502)": say what happened and what to do.
+ */
+export function fallbackMessage(status: number): string {
+  if (status === 401) return 'Your session has ended. Sign in again.';
+  if (status === 403) return 'Your role cannot do this. Ask an admin if you need it.';
+  if (status === 404) return 'That record no longer exists. It may have been removed or merged.';
+  if (status === 413) return 'The file is too large to upload.';
+  if (status === 429) return 'Too many requests at once. Wait a minute and try again.';
+  if (status === 502 || status === 503 || status === 504)
+    return 'The server is starting up or busy. Try again in a minute.';
+  if (status >= 500) return 'The server had a problem. Try again in a moment.';
+  return 'That did not work. Reload the page and try again.';
 }
 
 export interface Loadable<T> {
