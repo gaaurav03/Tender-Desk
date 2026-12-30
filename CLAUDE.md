@@ -39,6 +39,9 @@ npm run typecheck            # builds packages, then type-checks the web app
 npm test                     # unit tests
 npm run test:integration     # needs PostgreSQL; uses a separate _test database
 npm run drill -- <name>      # failure drills against the fake portal
+npm run e2e                  # browser tests at 1440 and 375 px (ports 3000, 4100, 4300 free)
+npm run trial:report         # one trial day's report (docs/plan/trial-run.md)
+npm run smoke -- <url>       # read-only check of a running deployment, after every deploy
 ```
 
 ## Rules that must not be broken

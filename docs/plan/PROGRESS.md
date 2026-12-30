@@ -4,6 +4,35 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 30 Dec 2026: Docs and release (phase 8, T-06)
+
+Branch `phase-8/release`.
+
+**Done:**
+- `npm run smoke -- <url>` (`scripts/smoke.mjs`): a read-only check of a running deployment from outside, through the
+  dashboard address only. It checks:
+  - the landing and sign-in pages, `/api/health` (database and worker), and HSTS and CSP on https;
+  - that the development sign-in is off, and that pages and the API need a session;
+  - as a guest: home and tenders load, no tender links to a private address (U-03), unknown addresses give readable
+    404s (U-06), and the team list is refused.
+- README:
+  - a smoke-test section under "Hosted demo", with two steps done by hand;
+  - a note on the suspended demo;
+  - the new commands, and the browser tests' scope.
+- CLAUDE.md lists `e2e`, `trial:report` and `smoke`.
+- [changes-after-review.md](changes-after-review.md): a one-page account of what changed after the review and why.
+
+**Checked:**
+- The smoke test passed 15/15 against `npm run dev` with guest access on (8/8 with it off).
+- README and docs/plan links: every relative link and in-page anchor resolves. GitHub and Google answer. The live
+  site answers 503 while Render has it suspended.
+
+**Waiting:** Render suspended the demo on 29 Dec (monthly traffic). On 1 Jan, when the allowance resets: resume it,
+deploy the latest `main`, run `npm run smoke -- https://tender-finder-xrgj.onrender.com`, and record the result here.
+That is the last part of phase 8's acceptance.
+
+---
+
 ## 30 Dec 2026: Phone layout and screenshots (phase 7d, U-02, U-07)
 
 Branch `phase-7/layout`.
