@@ -18,7 +18,7 @@ More screens: [tenders list](docs/screenshots/tenders.png), [review queue](docs/
 
 ## Try the live demo
 
-Open **[tender-finder-xrgj.onrender.com](https://tender-finder-xrgj.onrender.com)** and press **Look around as a guest**. The guest view is read-only: every tender, score, piece of evidence, source and report is open, while team members' names, phone numbers and messages stay hidden. Invited people sign in with Google and get their own role. The site runs on free hosting: if nobody has used it for a while, the first page can take up to a minute to load. Everyone shares one demo, so you may see other visitors' changes.
+Open **[tender-finder-xrgj.onrender.com](https://tender-finder-xrgj.onrender.com)**: the landing page says what the tool does. Press **Try the demo**, then **Look around as a guest**. The guest view is read-only: every tender, score, piece of evidence, source and report is open, while team members' names, phone numbers and messages stay hidden. Invited people sign in with Google and get their own role. The site runs on free hosting: if nobody has used it for a while, the first page can take up to a minute to load. Everyone shares one demo, so you may see other visitors' changes.
 
 A guest can publish sample tenders and watch them come through. The other drills below change the demo for everyone, so they need a signed-in admin, or run the app locally (two commands, under [Run it](#run-it)) where the development sign-in lets you be anyone.
 
@@ -26,7 +26,7 @@ The portals are stand-ins (see [What is real and what is simulated](#what-is-rea
 
 | To see | Do this | What happens |
 |---|---|---|
-| A new tender found and alerted (guests too) | Sources → **Publish next GeM bid** | Within about a minute it shows on Home, with its documents read and a score, and an alert arrives on the **WhatsApp** screen |
+| A new tender found and alerted (guests too) | Sources → **Publish next GeM bid** | Within about a minute it shows on Home (`/home`), with its documents read and a score, and an alert arrives on the **WhatsApp** screen |
 | A decision from WhatsApp | WhatsApp → open a reviewer → tap **Interested** or **Skip** | The tender's status changes on the dashboard. A second reviewer tapping later is told who already decided |
 | A broken portal raising the alarm | Sources → pick a portal and **Captcha page** → **Make … return this**, then **Run now** on that source | The source pauses with a red banner on Home, and the admin is alerted. Set it back to **Normal**, then **Resume** it with a reason |
 | Zero rows treated as a failure | Same, with **Empty page (zero rows)** | The run fails and no tender is closed, because an empty page is never treated as a quiet day |
@@ -67,7 +67,7 @@ In a second terminal, once `npm run dev` is up:
 npm run db:seed           # demo company, users, first quiet GeM import, a few decisions
 ```
 
-Open **http://localhost:3000**. Outside production the sign-in page also offers a development picker, so you can be anyone (production refuses it):
+Open **http://localhost:3000** (the landing page; the dashboard is at `/home`). Outside production the sign-in page also offers a development picker, so you can be anyone (production refuses it):
 
 | Person | Role | What to try |
 |---|---|---|
