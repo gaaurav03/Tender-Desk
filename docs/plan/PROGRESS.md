@@ -4,6 +4,27 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 30 Dec 2026: Alert mailbox and licensed feed sources (phase 6b, T-05)
+
+Branch `phase-6/sources`.
+
+**Done** (both start off, D-029):
+- **Alert mailbox** (`packages/connectors/src/mailbox/`): our own IMAP inbox, read-only. GeM and CPPP alert emails
+  from allow-listed senders become listings; forged mail (DMARC fail) and other senders are ignored. Links are kept
+  for people, never followed. A path to CPPP without touching its captcha.
+- **Licensed feed** (`packages/connectors/src/feed/`): a provider's JSON API with a key that never leaves its host
+  (the HTTP client now drops extra headers on a redirect to another host).
+- A `stream` listing kind: no "zero rows" alarm, no disappearance checks, no gap counting.
+- Settings (`MAILBOX_*`, `FEED_*`), checked at start; https/TLS required in production.
+
+**Checked:** a stand-in IMAP server (read-only commands only, wrong password, missing folder); five sample emails
+(multipart, base64, no tender, other sender, forged); the feed against a stand-in API, including a redirect that
+must not carry the key; stream checks against the database (`stream-sources.itest.ts`).
+
+**Next:** phase 6c, the trial-run plan and daily report.
+
+---
+
 ## 30 Dec 2026: Email, file storage and virus scanning adapters (phase 6a, T-04, T-05)
 
 Branch `phase-6/adapters`.

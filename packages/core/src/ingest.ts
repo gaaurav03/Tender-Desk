@@ -151,7 +151,7 @@ export async function runSourceCheck(sourceId: string, checkType: CheckType, opt
         }
       }
       // Silent breakage: a normal-looking page with nothing usable is a failure, not "no tenders today".
-      if (totals.rows === 0 && checkType !== 'keyword')
+      if (totals.rows === 0 && checkType !== 'keyword' && connector.listing !== 'stream')
         throw new RunFailure('Zero rows on a source that normally has rows (EC-06)');
       if (totals.rows > 0 && (totals.rejected / totals.rows) * 100 > settings.health.maxRejectedPercent) {
         throw new RunFailure(

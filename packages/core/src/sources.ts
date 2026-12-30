@@ -1,5 +1,14 @@
-import type { Env } from '@tf/config';
-import { GemSource, NicHomeSource, NprocureSource, type PoliteClient, type TenderSource } from '@tf/connectors';
+import { isPrivateDatabaseHost, type Env } from '@tf/config';
+import {
+  AlertMailboxSource,
+  GemSource,
+  ImapReader,
+  LicensedFeedSource,
+  NicHomeSource,
+  NprocureSource,
+  type PoliteClient,
+  type TenderSource,
+} from '@tf/connectors';
 
 /**
  * The source registry (C-09): the one place in the code that names a source. It says how to build each portal's
@@ -34,7 +43,8 @@ export interface SourceRow {
 interface Portal {
   row: SourceRow;
   capabilities: SourceCapabilities;
-  baseUrl: (e: Env) => string;
+  /** Where it is read from; null for a source that is off until it is set up. */
+  baseUrl: (e: Env) => string | null;
   build: (id: string, e: Env, http: PoliteClient) => TenderSource;
 }
 
@@ -93,7 +103,66 @@ const PORTALS: Record<string, Portal> = {
     baseUrl: (e) => e.NPROCURE_BASE_URL,
     build: (id, e, http) => new NprocureSource(id, e.NPROCURE_BASE_URL, http),
   },
+  'alert-mailbox': {
+    row: {
+      name: 'Alert mailbox (portal emails)',
+      type: 'portal',
+      status: 'disabled',
+      checkIntervals: { fast: 15 },
+      requestLimits: POLITE,
+      review: {
+        decision: 'allowed',
+        notes:
+          'Our own inbox: tender alert emails the portals send to an account we registered (CPPP, GeM). Reading it reads no portal. Off until MAILBOX_HOST, MAILBOX_USER and MAILBOX_PASS are set and it is turned on here.',
+      },
+    },
+    capabilities: NONE,
+    baseUrl: (e) => (e.MAILBOX_HOST ? `imap://${e.MAILBOX_HOST}/${e.MAILBOX_FOLDER}` : null),
+    build: (id, e) => new AlertMailboxSource(id, mailbox(e)),
+  },
+  'licensed-feed': {
+    row: {
+      name: 'Licensed tender feed',
+      type: 'portal',
+      status: 'disabled',
+      checkIntervals: { fast: 30, nightly: '01:00' },
+      requestLimits: POLITE,
+      review: {
+        decision: 'pending',
+        notes:
+          "A provider's tender data, read with a key under a signed licence. Record the licence here, set FEED_URL and FEED_API_KEY, add the provider's host to APPROVED_DOCUMENT_HOSTS, then turn it on.",
+      },
+    },
+    capabilities: NONE,
+    baseUrl: (e) => e.FEED_URL ?? null,
+    build: (id, e, http) =>
+      new LicensedFeedSource(
+        id,
+        e.FEED_URL && e.FEED_API_KEY ? { url: e.FEED_URL, apiKey: e.FEED_API_KEY } : null,
+        http,
+      ),
+  },
 };
+
+/** The alert mailbox's reader, or null until it is set up. Plain IMAP only to a private host outside production. */
+function mailbox(e: Env) {
+  if (!e.MAILBOX_HOST || !e.MAILBOX_USER || !e.MAILBOX_PASS) return null;
+  const plainAllowed = e.NODE_ENV !== 'production' && isPrivateDatabaseHost(`imap://${e.MAILBOX_HOST}`);
+  return {
+    reader: new ImapReader({
+      host: e.MAILBOX_HOST,
+      port: e.MAILBOX_PORT,
+      tls: e.MAILBOX_TLS || !plainAllowed,
+      user: e.MAILBOX_USER,
+      pass: e.MAILBOX_PASS,
+      folder: e.MAILBOX_FOLDER,
+    }),
+    folder: e.MAILBOX_FOLDER,
+    senders: e.MAILBOX_SENDERS.split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
+  };
+}
 
 /** Sources with a row but no connector: listed on the Sources page and never read automatically. */
 const OTHER_SOURCES: Record<string, SourceRow> = {

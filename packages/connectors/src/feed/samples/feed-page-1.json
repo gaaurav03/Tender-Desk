@@ -1,0 +1,45 @@
+{
+  "items": [
+    {
+      "id": "LF-2027-000118",
+      "tenderNumber": "KA/DPAR/2027/118",
+      "title": "Design, Development and Maintenance of Online Grievance Redressal Portal",
+      "buyer": "Department of Personnel and Administrative Reforms, Karnataka",
+      "department": "e-Governance",
+      "state": "Karnataka",
+      "publishedAt": "2026-12-29T11:00:00+05:30",
+      "closingAt": "2027-01-20T15:00:00+05:30",
+      "portalUrl": "https://kppp.karnataka.gov.in/tender/118",
+      "documentUrl": "https://feed.example.com/v1/tenders/LF-2027-000118/document.pdf",
+      "estimatedValueInr": 4500000,
+      "status": "open"
+    },
+    {
+      "id": "LF-2027-000119",
+      "tenderNumber": "TN/ELCOT/2027/77",
+      "title": "Supply of Desktop Computers for Government Schools",
+      "buyer": "ELCOT, Tamil Nadu",
+      "state": "Tamil Nadu",
+      "closingAt": "22-01-2027 17:00",
+      "portalUrl": "https://tntenders.gov.in/77",
+      "documentUrl": "https://tntenders.gov.in/77/bid.pdf",
+      "status": "open"
+    },
+    {
+      "id": "LF-2027-000120",
+      "tenderNumber": "KL/KSITM/2026/301",
+      "title": "Comprehensive Maintenance of e-District Application",
+      "buyer": "Kerala State IT Mission",
+      "closingAt": "2027-01-05T15:00:00+05:30",
+      "status": "cancelled"
+    },
+    {
+      "id": "LF-2027-000121",
+      "tenderNumber": "",
+      "title": "Row with no tender number",
+      "buyer": "Somewhere",
+      "closingAt": "2027-01-30T15:00:00+05:30"
+    }
+  ],
+  "nextPage": 2
+}

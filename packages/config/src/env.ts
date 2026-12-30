@@ -44,6 +44,19 @@ const Env = z.object({
   SMTP_USER: optionalText(),
   SMTP_PASS: optionalText(),
   SMTP_FROM: optionalText(),
+  /** The alert mailbox source: alert emails the portals send us, read over IMAP, read-only (T-05). */
+  MAILBOX_HOST: optionalText(),
+  MAILBOX_PORT: z.coerce.number().int().min(1).max(65535).default(993),
+  /** TLS from the first byte. Plain IMAP only to this machine or a private address, outside production. */
+  MAILBOX_TLS: flag(true),
+  MAILBOX_USER: optionalText(),
+  MAILBOX_PASS: optionalText(),
+  MAILBOX_FOLDER: z.string().default('INBOX'),
+  /** Sender domains whose alerts count; anything else in the inbox is ignored. */
+  MAILBOX_SENDERS: z.string().default('gem.gov.in,eprocure.gov.in,nic.in'),
+  /** A licensed tender data feed (T-05): the provider's API address and key, under a signed licence. */
+  FEED_URL: optionalText(),
+  FEED_API_KEY: optionalText(),
   /** Virus scanning of uploads and downloaded documents through clamd (T-05, D-015). */
   VIRUS_SCAN: z.enum(['off', 'clamav']).default('off'),
   CLAMAV_HOST: optionalText(),
@@ -125,6 +138,9 @@ export function adapterProblems(e: Env): string[] {
   if (e.EMAIL_MODE === 'smtp' && Boolean(e.SMTP_USER) !== Boolean(e.SMTP_PASS))
     problems.push('Set both SMTP_USER and SMTP_PASS, or neither.');
   if (e.VIRUS_SCAN === 'clamav' && !e.CLAMAV_HOST) problems.push('VIRUS_SCAN is clamav but CLAMAV_HOST is not set.');
+  const mailbox = missing(['MAILBOX_USER', 'MAILBOX_PASS']);
+  if (e.MAILBOX_HOST && mailbox.length) problems.push(`MAILBOX_HOST is set but ${mailbox.join(', ')} not set.`);
+  if (Boolean(e.FEED_URL) !== Boolean(e.FEED_API_KEY)) problems.push('Set both FEED_URL and FEED_API_KEY, or neither.');
   return problems;
 }
 
@@ -147,6 +163,8 @@ export function productionProblems(e: Env): string[] {
   if (!e.WEB_URL.startsWith('https://')) problems.push('WEB_URL must be https in production.');
   if (e.FILE_STORE === 's3' && e.S3_ENDPOINT && !e.S3_ENDPOINT.startsWith('https://'))
     problems.push('S3_ENDPOINT must be https in production.');
+  if (e.FEED_URL && !e.FEED_URL.startsWith('https://')) problems.push('FEED_URL must be https in production.');
+  if (e.MAILBOX_HOST && !e.MAILBOX_TLS) problems.push('MAILBOX_TLS must be on in production.');
   if (!isPrivateDatabaseHost(e.DATABASE_URL) && !['require', 'verify'].includes(databaseTls(e))) {
     problems.push('The database is on another network but DATABASE_SSL is not require or verify.');
   }

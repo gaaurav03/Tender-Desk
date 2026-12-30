@@ -66,8 +66,10 @@ export interface TenderSource {
   /**
    * 'paged': a full list, read until the stop rule. 'feed': a short public list (a NIC home page shows the
    * latest 10) that can be replaced between checks; two checks with no rows in common record a possible gap.
+   * 'stream': tenders arrive one by one (alert emails, a licensed feed's "changed since"). A check with no rows is
+   * normal, and a tender not in this check has not disappeared, so neither is checked.
    */
-  readonly listing: 'paged' | 'feed';
+  readonly listing: 'paged' | 'feed' | 'stream';
   /** The pages to start from for one check. Search terms come from the rules; portals without search ignore them. */
   planRequests(checkType: CheckType, searchTerms: string[]): PageRequest[];
   fetchPage(request: PageRequest): Promise<RawPage>;

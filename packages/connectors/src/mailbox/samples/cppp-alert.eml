@@ -1,0 +1,17 @@
+Authentication-Results: mx.example.com; dmarc=pass header.from=eprocure.gov.in
+From: eProcurement System <support-eproc@eprocure.gov.in>
+To: tenders@example.com
+Subject: CPPP: tenders matching your profile
+Date: Tue, 29 Dec 2026 18:40:00 +0530
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: base64
+
+VGVuZGVycyBtYXRjaGluZyB5b3VyIHByb2ZpbGUgb24gdGhlIENlbnRyYWwgUHVibGljIFByb2N1
+cmVtZW50IFBvcnRhbDoKClRlbmRlciBJRDogMjAyNl9OSUNfMTIzNDU2XzEKVGl0bGU6IEFubnVh
+bCBNYWludGVuYW5jZSBhbmQgU3VwcG9ydCBvZiBlLU9mZmljZSBTb2Z0d2FyZSBmb3IgUmVnaW9u
+YWwgT2ZmaWNlcwpPcmdhbmlzYXRpb24gQ2hhaW46IE5hdGlvbmFsIEluZm9ybWF0aWNzIENlbnRy
+ZXx8TWluaXN0cnkgb2YgRWxlY3Ryb25pY3MgYW5kIElUCkJpZCBTdWJtaXNzaW9uIENsb3Npbmcg
+RGF0ZTogMjAtSmFuLTIwMjcgMDM6MDAgUE0KU3RhdGU6IERlbGhpCkRldGFpbHM6IGh0dHBzOi8v
+ZXByb2N1cmUuZ292LmluL2Vwcm9jdXJlL2FwcD9wYWdlPUZyb250RW5kVGVuZGVyRGV0YWlscyZp
+ZD0xMjM0NTYK

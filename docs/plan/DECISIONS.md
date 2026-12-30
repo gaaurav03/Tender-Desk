@@ -254,3 +254,18 @@ Format: **context** (what forced a choice), **decision**, **consequences** (what
   private address outside production, for a local mail catcher. CodeQL (js/file-access-to-http) reports that file
   data reaches an outbound request in the S3 store: that is the store's purpose, the destination is only ever the
   configured S3_ENDPOINT, and the alert is left for the owner to review rather than worked around.
+
+### D-029: Sources whose tenders arrive one by one
+- **Context:** T-05 adds two sources that are not lists: alert emails in our own inbox (CPPP's lists need a captcha,
+  which we never solve) and a licensed provider's feed. The list rules (EC-06 "zero rows is a failure", the nightly
+  disappearance check, gap counting) would raise false alarms on them.
+- **Decision:**
+  - A third listing kind, `stream`, beside `paged` and `feed`. A stream check that finds nothing succeeds; a tender
+    absent from a stream check keeps its status (only its own recheck changes it); no nightly reconciliation.
+  - **The mailbox is read-only** (`EXAMINE`, `BODY.PEEK`), counts only allow-listed sender domains, and ignores mail
+    that fails DMARC. An alert's link is never followed: downloading from a portal is that portal's connector's job,
+    under its own permission review.
+  - **The feed's key goes only to its own host**, and documents are downloaded only from that host.
+  - Both start off. The mailbox's review is recorded as allowed (our inbox); the feed's waits for a signed licence.
+- **Consequences:** alert tenders have no value or documents until an allowed portal connector reads the same
+  tender. The alert formats follow the PRD's description, not real emails; the trial run checks real ones.
