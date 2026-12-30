@@ -4,6 +4,32 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 30 Dec 2026: Error pages, icons and links people can open (phase 7a, U-03, U-06)
+
+Branch `phase-7/errors`.
+
+**Done:**
+- **U-03, localhost links.** Every message link is already built from `WEB_URL`, and production refuses a non-https
+  one. The localhost links on the hosted demo were the *portal* links: the sample portal runs inside the server at
+  `http://localhost:4100`, so "Open on portal" opened the visitor's own machine. Links to a private address are now
+  withheld when the dashboard itself is public, with a note saying why (`browserLink`). Production also refuses a
+  `WEB_URL` that is this machine.
+- **U-06, error pages.** A 404 page, an error page and a last-resort error page that show a sentence and a reference,
+  never the error text; a loading skeleton inside the dashboard frame.
+- **U-06, words for people.** An unknown API route said "Cannot GET /x"; framework errors now get a sentence by
+  status, and the original goes to the log. The dashboard's fallback for an error with no message no longer says
+  "Request failed (502)".
+- **U-06, icons.** `icon.svg`, `favicon.ico` and `apple-icon.png`, all drawn from one SVG by
+  `scripts/make-icons.mjs`, and served before sign-in. The logo mark, drawn twice before, is one component.
+
+**Checked:** `browserLink` and the WEB_URL rule (unit); the tender page's links on a public and a local site
+(`links.itest.ts`); no message made while WEB_URL is public contains localhost (`message-links.itest.ts`); the 404
+route through the API; the 404 page, the icons and the icon link in the browser at both sizes.
+
+**Next:** phase 7b, closed tenders and form errors (U-04, U-05).
+
+---
+
 ## 30 Dec 2026: Trial-run plan and daily report (phase 6c, T-04, T-05)
 
 Branch `phase-6/trial`.
