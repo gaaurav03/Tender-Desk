@@ -12,7 +12,7 @@ export default function NotFound() {
       title="This page does not exist"
       actions={
         <>
-          <ButtonLink href="/" variant="primary" icon="home">
+          <ButtonLink href="/home" variant="primary" icon="home">
             Go to the dashboard
           </ButtonLink>
           <ButtonLink href="/tenders" icon="search">

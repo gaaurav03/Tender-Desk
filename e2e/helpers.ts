@@ -8,7 +8,7 @@ const AUTH_DIR = join(__dirname, '..', 'var', 'e2e-auth');
 /** The dashboard's pages, by who can open them. One list, so a moved page changes one place. */
 export const PAGES = {
   guest: [
-    { path: '/', heading: /Good (morning|afternoon|evening)|Home/ },
+    { path: '/home', heading: /Good (morning|afternoon|evening)|Home/ },
     { path: '/tenders', heading: 'Tenders' },
     { path: '/review', heading: 'Review queue' },
     { path: '/sources', heading: 'Sources' },

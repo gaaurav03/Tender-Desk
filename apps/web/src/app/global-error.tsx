@@ -23,7 +23,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
               </button>
               {/* A full page load, not a client navigation: the app around this page has failed. */}
               <a
-                href="/"
+                href="/home"
                 className="inline-flex h-9 items-center rounded-lg border border-line-strong bg-surface px-3.5 text-sm font-medium hover:bg-sunken"
               >
                 Reload the dashboard

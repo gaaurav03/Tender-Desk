@@ -29,7 +29,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState(false);
   const role = me.data?.user.role;
   const nav: NavItem[] = [
-    { href: '/', label: 'Home', icon: 'home', guest: true },
+    { href: '/home', label: 'Home', icon: 'home', guest: true },
     { href: '/tenders', label: 'Tenders', icon: 'list', guest: true },
     {
       href: '/review',
@@ -56,7 +56,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const visible = nav.filter((n) =>
     guest ? n.guest : (!n.admin || role === 'admin') && (!n.reviewer || role !== 'member'),
   );
-  const active = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
+  const active = (href: string) => path === href || path.startsWith(`${href}/`);
   const workerStale =
     me.data && (!me.data.workerSeenAt || Date.now() - new Date(me.data.workerSeenAt).getTime() > 5 * 60_000);
 
@@ -150,7 +150,7 @@ export function Shell({ children }: { children: ReactNode }) {
             aria-label="Quick"
           >
             {visible
-              .filter((n) => ['/', '/tenders', '/review', '/whatsapp', '/sources', '/add'].includes(n.href))
+              .filter((n) => ['/home', '/tenders', '/review', '/whatsapp', '/sources', '/add'].includes(n.href))
               .slice(0, 5)
               .map((n) => (
                 <Link
@@ -185,7 +185,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
 function Brand({ compact }: { compact?: boolean }) {
   return (
-    <Link href="/" className={cx('flex items-center gap-2.5', compact ? '' : 'px-5 pb-4 pt-5')}>
+    <Link href="/home" className={cx('flex items-center gap-2.5', compact ? '' : 'px-5 pb-4 pt-5')}>
       <BrandMark size={28} />
       <span className="leading-tight">
         <span className="block text-[14px] font-semibold tracking-[-0.01em]">Tender Desk</span>

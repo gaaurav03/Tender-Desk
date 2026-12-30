@@ -34,7 +34,7 @@ const SIGN_IN_ERRORS: Record<string, string> = {
   google_off: 'Google sign-in is not set up on this server.',
 };
 
-const safeNext = (next: string | null) => (next && next.startsWith('/') && !next.startsWith('//') ? next : '/');
+const safeNext = (next: string | null) => (next && next.startsWith('/') && !next.startsWith('//') ? next : '/home');
 
 function LoginInner() {
   const options = useApi<Options>('/auth/options');

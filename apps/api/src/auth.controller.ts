@@ -43,7 +43,7 @@ export class AuthController {
   @Get('auth/google/callback')
   async googleCallback(@Req() req: Request, @Res() res: Response) {
     const back = (error?: string) =>
-      res.redirect(302, `${env().WEB_URL}/${error ? `login?error=${encodeURIComponent(error)}` : ''}`);
+      res.redirect(302, `${env().WEB_URL}/${error ? `login?error=${encodeURIComponent(error)}` : 'home'}`);
     if (!googleEnabled()) return back('google_off');
     let who: GoogleIdentity;
     try {
