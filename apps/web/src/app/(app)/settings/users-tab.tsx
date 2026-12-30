@@ -136,7 +136,7 @@ export function UsersTab() {
         }
       >
         <div className="space-y-3">
-          <Field label="Name" required error={errs.name}>
+          <Field label="Name" required error={errs.name} hint="At least 2 characters">
             <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </Field>
           <Field label="Work email" required error={errs.email}>

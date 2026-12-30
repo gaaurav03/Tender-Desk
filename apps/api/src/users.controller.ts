@@ -18,7 +18,12 @@ const Phone = z
   .trim()
   .regex(/^\+[1-9]\d{7,14}$/, 'Use international format, for example +919812345678');
 const Time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time, for example 21:00');
-const Name = z.string().trim().min(2, 'Enter a name').max(80, 'At most 80 characters');
+const Name = z
+  .string()
+  .trim()
+  .min(1, 'Enter a name')
+  .min(2, 'Use at least 2 characters')
+  .max(80, 'At most 80 characters');
 
 /** Fields both an admin and the person can change. `phone: null` removes the number. */
 const Common = {

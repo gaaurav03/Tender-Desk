@@ -18,6 +18,7 @@ import {
   Select,
   Textarea,
   useToast,
+  FormErrorSummary,
 } from '@/components/ui';
 import { api, ApiError, useApi } from '@/lib/api';
 
@@ -37,6 +38,23 @@ interface Similar {
   title: string;
   tenderNumber: string;
 }
+
+/** The shortest title the server accepts (tenders.controller.ts). */
+const TITLE_MIN = 5;
+
+/** Labels and control ids for the error summary (U-04). */
+const FIELDS: Record<string, { label: string; id: string }> = {
+  title: { label: 'Title', id: 'title' },
+  buyer: { label: 'Buyer', id: 'buyer' },
+  tenderNumber: { label: 'Tender number', id: 'number' },
+  closingAt: { label: 'Closing date', id: 'closing' },
+  valueText: { label: 'Estimated value', id: 'value' },
+  sourceLabel: { label: 'Where you found it', id: 'source' },
+  state: { label: 'State', id: 'state' },
+  portalUrl: { label: 'Portal link', id: 'url' },
+  note: { label: 'Note', id: 'note' },
+  files: { label: 'Documents', id: 'files' },
+};
 
 export default function AddTenderPage() {
   return (
@@ -65,6 +83,7 @@ function AddTenderPageInner() {
   const options = useApi<{ uploads?: { maxMb: number; maxFiles: number } }>('/auth/options');
   const limits = options.data?.uploads ?? { maxMb: 25, maxFiles: 5 };
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [dup, setDup] = useState<{ existingId?: string; title?: string; similar?: Similar[] } | null>(null);
   const [drag, setDrag] = useState(false);
@@ -80,7 +99,9 @@ function AddTenderPageInner() {
 
   const validate = () => {
     const e: Record<string, string> = {};
-    if (form.title.trim().length < 5) e.title = 'Enter the tender title';
+    // U-04: the same rules and words as the server, and each one is said on screen before it is broken.
+    if (!form.title.trim()) e.title = 'Enter the tender title';
+    else if (form.title.trim().length < TITLE_MIN) e.title = `Use at least ${TITLE_MIN} characters`;
     if (form.buyer.trim().length < 2) e.buyer = 'Enter the buyer';
     if (!closing) e.closingAt = 'Enter the closing date';
     else if (!closing.ok) e.closingAt = 'Use day-month-year, for example 21-08-2026 11:00';
@@ -89,6 +110,7 @@ function AddTenderPageInner() {
     if (form.portalUrl && !/^https?:\/\//.test(form.portalUrl))
       e.portalUrl = 'Enter a full address starting with https://';
     setErrors(e);
+    setAttempt((n) => n + 1);
     return !Object.keys(e).length;
   };
 
@@ -111,8 +133,10 @@ function AddTenderPageInner() {
     } catch (e) {
       if (e instanceof ApiError) {
         if (e.code === 'DUPLICATE' || e.code === 'POSSIBLE_DUPLICATE') setDup(e.details as typeof dup);
-        else if (Object.keys(e.fieldErrors).length) setErrors(e.fieldErrors);
-        else toast({ tone: 'bad', title: e.message });
+        else if (Object.keys(e.fieldErrors).length) {
+          setErrors(e.fieldErrors);
+          setAttempt((n) => n + 1);
+        } else toast({ tone: 'bad', title: e.message });
       }
     } finally {
       setBusy(false);
@@ -121,11 +145,19 @@ function AddTenderPageInner() {
 
   const addFiles = (list: FileList | null) => {
     if (!list) return;
-    const next = [...files, ...Array.from(list)].slice(0, limits.maxFiles);
-    const tooBig = next.find((f) => f.size > limits.maxMb * 1024 * 1024);
+    const all = [...files, ...Array.from(list)];
+    const tooBig = all.find((f) => f.size > limits.maxMb * 1024 * 1024);
     if (tooBig) return setErrors((x) => ({ ...x, files: `${tooBig.name} is larger than ${limits.maxMb} MB` }));
-    setFiles(next);
-    setErrors((x) => ({ ...x, files: '' }));
+    // U-04: never drop files without saying so.
+    const left = all.length - limits.maxFiles;
+    setFiles(all.slice(0, limits.maxFiles));
+    setErrors((x) => ({
+      ...x,
+      files:
+        left > 0
+          ? `Attach at most ${limits.maxFiles} files. ${left === 1 ? '1 file was' : `${left} files were`} left out.`
+          : '',
+    }));
   };
 
   return (
@@ -143,6 +175,7 @@ function AddTenderPageInner() {
           }}
           noValidate
         >
+          <FormErrorSummary errors={errors} fields={FIELDS} attempt={attempt} />
           {dup?.existingId && (
             <Notice
               tone="warn"
@@ -184,12 +217,20 @@ function AddTenderPageInner() {
           <Card>
             <CardHeader
               title="Tender details"
-              description="Title, buyer and closing date are required unless the uploaded document provides them."
+              description="Title, buyer, closing date and where you found it are required."
             />
             <div className="grid gap-4 p-5 sm:grid-cols-2">
-              <Field label="Title" required error={errors.title} htmlFor="title" className="sm:col-span-2">
+              <Field
+                label="Title"
+                required
+                error={errors.title}
+                htmlFor="title"
+                hint={`At least ${TITLE_MIN} characters, as the portal or email gives it`}
+                className="sm:col-span-2"
+              >
                 <Input
                   id="title"
+                  maxLength={500}
                   value={form.title}
                   invalid={!!errors.title}
                   onChange={set('title')}
@@ -199,6 +240,7 @@ function AddTenderPageInner() {
               <Field label="Buyer" required error={errors.buyer} htmlFor="buyer">
                 <Input
                   id="buyer"
+                  maxLength={300}
                   value={form.buyer}
                   invalid={!!errors.buyer}
                   onChange={set('buyer')}
@@ -208,6 +250,7 @@ function AddTenderPageInner() {
               <Field label="Tender number" htmlFor="number" hint="Used to check for duplicates">
                 <Input
                   id="number"
+                  maxLength={80}
                   value={form.tenderNumber}
                   onChange={set('tenderNumber')}
                   placeholder="2026_MAHA_123456_1"
@@ -250,13 +293,14 @@ function AddTenderPageInner() {
               >
                 <Input
                   id="value"
+                  maxLength={60}
                   value={form.valueText}
                   invalid={!!errors.valueText}
                   onChange={set('valueText')}
                   placeholder="38 lakh"
                 />
               </Field>
-              <Field label="Where you found it" required htmlFor="source">
+              <Field label="Where you found it" required htmlFor="source" error={errors.sourceLabel}>
                 <Select id="source" value={form.sourceLabel} onChange={set('sourceLabel')}>
                   {SOURCES.map((s) => (
                     <option key={s}>{s}</option>
@@ -264,7 +308,7 @@ function AddTenderPageInner() {
                 </Select>
               </Field>
               <Field label="State" htmlFor="state">
-                <Input id="state" value={form.state} onChange={set('state')} placeholder="Maharashtra" />
+                <Input id="state" maxLength={80} value={form.state} onChange={set('state')} placeholder="Maharashtra" />
               </Field>
               <Field label="Portal link" htmlFor="url" error={errors.portalUrl} className="sm:col-span-2">
                 <Input
@@ -277,7 +321,7 @@ function AddTenderPageInner() {
                 />
               </Field>
               <Field label="Note for the team" htmlFor="note" className="sm:col-span-2">
-                <Textarea id="note" value={form.note} onChange={set('note')} rows={2} />
+                <Textarea id="note" maxLength={2000} value={form.note} onChange={set('note')} rows={2} />
               </Field>
             </div>
           </Card>
@@ -316,6 +360,7 @@ function AddTenderPageInner() {
                 </p>
                 <input
                   ref={fileRef}
+                  id="files"
                   type="file"
                   multiple
                   accept=".pdf,.docx,.xlsx,.zip,.png,.jpg,.jpeg,.txt,.csv"

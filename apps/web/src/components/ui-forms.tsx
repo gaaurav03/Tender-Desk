@@ -1,8 +1,12 @@
 'use client';
 
 import {
+  cloneElement,
   forwardRef,
+  isValidElement,
+  useEffect,
   useId,
+  useRef,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -33,9 +37,30 @@ export function Field({
   htmlFor?: string;
   className?: string;
 }) {
+  const auto = useId();
+  const child = isValidElement<Record<string, unknown>>(children) ? children : null;
+  // U-07: a label always names its control. One of our inputs without an id gets one, so pages need not number
+  // every field by hand.
+  const ownInput =
+    !!child &&
+    (child.type === Input ||
+      child.type === Textarea ||
+      child.type === Select ||
+      ['input', 'select', 'textarea'].includes(child.type as string));
+  const childId = typeof child?.props.id === 'string' ? child.props.id : undefined;
+  const id = htmlFor ?? childId ?? (ownInput ? auto : undefined);
+  // U-04: the message under a field is read out with it, and an error marks the control invalid.
+  const msgId = id && (error || hint) ? `${id}-msg` : undefined;
+  const extra: Record<string, unknown> = {};
+  if (ownInput && !childId && id) extra.id = id;
+  if (child && (ownInput || htmlFor)) {
+    if (msgId) extra['aria-describedby'] = msgId;
+    if (error) extra['aria-invalid'] = true;
+  }
+  const field = child && Object.keys(extra).length ? cloneElement(child, extra) : children;
   return (
     <div className={cx('space-y-1.5', className)}>
-      <label htmlFor={htmlFor} className="block text-[13px] font-medium text-ink-2">
+      <label htmlFor={id} className="block text-[13px] font-medium text-ink-2">
         {label}
         {required && (
           <span className="ml-0.5 text-bad" aria-hidden="true">
@@ -43,14 +68,16 @@ export function Field({
           </span>
         )}
       </label>
-      {children}
+      {field}
       {error ? (
-        <p className="flex items-center gap-1 text-[12.5px] text-bad" role="alert">
-          <Icon name="alert" size={13} />
+        <p id={msgId} className="flex items-start gap-1 text-[12.5px] text-bad">
+          <Icon name="alert" size={13} className="mt-[2px] shrink-0" />
           {error}
         </p>
       ) : hint ? (
-        <p className="text-[12.5px] text-muted">{hint}</p>
+        <p id={msgId} className="text-[12.5px] text-muted">
+          {hint}
+        </p>
       ) : null}
     </div>
   );
@@ -198,6 +225,71 @@ export function Tabs<T extends string>({
           {value === t.value && <span className="absolute inset-x-1.5 bottom-0 h-0.5 rounded-full bg-ink" />}
         </button>
       ))}
+    </div>
+  );
+}
+
+/**
+ * U-04: the errors of a form, listed at the top when a save is refused. It takes the focus so the problem cannot be
+ * missed on a long form or a phone, and each line jumps to its field. `attempt` counts save attempts: the summary
+ * moves the focus once per attempt, not on every keystroke.
+ */
+export function FormErrorSummary({
+  errors,
+  fields,
+  attempt,
+}: {
+  errors: Record<string, string | undefined>;
+  /** Field key → its label and the id of its control. Errors for other keys are listed without a link. */
+  fields: Record<string, { label: string; id?: string }>;
+  attempt: number;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const list = Object.entries(errors).filter((e): e is [string, string] => !!e[1]);
+  const shown = attempt > 0 && list.length > 0;
+  useEffect(() => {
+    if (shown) ref.current?.focus();
+    // Only a new attempt moves the focus.
+  }, [attempt]);
+  if (!shown) return null;
+  return (
+    <div
+      ref={ref}
+      tabIndex={-1}
+      role="alert"
+      aria-labelledby="form-errors-title"
+      className="rounded-lg border border-[#f3cbc6] bg-bad-soft px-4 py-3 text-[13px] text-bad outline-none focus-visible:ring-3 focus-visible:ring-bad/20"
+    >
+      <p id="form-errors-title" className="flex items-center gap-2 font-semibold">
+        <Icon name="alert" size={15} />
+        {list.length === 1 ? 'Fix this before saving' : `Fix these ${list.length} things before saving`}
+      </p>
+      <ul className="mt-1.5 list-disc space-y-0.5 pl-6">
+        {list.map(([key, message]) => {
+          const f = fields[key];
+          const text = f ? `${f.label}: ${message}` : message;
+          return (
+            <li key={key}>
+              {f?.id ? (
+                <a
+                  href={`#${f.id}`}
+                  className="underline underline-offset-2"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    const el = document.getElementById(f.id!);
+                    el?.focus();
+                    el?.scrollIntoView({ block: 'center' });
+                  }}
+                >
+                  {text}
+                </a>
+              ) : (
+                text
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

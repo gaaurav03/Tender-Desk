@@ -90,7 +90,7 @@ export function PersonEditDialog({
       }
     >
       <div className="space-y-4">
-        <Field label="Name" required error={errs.name}>
+        <Field label="Name" required error={errs.name} hint="At least 2 characters">
           <Input value={form.name} invalid={!!errs.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </Field>
         <Field
