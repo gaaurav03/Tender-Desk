@@ -117,10 +117,13 @@ export class CloudApiWhatsApp implements WhatsAppProvider {
 }
 
 export interface EmailProvider {
+  /** outbox: stored and shown in the dashboard only. smtp: handed to a mail server, which accepts it. */
+  readonly mode: 'outbox' | 'smtp';
   send(m: { to: string; subject: string; text: string }): Promise<{ providerId: string }>;
 }
 /** Development outbox: email rows are stored and shown in the dashboard; no SMTP. */
 export class OutboxEmail implements EmailProvider {
+  readonly mode = 'outbox' as const;
   async send() {
     return { providerId: `email.OUTBOX.${randomUUID()}` };
   }
@@ -382,3 +385,5 @@ export const TEMPLATES = [
   'assignment',
   'source_failure',
 ] as const;
+
+export * from './smtp';

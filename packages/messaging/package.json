@@ -5,7 +5,8 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "dependencies": {
+    "@tf/config": "*",
     "@tf/domain": "*",
-    "@tf/config": "*"
+    "nodemailer": "^11.4.1"
   }
 }
