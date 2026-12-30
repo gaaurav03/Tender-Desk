@@ -246,6 +246,7 @@ npm run e2e               # browser tests at 1440 px and 375 px (a separate _e2e
 npm run journey           # 61 checks through the running API, from adding a tender to Won
 npm run eval              # matching and field accuracy on the labelled sample set (no database, no AI)
 npm run drill -- <name>   # the §13 failure drills against the fake portal
+npm run trial:report      # yesterday's trial report to var/trial/<day>.md (or: -- YYYY-MM-DD)
 npm run typecheck
 ```
 
@@ -308,9 +309,9 @@ sample documents share one layout, so field accuracy here is not what real GeM d
 - **Live portals.** The connectors read the fake portals. Pointing them at the real sites waits on the Phase 0 terms and robots.txt review, and their page parsing will need adjusting to the real pages.
 - **Real WhatsApp delivery** waits on Meta business verification and approved templates. The Cloud API adapter is written but switched off.
 - **Microsoft sign-in.** Google sign-in is built; Microsoft Entra would be a second OpenID Connect provider in the same shape.
-- **Virus scanning** of uploaded files, and **expiring file links** served from S3-compatible storage. Files are kept under `var/` locally, or in PostgreSQL on the hosted demo (`FILE_STORE=db`).
+- **Expiring file links** straight from S3-compatible storage: files are passed through the API. S3 storage and ClamAV scanning are written and off on the demo; files are kept under `var/` locally, or in PostgreSQL on the hosted demo (`FILE_STORE=db`).
 - **The Unknown branch of EC-08** (a tender's own page also fails to load) has no drill, because the fake portal always answers.
-- **Phase 3 portals** (Karnataka, other state systems, railways and public companies) and the alert mailbox and licensed data feed from §4.
-- **The 14-day trial and the labelled sets** (300 tenders, 100 PDFs) need real data and people. The tooling for them exists: feedback, the weekly recall sample and the targets report.
+- **Phase 3 portals** (Karnataka, other state systems, railways and public companies). The alert mailbox and licensed feed from §4 are written and off until set up (see "Switching on outside services").
+- **The 14-day trial and the labelled sets** (300 tenders, 100 PDFs) need real data and people. The plan is in [docs/plan/trial-run.md](docs/plan/trial-run.md), and the tooling for it exists: `npm run trial:report` (one page a day), feedback, the weekly recall sample and the targets report.
 
 > Check the official portal before acting. Dates and conditions can change.
