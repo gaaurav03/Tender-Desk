@@ -6,13 +6,19 @@ An internal tool for a software company that bids on government work. It watches
 
 Built from the *Software Tender Finder PRD* (24 Dec 2026). Section numbers like §7 refer to that document.
 
-| Home | Tender page |
+| Landing page | Home |
 |---|---|
-| ![Home: counters, what needs action, source health](docs/screenshots/home.png) | ![Tender page: score parts, eligibility with evidence, decision panel](docs/screenshots/tender.png) |
+| ![Landing page: what the tool does, an example alert, how it works](docs/screenshots/landing.png) | ![Home: counters, what needs action, source health](docs/screenshots/home.png) |
+| **Tender page** | **Sources** |
+| ![Tender page: score parts, eligibility with evidence, decision panel](docs/screenshots/tender.png) | ![Sources: health, policy review and runs for each portal](docs/screenshots/sources.png) |
 | **WhatsApp simulator** | **On a phone (375 px)** |
 | ![WhatsApp alert with Interested, Skip and Not relevant](docs/screenshots/whatsapp.png) | <img src="docs/screenshots/mobile-tender.png" alt="Tender page at 375 px" width="300"> |
 
-More screens: [tenders list](docs/screenshots/tenders.png), [review queue](docs/screenshots/review.png), [sources](docs/screenshots/sources.png), [reports](docs/screenshots/reports.png), [home on a phone](docs/screenshots/mobile-home.png).
+More screens: [sign-in](docs/screenshots/login.png), [tenders list](docs/screenshots/tenders.png), [review queue](docs/screenshots/review.png), [reports](docs/screenshots/reports.png), [add a tender](docs/screenshots/add.png), [settings](docs/screenshots/settings.png), [profile](docs/screenshots/profile.png), [not found](docs/screenshots/not-found.png).
+
+On a phone: [landing](docs/screenshots/mobile-landing.png), [home](docs/screenshots/mobile-home.png), [tenders](docs/screenshots/mobile-tenders.png), [review queue](docs/screenshots/mobile-review.png), [sources](docs/screenshots/mobile-sources.png), [WhatsApp](docs/screenshots/mobile-whatsapp.png), [sign-in](docs/screenshots/mobile-login.png).
+
+Retake them with `SHOTS=1 npm run e2e -- e2e/screenshots.spec.ts`.
 
 ---
 

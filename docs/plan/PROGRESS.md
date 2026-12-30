@@ -4,6 +4,30 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 30 Dec 2026: Phone layout and screenshots (phase 7d, U-02, U-07)
+
+Branch `phase-7/layout`.
+
+**Done:** every screen photographed at 1440 and 375 px (`e2e/screenshots.spec.ts`) and looked at by eye. Fixed what
+the 375 px pictures showed:
+- Review queue: the detail sits below the list on a phone, so picking an item now scrolls to it. Confidence reads
+  "62% sure" instead of "0.62".
+- WhatsApp: people are a sideways strip on a phone, so the chat starts on the first screen, and the chat is sized to
+  the screen instead of a fixed 560 px.
+- Sources: each run is a short block on a phone instead of a ten-column table scrolled sideways; "No runs yet" is one
+  line instead of a large empty box. The runs list moved to `sources/runs.tsx`.
+- Sign-in: role descriptions wrap instead of being cut off.
+- Screenshot runs start the worker, so the pictures show a running app, and each picture is one screen (a full-page
+  picture drew the fixed bottom bar in the middle). The README shows the landing page and links every screen.
+
+**Checked:** `e2e/layout.spec.ts` at 375 px (picking a review item brings its detail into view; runs read as blocks
+with no visible table; the chat is on the first screen; nothing scrolls sideways) and at 1440 px (the runs table
+stays). Full browser suite 62 passed at both sizes; lint, format, typecheck and unit tests clean.
+
+**Next:** phase 8, the hand-over (T-06).
+
+---
+
 ## 30 Dec 2026: Landing page (phase 7c, U-01)
 
 Branch `phase-7/landing`.

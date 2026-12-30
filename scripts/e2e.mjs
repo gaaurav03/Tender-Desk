@@ -8,6 +8,7 @@
 //
 // The database is reset each run and must be named *_e2e, so the demo and test databases are never touched. The
 // worker is not started: the tests call the API the way the dashboard does, and nothing runs behind their back.
+// Screenshot runs (SHOTS=1) are the exception: they start it, so the pictures show the app as it runs.
 // Needs the ports of `npm run dev` (3000, 4100, 4300) free.
 import { execFileSync, spawn } from 'node:child_process';
 import { createWriteStream, mkdirSync, rmSync } from 'node:fs';
@@ -112,6 +113,7 @@ try {
   await waitFor('http://localhost:3000/login', 'dashboard');
   console.log('[e2e] Importing the demo data');
   execFileSync(process.execPath, ['packages/core/dist/seed.js'], { env, stdio: 'inherit' });
+  if (process.env.SHOTS) start('worker', ['apps/worker/dist/main.js']);
   // Sessions saved by the last run belong to a database that was just reset.
   rmSync('var/e2e-auth', { recursive: true, force: true });
   console.log('[e2e] Running the browser tests');

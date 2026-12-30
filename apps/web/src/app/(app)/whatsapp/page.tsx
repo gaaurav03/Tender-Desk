@@ -198,20 +198,21 @@ function WhatsAppPageInner() {
       )}
 
       <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,420px)_minmax(0,1fr)]">
-        <Card>
+        <Card className="min-w-0">
           <CardHeader title="People" />
-          <ul className="divide-y divide-line">
+          {/* A sideways strip on a phone, so the chat is not pushed a screen down; a list from lg up. */}
+          <ul className="scrollbar-thin flex divide-x divide-line overflow-x-auto lg:block lg:divide-x-0 lg:divide-y">
             {!threads.data && (
               <li className="p-4">
                 <Skeleton />
               </li>
             )}
             {threads.data?.users.map((u) => (
-              <li key={u.id}>
+              <li key={u.id} className="shrink-0 lg:shrink">
                 <button
                   onClick={() => setUserId(u.id)}
                   className={cx(
-                    'flex w-full items-center gap-3 px-4 py-3 text-left',
+                    'flex w-full items-center gap-3 px-4 py-3 text-left max-lg:pr-5',
                     u.id === userId ? 'bg-sunken' : 'hover:bg-[#fbfbf9]',
                   )}
                 >
@@ -221,7 +222,7 @@ function WhatsAppPageInner() {
                       {u.name}
                       {u.id === me?.user.id && <span className="text-[11px] font-normal text-muted">(you)</span>}
                     </span>
-                    <span className="block truncate font-mono text-[11.5px] text-muted">{u.phone}</span>
+                    <span className="block truncate font-mono text-[11.5px] text-muted max-lg:hidden">{u.phone}</span>
                   </span>
                   {!u.active ? (
                     <Badge>Inactive</Badge>
@@ -253,7 +254,7 @@ function WhatsAppPageInner() {
             </div>
             <div
               ref={scroller}
-              className="scrollbar-thin h-[560px] space-y-2 overflow-y-auto bg-[#efeae2] px-3 py-4"
+              className="scrollbar-thin h-[60vh] min-h-[340px] space-y-2 lg:h-[560px] overflow-y-auto bg-[#efeae2] px-3 py-4"
               style={{ backgroundImage: 'radial-gradient(#e2dbd0 1px, transparent 1px)', backgroundSize: '18px 18px' }}
             >
               {msgs.loading && (

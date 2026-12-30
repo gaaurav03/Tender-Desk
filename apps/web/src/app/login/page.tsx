@@ -189,7 +189,7 @@ function DevPicker({ busy, onPick }: { busy: string | null; onPick: (email: stri
               <span className="text-[14px] font-medium">{u.name}</span>
               <Badge tone={u.role === 'admin' ? 'ink' : u.role === 'reviewer' ? 'brand' : 'neutral'}>{u.role}</Badge>
             </span>
-            <span className="block truncate text-[12px] text-muted">{ROLE_COPY[u.role]}</span>
+            <span className="mt-0.5 block text-[12px] leading-snug text-muted">{ROLE_COPY[u.role]}</span>
           </span>
           {busy === u.email ? (
             <Spinner />
