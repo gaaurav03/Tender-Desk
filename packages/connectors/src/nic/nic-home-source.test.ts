@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { NicHomeSource } from './nic-home-source';
-import { NprocureSource } from '../nprocure/nprocure-source';
 import { isPossibleGap } from '../feed-gap';
 import { PoliteClient, type RawPage } from '../http';
 
@@ -18,8 +17,6 @@ const raw = (body: string | Buffer, status = 200): RawPage => ({
 const file = (f: string) => raw(readFileSync(join(FIX, f)));
 const http = new PoliteClient({ userAgent: 't', approvedHosts: ['localhost'], allowPrivateHosts: true });
 const nic = new NicHomeSource('mahatenders', 'http://localhost:4100/nic/mahatenders', 'Maharashtra', http);
-const guj = new NprocureSource('nprocure', 'http://localhost:4100/nprocure', http);
-const req = { checkType: 'fast' as const, page: 1 };
 
 describe('NIC home page feed (saved pages)', () => {
   it('reads the latest tenders from the public home page, one page and no search', () => {
@@ -99,29 +96,5 @@ describe('possible gap between two feed checks (PRD §4)', () => {
     expect(isPossibleGap(null, ['d'])).toBe(false); // first check: nothing to compare with
     expect(isPossibleGap([], ['d'])).toBe(false);
     expect(isPossibleGap(['a'], [])).toBe(false); // zero rows is a run failure, handled elsewhere
-  });
-});
-
-describe('Gujarat nProcure list (saved pages)', () => {
-  it('reads 150 rows a page, the portal total and the next page', () => {
-    const r = guj.parsePage(file('nprocure/list-page1.html'), req);
-    expect(guj.checkHealth(file('nprocure/list-page1.html'))).toEqual({ ok: true });
-    expect(r.tenders).toHaveLength(150);
-    expect(r.rejectedRows).toHaveLength(0);
-    expect(r.portalTotal).toBeGreaterThan(150);
-    expect(r.nextPage).toMatchObject({ page: 2 });
-    expect(guj.parsePage(file('nprocure/list-page2.html'), { ...req, page: 2 }).nextPage).toBeNull();
-  });
-
-  it('keeps the listed value as paise, and "-" as unknown rather than zero', () => {
-    const all = [
-      ...guj.parsePage(file('nprocure/list-page1.html'), req).tenders,
-      ...guj.parsePage(file('nprocure/list-page2.html'), { ...req, page: 2 }).tenders,
-    ];
-    const ifms = all.find((t) => t.tenderNumber === '521407')!;
-    expect(ifms.listedValue).toEqual({ paise: 24_000_000_00, text: '2,40,00,000.00' });
-    expect(ifms).toMatchObject({ buyer: 'Gujarat Urban Development Mission', state: 'Gujarat' });
-    const unstated = all.filter((t) => t.listedValue === null);
-    expect(unstated.length).toBeGreaterThan(0);
   });
 });

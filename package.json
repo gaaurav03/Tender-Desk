@@ -13,7 +13,7 @@
   "scripts": {
     "build": "tsc -b packages/config packages/domain packages/db packages/connectors packages/documents packages/messaging packages/core apps/api apps/worker apps/fake-gem",
     "build:watch": "npm run build -- --watch",
-    "typecheck": "npm run build && npm run typecheck -w apps/web",
+    "typecheck": "npm run build && npm run typecheck -w apps/web && tsc -p e2e",
     "test": "node scripts/vitest.mjs run",
     "test:watch": "node scripts/vitest.mjs",
     "test:integration": "node scripts/vitest.mjs run -c vitest.integration.config.mts",
@@ -35,12 +35,14 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "prepare": "husky"
+    "prepare": "husky",
+    "e2e": "node scripts/e2e.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@types/cookie-parser": "^1.4.8",
     "@types/express": "^5.0.0",
     "@types/node": "^22.10.0",
@@ -48,6 +50,7 @@
     "@types/supertest": "^7.2.1",
     "autocannon": "^9.0.0",
     "concurrently": "^9.1.0",
+    "cron-parser": "^5.12.1",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "globals": "^17.15.1",

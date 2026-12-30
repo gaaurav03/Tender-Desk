@@ -4,6 +4,39 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 30 Dec 2026: Tests for the API, worker, messaging, nProcure and the browser (phase 5b, T-02)
+
+Branch `phase-5/more-tests`.
+
+**Done:**
+- **API sweep** (`api-contract.itest.ts`): every route, read from the controllers, gets a junk body, an
+  injection-shaped ID and a junk query. Each must answer with a 4xx (or a 503 that says what is down) carrying a code,
+  a message for people and the request ID. It found five 500s, now fixed: the sample-portal control when the portal is
+  down, a page number that is not a number, retrying a job that does not exist, a non-numeric recall-sample ID, and a
+  plain-text 403 from the WhatsApp verify. The main flow runs end to end: add, search, open, start review, comment,
+  assign, with the audit entries checked.
+- **Worker:** the schedules and slot loop moved to `jobs.ts` so they can be tested. Tests check that every queue has a
+  handler, the PRD §7 digest times in IST, and that a slot takes the highest-priority queue with work. Four queue names
+  nothing sent to were removed.
+- **Messaging:** WhatsApp Cloud API message shapes, timeouts and provider errors, webhook signatures, and alert text.
+- **nProcure:** its tests moved out of the NIC file into their own, with more cases.
+- **Browser** (`e2e/`, Playwright, `npm run e2e`, a CI job): every page as a guest and as an admin, at 1440 px
+  and 375 px, with no sideways scrolling and no console or server errors; access for a guest and a member; signing
+  out; a reviewer starting a review and commenting; an admin adding a tender.
+
+**Found by the browser tests:**
+- On a phone, the home page cut off the tender value when the buyer name was long. It is fixed: only the buyer name
+  is shortened now.
+- The sign-in rate limit (10 a minute) stopped the tests themselves. The limit stays; each person signs in once per
+  screen size and the session is reused.
+- The test runner reported success when tests failed: its exit timer was `unref`'d, so Node ended with 0 first.
+
+**Checked:** 44 browser tests pass at both sizes; unit 222; integration; lint, format and typecheck clean.
+
+**Next:** phase 5c, the labelled evaluation set (T-03).
+
+---
+
 ## 29 Dec 2026: The demo used up Render's free traffic (D-027)
 
 Branch `phase-8/quiet-worker`, ahead of phase 5b because the allowance resets on 1 Jan.

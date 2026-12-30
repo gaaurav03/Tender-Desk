@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type TestAgent from 'supertest/lib/agent';
@@ -66,4 +68,47 @@ export function setEnv(vars: Record<string, string | undefined>) {
   }
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   (require('@tf/config') as typeof import('@tf/config')).resetEnv();
+}
+
+/**
+ * Who may call each route, read from the decorators of the compiled controllers. A new route fails this test
+ * until someone decides its access and adds it here, so nothing becomes public or guest-readable by accident.
+ */
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const http = require('../dist/http.js') as typeof import('./http');
+// Every compiled controller file, found rather than listed, so a new controller file is covered without an edit.
+const CONTROLLER_FILES = readdirSync(join(__dirname, '..', 'dist')).filter((f) => f.endsWith('.controller.js'));
+const CONTROLLERS = CONTROLLER_FILES.flatMap((f) =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  Object.values(require(`../dist/${f}`) as Record<string, unknown>).filter(
+    (v): v is new () => object => typeof v === 'function',
+  ),
+);
+const METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'];
+
+export interface Route {
+  route: string;
+  access: string;
+}
+export function routeTable(): Route[] {
+  const out: Route[] = [];
+  for (const C of CONTROLLERS) {
+    const prefix = String(Reflect.getMetadata('path', C) ?? '/').replace(/^\/?/, '/');
+    for (const name of Object.getOwnPropertyNames(C.prototype)) {
+      const fn = (C.prototype as Record<string, unknown>)[name];
+      if (name === 'constructor' || typeof fn !== 'function') continue;
+      const path = Reflect.getMetadata('path', fn) as string | undefined;
+      if (path === undefined) continue;
+      const method = METHODS[Reflect.getMetadata('method', fn) as number] ?? '?';
+      const meta = (key: string) => Reflect.getMetadata(key, fn) ?? Reflect.getMetadata(key, C);
+      const full = `${prefix}/${path}`.replace(/\/+/g, '/').replace(/(.)\/$/, '$1');
+      const access = meta(http.ACCESS_KEYS.public)
+        ? 'public'
+        : [meta(http.ACCESS_KEYS.guest) ? `guest:${meta(http.ACCESS_KEYS.guest)}` : null, meta(http.ACCESS_KEYS.roles)]
+            .filter(Boolean)
+            .join(' ') || 'member';
+      out.push({ route: `${method} ${full}`, access });
+    }
+  }
+  return out.sort((a, b) => a.route.localeCompare(b.route));
 }

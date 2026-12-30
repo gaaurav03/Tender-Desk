@@ -217,16 +217,25 @@ A tender row and its next job are written in **one transaction**, because pg-bos
 
 ## Tests
 
-Four layers, each runnable on its own:
+Five layers, each runnable on its own:
 
 ```bash
-npm test                  # 96 unit tests: domain, documents, the three connectors on saved pages
-npm run test:integration  # 11 tests on a real PostgreSQL and job queue (a separate _test database)
+npm test                  # unit tests: domain, documents, connectors on saved pages, messaging, worker schedules
+npm run test:integration  # real PostgreSQL and job queue (a separate _test database): pipeline, every API route
+npm run e2e               # browser tests at 1440 px and 375 px (a separate _e2e database; see below)
 npm run journey           # 61 checks through the running API, from adding a tender to Won
 npm run drill -- <name>   # the §13 failure drills against the fake portal
 npm run typecheck
 ```
 
+- **Browser** (`e2e/`, Playwright): every page as a guest and as an admin, at desktop size and at 375 px, with no
+  sideways scrolling and no console or server errors; what a guest and a member cannot see; signing out; a reviewer
+  starting a review and commenting; an admin adding a tender. `npm run e2e` needs ports 3000, 4100 and 4300 free and
+  PostgreSQL on 5433; it builds the dashboard, starts the sample portal and API on a fresh `tender_finder_e2e`
+  database, imports the demo data and stops everything afterwards. `E2E_BUILD=0` reuses the last build. On Windows it
+  uses the installed Edge; CI installs Chromium. Server logs go to `var/e2e-*.log`.
+- **API sweep** (`apps/api/src/api-contract.itest.ts`): every route called with a junk body, an injection-shaped
+  ID and a junk query answers with a 4xx and a readable message, never a 500.
 - **Integration** (`packages/core/src/repeat-safety.itest.ts`) is the PRD's "repeat safety": every pipeline step run twice stores one document and sends one alert per person. It also covers:
   - the database refusing a second message with the same send key;
   - a double send calling the provider once;

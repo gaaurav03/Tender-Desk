@@ -226,6 +226,12 @@ export class AdminController {
 
   @Post('jobs/:name/:id/retry')
   async retry(@Param('name') name: string, @Param('id', ParseUUIDPipe) id: string) {
+    // Only a failed job of one of our queues: pg-boss throws for a queue it does not know.
+    const failed = await q(db(), `select 1 from ${QUEUE_SCHEMA}.job where name = $1 and id = $2 and state = 'failed'`, [
+      name,
+      id,
+    ]);
+    if (!failed.length) throw new DomainError('NOT_FOUND', 'No failed job with that ID', 404);
     await (await boss()).retry(name, id);
     return { ok: true };
   }
