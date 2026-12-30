@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestj
 import { z } from 'zod';
 import { resolveReviewItem } from '@tf/core';
 import { db, one, q } from '@tf/db';
-import { WORK_TYPES } from '@tf/domain';
+import { ENDED_PORTAL_STATUSES, WORK_TYPES } from '@tf/domain';
 import { AllowGuest, CurrentUser, MinRole, parse, type SessionUser } from './http';
 import { decodeCursor, PageQuery, toPage } from './paging';
 
@@ -25,7 +25,7 @@ export class ReviewQueueController {
       db(),
       `with page as (
        select r.id, r.kind, r.detail, r.created_at, t.id as tender_id, t.title, t.buyer, t.tender_number, t.closing_at,
-         t.closing_time_stated, t.work_type,
+         t.closing_time_stated, t.portal_status, t.work_type,
               t.work_type_confidence, t.value_paise, t.flags ->> 'listedTitle' as listed_title,
               (select f.display from facts f where f.tender_id = t.id and f.field = 'scope_summary'
                 and f.superseded_by is null) as scope,
@@ -33,8 +33,11 @@ export class ReviewQueueController {
                 a.reasons) from assessments a where a.id = t.latest_assessment_id) as assessment,
               (select json_build_object('id', o.id, 'title', o.title, 'tenderNumber', o.tender_number, 'buyer', o.buyer)
                 from tenders o where o.id::text = r.detail ->> 'otherId') as other,
-              case when t.closing_at is not null and t.closing_at < coalesce($1::timestamptz, now()) + interval '3 days'
-                   then 0 else 1 end as urgency,
+              -- U-05: closing within 3 days first; a tender that has ended last, as no bid can follow.
+              case when t.portal_status = any($6::text[])
+                     or t.closing_at <= coalesce($1::timestamptz, now()) then 2
+                   when t.closing_at < coalesce($1::timestamptz, now()) + interval '3 days' then 0
+                   else 1 end as urgency,
               r.created_at::text as created_text, coalesce($1::timestamptz, now())::text as as_of
          from review_items r join tenders t on t.id = r.tender_id
         where r.state = 'open')
@@ -42,7 +45,7 @@ export class ReviewQueueController {
         where $2::int is null or (urgency, created_at, id) > ($2::int, $3::timestamptz, $4::uuid)
         order by urgency, created_at, id
         limit $5`,
-      [asOf, urgency, createdAt, after, pg.limit + 1],
+      [asOf, urgency, createdAt, after, pg.limit + 1, ENDED_PORTAL_STATUSES],
     );
     const { items, nextCursor } = toPage(rows, pg.limit, (r) => [r.as_of, String(r.urgency), r.created_text, r.id]);
     const total = pg.cursor
