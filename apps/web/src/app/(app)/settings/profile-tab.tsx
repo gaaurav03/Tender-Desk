@@ -11,9 +11,9 @@ import {
   Field,
   Input,
   LoadingRows,
-  Notice,
   Textarea,
   useAction,
+  FormErrorSummary,
 } from '@/components/ui';
 import { api, ApiError, useApi } from '@/lib/api';
 
@@ -45,6 +45,7 @@ export function ProfileTab() {
   const [draft, setDraft] = useState<CompanyProfileData | null>(null);
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [attempt, setAttempt] = useState(0);
   const { busy, run } = useAction();
   useEffect(() => {
     if (p.data) setDraft(structuredClone(p.data.data));
@@ -67,6 +68,12 @@ export function ProfileTab() {
     Object.entries(errors).find(([k]) => k === `data.${prefix}` || k.startsWith(`data.${prefix}.`))?.[1];
 
   const save = async () => {
+    // U-04: the rule is on screen (the hint under "What changed"); breaking it says so instead of a dead button.
+    if (note.trim().length < NOTE_MIN) {
+      setErrors({ note: `Describe the change in at least ${NOTE_MIN} characters` });
+      setAttempt((n) => n + 1);
+      return;
+    }
     try {
       await run(
         'save',
@@ -81,7 +88,10 @@ export function ProfileTab() {
       setErrors({});
       void p.reload();
     } catch (e) {
-      if (e instanceof ApiError) setErrors(e.fieldErrors);
+      if (e instanceof ApiError) {
+        setErrors(Object.keys(e.fieldErrors).length ? e.fieldErrors : { _: e.message });
+        setAttempt((n) => n + 1);
+      }
     }
   };
 
@@ -109,7 +119,7 @@ export function ProfileTab() {
           />
           <div className="grid gap-4 p-5 sm:grid-cols-2">
             <Field label="Company name" error={fieldError('name')}>
-              <Input value={draft.name} onChange={(e) => up({ name: e.target.value })} />
+              <Input id="profile-name" value={draft.name} onChange={(e) => up({ name: e.target.value })} />
             </Field>
             <Field label="Incorporated on" hint="Used for years of experience" error={fieldError('incorporatedOn')}>
               <Input
@@ -304,26 +314,23 @@ export function ProfileTab() {
             description="Editing creates a new version. Open tenders are re-scored."
           />
           <div className="space-y-3 p-4">
-            {Object.keys(errors).length > 0 && (
-              <Notice tone="bad" icon="alert">
-                Some fields need attention.
-              </Notice>
-            )}
-            <Field label="What changed" required error={errors.note}>
+            <FormErrorSummary errors={errors} fields={summaryFields(errors)} attempt={attempt} />
+            <Field
+              label="What changed"
+              required
+              error={errors.note}
+              hint={`At least ${NOTE_MIN} characters, kept with the version`}
+            >
               <Textarea
+                id="profile-note"
+                maxLength={300}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 rows={2}
                 placeholder="e.g. FY 2025-26 audited turnover added"
               />
             </Field>
-            <Button
-              variant="primary"
-              className="w-full"
-              disabled={!dirty || note.trim().length < 3}
-              loading={busy === 'save'}
-              onClick={save}
-            >
+            <Button variant="primary" className="w-full" disabled={!dirty} loading={busy === 'save'} onClick={save}>
               Save as version {p.data.version + 1}
             </Button>
             {dirty && (
@@ -396,4 +403,34 @@ function MoneyField({
       />
     </Field>
   );
+}
+
+/** The shortest change note the server accepts (admin.controller.ts). */
+const NOTE_MIN = 3;
+
+/** Server error keys ("data.registrations.0.number") → a label a person recognises, for the error summary. */
+const SECTION_LABEL: [string, string, string?][] = [
+  ['data.name', 'Company name', 'profile-name'],
+  ['data.incorporatedOn', 'Incorporated on'],
+  ['data.mainSkills', 'Main skills'],
+  ['data.relatedSkills', 'Related skills'],
+  ['data.preferredValue', 'Preferred value range'],
+  ['data.preferredStates', 'Preferred states'],
+  ['data.onsiteStates', 'On-site states'],
+  ['data.turnoverByFy', 'Turnover by financial year'],
+  ['data.registrations', 'Registrations and certificates'],
+  ['data.standingDocuments', 'Standing documents'],
+  ['data.projects', 'Completed projects'],
+  ['note', 'What changed', 'profile-note'],
+];
+
+function summaryFields(errors: Record<string, string>): Record<string, { label: string; id?: string }> {
+  const out: Record<string, { label: string; id?: string }> = {};
+  for (const key of Object.keys(errors)) {
+    const hit = SECTION_LABEL.find(([prefix]) => key === prefix || key.startsWith(`${prefix}.`));
+    if (!hit) continue;
+    const row = /\.(\d+)(\.|$)/.exec(key.slice(hit[0].length));
+    out[key] = { label: row ? `${hit[1]}, row ${Number(row[1]) + 1}` : hit[1], id: hit[2] };
+  }
+  return out;
 }

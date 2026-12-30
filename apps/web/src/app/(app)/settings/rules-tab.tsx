@@ -118,6 +118,14 @@ export function RulesTab() {
     setDraft((d) => ({ ...d!, thresholds: { ...d!.thresholds, [key]: v } }));
   const maxTotal = Object.values(draft.points).reduce((a, g) => a + Math.max(...Object.values(g)), 0);
 
+  const saveBlocker = !dirty
+    ? 'No changes to save.'
+    : !preview
+      ? 'Preview the effect on the last 200 tenders before saving.'
+      : note.trim().length < 3
+        ? 'Describe the change in at least 3 characters to save.'
+        : null;
+
   const runPreview = async () => {
     setErr(null);
     try {
@@ -284,19 +292,25 @@ export function RulesTab() {
                 )}
               </div>
             )}
-            <Field label="What changed" required>
-              <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+            <Field label="What changed" required hint="At least 3 characters, kept with the version">
+              <Textarea value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} rows={2} />
             </Field>
             <Button
               variant="primary"
               className="w-full"
-              disabled={!dirty || !preview || note.trim().length < 3}
-              title={!preview ? 'Preview the effect first' : undefined}
+              disabled={!!saveBlocker}
+              aria-describedby={saveBlocker && dirty ? 'rules-save-why' : undefined}
               loading={busy === 'save'}
               onClick={save}
             >
               Save as version {r.data.rules.version + 1}
             </Button>
+            {/* U-04: a disabled button says why, in words on the screen rather than a tooltip. */}
+            {saveBlocker && dirty && (
+              <p id="rules-save-why" className="text-[12.5px] text-muted">
+                {saveBlocker}
+              </p>
+            )}
             {dirty && (
               <Button variant="ghost" className="w-full" onClick={() => setDraft(structuredClone(r.data!.rules))}>
                 Discard

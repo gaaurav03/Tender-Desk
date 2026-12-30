@@ -13,6 +13,7 @@ import {
   ScoreRing,
   TeamStatusBadge,
   TimeLeft,
+  isEnded,
 } from '@/components/tender-bits';
 import { Badge, Card, CardHeader, cx, ErrorState, Notice, Tabs } from '@/components/ui';
 import { useApi } from '@/lib/api';
@@ -93,7 +94,7 @@ export default function TenderPage({ params }: { params: Promise<{ id: string }>
           <span className="font-mono text-[12.5px] text-muted">{t.tender_number}</span>
           <TeamStatusBadge status={t.team_status} />
           <PortalStatusBadge status={t.portal_status} />
-          <AlertBadge level={t.alert_level} />
+          <AlertBadge level={t.alert_level} ended={isEnded(t)} />
           {t.is_reverse_auction && <Badge tone="neutral">Price round for earlier bidders</Badge>}
           {t.is_limited && <Badge tone="warn">Limited tender, invited sellers</Badge>}
           {reading && (
@@ -119,7 +120,7 @@ export default function TenderPage({ params }: { params: Promise<{ id: string }>
       <Card className="mb-5">
         <div className="grid grid-cols-2 divide-line sm:grid-cols-3 lg:grid-cols-[auto_repeat(4,minmax(0,1fr))] lg:divide-x [&>*]:border-line max-lg:[&>*]:border-b">
           <div className="col-span-2 flex items-center gap-3.5 p-4 sm:col-span-3 lg:col-span-1 lg:pr-6">
-            <ScoreRing score={t.score} level={t.alert_level} size={56} />
+            <ScoreRing score={t.score} level={t.alert_level} size={56} ended={isEnded(t)} />
             <div>
               <div className="text-[12px] font-medium text-muted">Match score</div>
               <div className="text-[13.5px] font-medium">
@@ -133,7 +134,7 @@ export default function TenderPage({ params }: { params: Promise<{ id: string }>
           <KeyFact label="Closes">
             {t.closing_at ? (
               <>
-                <TimeLeft at={t.closing_at} className="text-[18px]" />
+                <TimeLeft at={t.closing_at} portalStatus={t.portal_status} className="text-[18px]" />
                 <div className="num text-[12px] text-muted">{formatIST(t.closing_at, t.closing_time_stated)}</div>
               </>
             ) : (

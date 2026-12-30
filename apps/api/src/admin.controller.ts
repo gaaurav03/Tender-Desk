@@ -83,7 +83,7 @@ export class AdminController {
     const b = parse(
       z.object({
         data: Profile,
-        note: z.string().trim().min(3, 'Describe the change').max(300),
+        note: z.string().trim().min(3, 'Describe the change in at least 3 characters').max(300),
         expectedVersion: z.number().int().positive(),
       }),
       body,
@@ -148,7 +148,7 @@ export class AdminController {
   async saveRulesVersion(@Body() body: unknown, @CurrentUser() user: SessionUser) {
     const b = parse(
       z.object({
-        note: z.string().trim().min(3, 'Describe the change').max(300),
+        note: z.string().trim().min(3, 'Describe the change in at least 3 characters').max(300),
         rules: z.unknown(),
         expectedVersion: z.number().int().positive(),
       }),

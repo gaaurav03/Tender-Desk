@@ -1,7 +1,15 @@
 import { z } from 'zod';
 import { browserLink, env } from '@tf/config';
 import { db, likeContains, one, q } from '@tf/db';
-import { availableActions, DAY, startOfISTDay, TEAM_STATUSES, WORK_TYPES, type TeamStatus } from '@tf/domain';
+import {
+  availableActions,
+  DAY,
+  ENDED_PORTAL_STATUSES,
+  startOfISTDay,
+  TEAM_STATUSES,
+  WORK_TYPES,
+  type TeamStatus,
+} from '@tf/domain';
 import type { Viewer } from './http';
 import { decodeCursor, pageFields, toPage } from './paging';
 
@@ -41,6 +49,13 @@ export const ListQuery = z.object({
 export type ListQuery = z.infer<typeof ListQuery>;
 
 /**
+ * U-05: a tender that still takes bids, in SQL: closing time ahead and the portal not saying closed, under
+ * evaluation, awarded or cancelled. The same rule as endedReason in the domain; the statuses come from there.
+ */
+const ENDED_SQL = ENDED_PORTAL_STATUSES.map((x) => `'${x}'`).join(', ');
+const STILL_OPEN = `t.closing_at > now() and t.portal_status not in (${ENDED_SQL})`;
+
+/**
  * Sort expressions with unknown values last (PRD §10). Keyset paging on (expression, id); the cursor holds the
  * expression as text and casts it back to `type`, so the comparison is exact (C-08).
  */
@@ -78,10 +93,12 @@ export function buildWhere(f: ListQuery, user: Viewer) {
   if (f.valueMinLakh !== undefined) where.push(`t.value_paise >= ${p(Math.round(f.valueMinLakh * 1e7))}`);
   if (f.valueMaxLakh !== undefined) where.push(`t.value_paise <= ${p(Math.round(f.valueMaxLakh * 1e7))}`);
   if (f.state) where.push(`lower(t.state) = lower(${p(f.state)})`);
-  if (f.closing === 'open') where.push(`t.closing_at > now()`);
-  if (f.closing === 'closed') where.push(`t.closing_at <= now()`);
-  if (f.closing && f.closing.endsWith('d'))
-    where.push(`t.closing_at > now() and t.closing_at <= now() + ${p(`${parseInt(f.closing)} days`)}::interval`);
+  // U-05: "open" means still taking bids; "closed" covers awarded, cancelled and under evaluation too.
+  if (f.closing === 'open') where.push(STILL_OPEN);
+  if (f.closing === 'closed') where.push(`not (${STILL_OPEN})`);
+  // "3d", "7d", "30d". Not endsWith('d'): "closed" ends in d too, and became "NaN days" (a 500).
+  if (f.closing && /^\d+d$/.test(f.closing))
+    where.push(`${STILL_OPEN} and t.closing_at <= now() + ${p(`${parseInt(f.closing)} days`)}::interval`);
   if (f.source)
     where.push(`exists (select 1 from tender_sightings s where s.tender_id = t.id and s.source_id = ${p(f.source)})`);
   if (f.assignee === 'me') where.push(`t.assignee_id = ${p(user.id)}`);
@@ -351,12 +368,11 @@ export async function homeSummary(user: Viewer) {
     `select
        count(*) filter (where ${live} and t.first_seen_at >= $1)::int as new_today,
        count(*) filter (where ${live} and t.team_status in ('new','reviewing')
-         and t.alert_level in ('instant','closing_soon','digest') and t.closing_at > now())::int as waiting,
+         and t.alert_level in ('instant','closing_soon','digest') and ${STILL_OPEN})::int as waiting,
        count(*) filter (where ${live} and t.team_status in ('interested','preparing','ready_for_approval','approved')
-         and t.closing_at > now())::int as preparing,
-       count(*) filter (where ${live} and t.closing_at > now() and t.closing_at <= now() + interval '3 days'
-         and t.team_status not in ('skipped','missed','submitted','won','lost')
-         and t.portal_status not in ('cancelled','closed'))::int as closing_3d,
+         and ${STILL_OPEN})::int as preparing,
+       count(*) filter (where ${live} and ${STILL_OPEN} and t.closing_at <= now() + interval '3 days'
+         and t.team_status not in ('skipped','missed','submitted','won','lost'))::int as closing_3d,
        count(*) filter (where t.submitted_at >= $2)::int as submitted_month,
        count(*) filter (where t.team_status = 'ready_for_approval')::int as awaiting_approval
      from tenders t`,
@@ -365,14 +381,14 @@ export async function homeSummary(user: Viewer) {
   const needsAction = await q(
     c,
     `select t.id, t.tender_number, t.title, t.buyer, t.score, t.alert_level, t.eligibility, t.team_status, t.closing_at,
-      t.closing_time_stated, t.value_paise, t.work_type,
+      t.portal_status, t.closing_time_stated, t.value_paise, t.work_type,
             u.name as assignee_name,
             case when t.team_status = 'ready_for_approval' then 'Waiting for approval'
                  when t.team_status in ('new','reviewing') then 'Needs a decision'
                  when t.team_status = 'interested' and t.assignee_id is null then 'Needs an assignee'
                  else 'In preparation' end as why
        from tenders t left join users u on u.id = t.assignee_id
-      where ${live} and t.closing_at > now() and t.portal_status not in ('cancelled','closed')
+      where ${live} and ${STILL_OPEN}
         and ((t.team_status in ('new','reviewing') and t.alert_level in ('instant','closing_soon','digest'))
           or t.team_status in ('interested','preparing','ready_for_approval','approved'))
       order by t.closing_at asc limit 8`,
@@ -383,13 +399,14 @@ export async function homeSummary(user: Viewer) {
   ))!;
   const mine = (await one<{ n: number }>(
     c,
-    `select count(*)::int as n from tenders where assignee_id = $1
-      and team_status in ('interested','preparing','ready_for_approval','approved') and closing_at > now()`,
+    `select count(*)::int as n from tenders t where t.assignee_id = $1
+      and t.team_status in ('interested','preparing','ready_for_approval','approved') and ${STILL_OPEN}`,
     [user.id],
   ))!.n;
   const recent = await q(
     c,
-    `select t.id, t.title, t.score, t.alert_level, t.first_seen_at, t.work_type, t.pipeline_stage from tenders t
+    `select t.id, t.title, t.score, t.alert_level, t.first_seen_at, t.work_type, t.pipeline_stage, t.closing_at,
+      t.portal_status from tenders t
       where ${live} order by t.first_seen_at desc limit 6`,
   );
   return { counts: { ...counts, mine }, needsAction, reviewQueue, recent, sources: await sourceHealth() };

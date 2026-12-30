@@ -137,7 +137,8 @@ export class TendersController {
     const b = parse(
       z
         .object({
-          title: z.string().trim().min(5, 'Enter the tender title').max(500),
+          // U-04: the add form says the same, and shows the 5-character rule before it is broken.
+          title: z.string().trim().min(1, 'Enter the tender title').min(5, 'Use at least 5 characters').max(500),
           buyer: z.string().trim().min(2, 'Enter the buyer').max(300),
           tenderNumber: z
             .string()

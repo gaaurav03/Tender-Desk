@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { formatIST, WORK_TYPE_LABEL, type TeamStatus, type WorkType } from '@tf/domain';
 import { Icon } from '@/components/icons';
 import { useCan, useSession } from '@/components/session';
-import { Closing, Money, ScoreRing, TeamStatusBadge } from '@/components/tender-bits';
+import { Closing, Money, ScoreRing, TeamStatusBadge, isEnded } from '@/components/tender-bits';
 import {
   Badge,
   ButtonLink,
@@ -41,6 +41,7 @@ interface Home {
     eligibility: Eligibility | null;
     team_status: TeamStatus;
     closing_at: string;
+    portal_status: string;
     closing_time_stated: boolean;
     value_paise: number | null;
     work_type: WorkType | null;
@@ -56,6 +57,8 @@ interface Home {
     first_seen_at: string;
     work_type: WorkType | null;
     pipeline_stage: string;
+    closing_at: string | null;
+    portal_status: string;
   }[];
   sources: {
     id: string;
@@ -250,7 +253,12 @@ export default function HomePage() {
                       <span className="text-[12px] text-muted">{t.assignee_name ?? 'Unassigned'}</span>
                     </div>
                     <div className="w-[104px] shrink-0 text-right">
-                      <Closing at={t.closing_at} timeStated={t.closing_time_stated} compact />
+                      <Closing
+                        at={t.closing_at}
+                        timeStated={t.closing_time_stated}
+                        portalStatus={t.portal_status}
+                        compact
+                      />
                     </div>
                   </Link>
                 </li>
@@ -345,7 +353,7 @@ export default function HomePage() {
               {d?.recent.map((t) => (
                 <li key={t.id}>
                   <Link href={`/tenders/${t.id}`} className="flex items-center gap-3 px-5 py-2.5 hover:bg-[#fbfbf9]">
-                    <ScoreRing score={t.score} level={t.alert_level} size={28} />
+                    <ScoreRing score={t.score} level={t.alert_level} size={28} ended={isEnded(t)} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px]">{t.title}</span>
                       <span className="block text-[11.5px] text-muted">

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import {
+  endedReason,
   formatINR,
   formatINRCompact,
   formatIST,
@@ -47,8 +48,25 @@ export function useNow(ms = 30_000) {
   return now;
 }
 
-export function TimeLeft({ at, className }: { at: string | null; className?: string }) {
+/**
+ * U-05: the countdown, or what ended the tender. A tender the portal has awarded, cancelled or put under evaluation
+ * shows that in grey, never a red countdown, even when its closing date is still ahead.
+ */
+export function TimeLeft({
+  at,
+  className,
+  portalStatus,
+}: {
+  at: string | null;
+  className?: string;
+  portalStatus?: string | null;
+}) {
   const now = useNow();
+  const ended = endedReason({ closingAt: at, portalStatus }, now);
+  if (ended && ended !== 'closed')
+    return (
+      <span className={cx('font-medium text-faint', className)}>{PORTAL_STATUS_LABEL[ended as PortalStatus]}</span>
+    );
   if (!at) return <NotStated>No closing date</NotStated>;
   const ms = new Date(at).getTime() - now.getTime();
   const tone =
@@ -62,17 +80,19 @@ export function Closing({
   timeStated,
   conflict,
   compact,
+  portalStatus,
 }: {
   at: string | null;
   timeStated: boolean;
   conflict?: boolean;
   compact?: boolean;
+  portalStatus?: string | null;
 }) {
   if (!at) return <NotStated>No closing date</NotStated>;
   return (
     <div className="min-w-0">
       <div className="flex items-center gap-1.5">
-        <TimeLeft at={at} />
+        <TimeLeft at={at} portalStatus={portalStatus} />
         {conflict && (
           <Badge tone="warn" title="Two official sources disagree; reminders use the earlier date">
             Conflict
@@ -96,10 +116,13 @@ export function ScoreRing({
   score,
   level,
   size = 40,
+  ended,
 }: {
   score: number | null;
   level: AlertLevel | null;
   size?: number;
+  /** U-05: an ended tender keeps its score but loses the alert colour. */
+  ended?: boolean;
 }) {
   if (score === null) {
     return (
@@ -112,7 +135,7 @@ export function ScoreRing({
       </span>
     );
   }
-  const t = LEVEL_TONE[level ?? 'dashboard'];
+  const t = LEVEL_TONE[ended ? 'dashboard' : (level ?? 'dashboard')];
   const r = size / 2 - 3;
   const c = 2 * Math.PI * r;
   return (
@@ -148,8 +171,9 @@ export const ALERT_LABEL: Record<AlertLevel, string> = {
   digest: 'Digest',
   dashboard: 'Dashboard only',
 };
-export function AlertBadge({ level }: { level: AlertLevel | null }) {
-  if (!level) return null;
+/** The alert level; hidden once the tender has ended, when an "Instant alert" or "Closing soon" label misleads (U-05). */
+export function AlertBadge({ level, ended }: { level: AlertLevel | null; ended?: boolean }) {
+  if (!level || ended) return null;
   const tone: Tone =
     level === 'instant' ? 'ok' : level === 'closing_soon' ? 'bad' : level === 'digest' ? 'warn' : 'neutral';
   return (
@@ -259,4 +283,9 @@ export function Highlighted({ text, quote }: { text: string; quote: string | nul
       {flat.slice(i + q.length)}
     </>
   );
+}
+
+/** U-05: whether a tender takes no more bids: the portal says so, or its closing time has passed. */
+export function isEnded(t: { closing_at: string | null; portal_status?: string | null }, now = new Date()): boolean {
+  return endedReason({ closingAt: t.closing_at, portalStatus: t.portal_status }, now) !== null;
 }

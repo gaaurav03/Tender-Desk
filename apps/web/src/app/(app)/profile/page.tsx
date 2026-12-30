@@ -16,6 +16,7 @@ import {
   Notice,
   PageHeader,
   useAction,
+  FormErrorSummary,
 } from '@/components/ui';
 import { api, ApiError, useApi } from '@/lib/api';
 
@@ -40,10 +41,19 @@ export default function ProfilePage() {
   );
 }
 
+/** Labels and control ids for the error summary (U-04). */
+const PROFILE_FIELDS: Record<string, { label: string; id: string }> = {
+  name: { label: 'Name', id: 'profile-name' },
+  phone: { label: 'WhatsApp number', id: 'profile-phone' },
+  quietStart: { label: 'Quiet from', id: 'profile-quiet-start' },
+  quietEnd: { label: 'Quiet until', id: 'profile-quiet-end' },
+};
+
 function ProfileInner() {
   const p = useApi<Profile>('/me/profile');
   const { busy, run } = useAction();
   const [errs, setErrs] = useState<Record<string, string>>({});
+  const [attempt, setAttempt] = useState(0);
   const [form, setForm] = useState({
     name: '',
     phone: '',
@@ -87,7 +97,10 @@ function ProfileInner() {
       );
       void p.reload();
     } catch (e) {
-      if (e instanceof ApiError) setErrs(e.fieldErrors);
+      if (e instanceof ApiError) {
+        setErrs(Object.keys(e.fieldErrors).length ? e.fieldErrors : { _: e.message });
+        setAttempt((n) => n + 1);
+      }
     }
   };
 
@@ -111,10 +124,11 @@ function ProfileInner() {
           void save();
         }}
       >
+        <FormErrorSummary errors={errs} fields={PROFILE_FIELDS} attempt={attempt} />
         <Card>
           <CardHeader title="You" icon="user" />
           <div className="grid gap-4 p-5 sm:grid-cols-2">
-            <Field label="Name" required error={errs.name}>
+            <Field label="Name" required error={errs.name} htmlFor="profile-name" hint="At least 2 characters">
               <Input
                 value={form.name}
                 invalid={!!errs.name}
@@ -144,7 +158,12 @@ function ProfileInner() {
                 save to turn it back on.
               </Notice>
             )}
-            <Field label="WhatsApp number" error={errs.phone} hint="International format, e.g. +919812345678">
+            <Field
+              label="WhatsApp number"
+              error={errs.phone}
+              htmlFor="profile-phone"
+              hint="International format, e.g. +919812345678"
+            >
               <Input
                 value={form.phone}
                 invalid={!!errs.phone}
@@ -179,7 +198,7 @@ function ProfileInner() {
           />
           <div className="space-y-4 p-5">
             <div className="grid max-w-sm grid-cols-2 gap-3">
-              <Field label="Quiet from" error={errs.quietStart} hint="IST">
+              <Field label="Quiet from" error={errs.quietStart} hint="IST" htmlFor="profile-quiet-start">
                 <Input
                   type="time"
                   value={form.quietStart}
@@ -187,7 +206,7 @@ function ProfileInner() {
                   onChange={(e) => setForm({ ...form, quietStart: e.target.value })}
                 />
               </Field>
-              <Field label="Quiet until" error={errs.quietEnd} hint="IST">
+              <Field label="Quiet until" error={errs.quietEnd} hint="IST" htmlFor="profile-quiet-end">
                 <Input
                   type="time"
                   value={form.quietEnd}
@@ -218,11 +237,6 @@ function ProfileInner() {
           <Button type="submit" variant="primary" loading={busy === 'save'}>
             Save profile
           </Button>
-          {Object.keys(errs).length > 0 && (
-            <span className="text-[13px] text-bad" role="alert">
-              Check the highlighted fields.
-            </span>
-          )}
         </div>
       </form>
     </>
