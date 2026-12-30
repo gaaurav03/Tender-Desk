@@ -50,17 +50,23 @@ export function alertBlocks(text: string): Fields[] {
     if (Object.keys(cur).length) blocks.push(cur);
     cur = {};
   };
-  for (const line of text.split(/\r?\n/)) {
-    if (!line.trim() || /^\s*[-=_*]{3,}\s*$/.test(line)) {
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || /^[-=_*]{3,}$/.test(line)) {
       flush();
       continue;
     }
-    const kv = /^\s*([A-Za-z][A-Za-z /.()-]{1,40}?)\s*:\s*(.+?)\s*$/.exec(line);
-    if (!kv) continue;
-    const field = (Object.keys(LABELS) as (keyof typeof LABELS)[]).find((f) => LABELS[f].test(kv[1]!.trim()));
+    // Split at the first colon with indexOf, not one regular expression: email text comes from outside, and a
+    // pattern with optional spaces on both sides of a lazy group takes quadratic time on a line of spaces.
+    const colon = line.indexOf(':');
+    if (colon < 0) continue;
+    const label = line.slice(0, colon).trim();
+    const value = line.slice(colon + 1).trim();
+    if (!value || !/^[A-Za-z][A-Za-z /.()-]{1,40}$/.test(label)) continue;
+    const field = (Object.keys(LABELS) as (keyof typeof LABELS)[]).find((f) => LABELS[f].test(label));
     if (!field) continue;
     if (field === 'number' && cur.number) flush(); // a second tender in the same block
-    cur[field] = kv[2]!;
+    cur[field] = value;
   }
   flush();
   return blocks;

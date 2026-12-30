@@ -94,6 +94,19 @@ describe('T-05 reading alert emails', () => {
       { number: '3' },
     ]);
   });
+
+  it('T-05 keeps colons inside a value and spaces around a label; ignores a line with no value', () => {
+    expect(alertBlocks('  Bid No :  GEM/2026/B/1  \nLink: https://bidplus.gem.gov.in/x\nTitle:   \n')).toEqual([
+      { number: 'GEM/2026/B/1', link: 'https://bidplus.gem.gov.in/x' },
+    ]);
+  });
+
+  it('T-05 a hostile email with a very long line of spaces is read in linear time (CodeQL polynomial-redos)', () => {
+    const hostile = ['A :' + ' '.repeat(200_000) + 'x', 'A :a' + ' '.repeat(200_000), 'Bid No: 9'].join('\n');
+    const started = performance.now();
+    expect(alertBlocks(hostile)).toEqual([{ number: '9' }]);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
 });
 
 describe('T-05 the alert mailbox as a source', () => {
