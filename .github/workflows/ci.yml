@@ -33,6 +33,8 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
+      # Matching and field accuracy on the labelled sample set; fails when a number is worse than eval/summary.json.
+      - run: npm run eval -- --check
 
   integration:
     name: Integration tests (PostgreSQL 16)
