@@ -4,6 +4,33 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 30 Dec 2026: Email, file storage and virus scanning adapters (phase 6a, T-04, T-05)
+
+Branch `phase-6/adapters`.
+
+**Done** (all off on the demo, switched on by settings, D-015 and D-028):
+- **SMTP email** (`packages/messaging/src/smtp.ts`, nodemailer): STARTTLS required unless the port is TLS from the
+  start. A busy or unreachable server is retried, a refused address or wrong password is not. SMTP mail shows as
+  "accepted", the outbox as "delivered".
+- **S3-compatible file store** (`packages/core/src/s3-store.ts`): AWS Signature Version 4 in our own code, path or
+  virtual-host style, https only in production.
+- **ClamAV scanning** (`packages/documents/src/clamav.ts`, clamd INSTREAM over TCP) of uploads and downloaded
+  documents. It fails closed: while the scanner is down, uploads get a 503 and downloads retry. A file with a virus
+  is never stored.
+- A service switched on without its settings stops the API and worker at start, naming the missing settings.
+
+**Checked:** the signer matches AWS's two published examples; SMTP against a local `smtp-server`; ClamAV against a
+stand-in clamd with the EICAR test file (built at run time so Windows Defender leaves the test file alone); uploads
+and downloads with stand-in scanners (`virus-scan.itest.ts`). Unit 241, integration 190, lint, format and
+typecheck clean.
+
+**Mistakes caught by the tests:** the ClamAV reply was passed on shifted by one argument, so every answer came out
+empty; the type-checker and all three scanner tests failed until it was fixed.
+
+**Next:** phase 6b, the alert mailbox and licensed-feed sources.
+
+---
+
 ## 30 Dec 2026: Labelled evaluation set (phase 5c, T-03)
 
 Branch `phase-5/eval`.
