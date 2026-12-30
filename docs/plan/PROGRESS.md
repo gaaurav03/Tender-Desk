@@ -4,6 +4,34 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 30 Dec 2026: Labelled evaluation set (phase 5c, T-03)
+
+Branch `phase-5/eval`.
+
+**Done:**
+- `eval/titles.json`: 94 titles with the work type a person would give. Sources: the 41 sample GeM bids, 20
+  state-portal titles, and 34 hard cases written for it (AMC of computers, licence purchases, data entry, call
+  centres, Hindi titles, a title that names no work).
+- `eval/documents.json`: what each of the 39 readable sample bid documents states, written from the sample portal's
+  bid definitions.
+- `npm run eval` (`scripts/eval.mjs`) runs the pipeline's own steps with the rule-based reader: Hindi titles get
+  their English rendering, then title rules, the listing check, each document and attachment read on its own, a
+  confidence penalty after OCR, and the work-type decision. It downloads every bid document from a fresh sample
+  portal on port 4199. It writes `eval/report.md` and `eval/summary.json`; `--check` fails when any number is
+  worse than the committed summary, and CI runs it.
+
+**Results:** no software tender rejected and nothing else scored. From the title alone, 12 of 44 software titles go
+to a person; with documents read, only the scanned bid and the bid whose scope is in an annexure do. Fields: 429 of
+429. The report says why that last number is high: every sample document uses one layout, the one the reader was
+written for.
+
+**Mistakes in my first answer key:** the closing time of bids published during the run was written to the second,
+but the document states minutes. Four "misses" were the key's, not the reader's.
+
+**Next:** phase 6, adapters for outside services.
+
+---
+
 ## 30 Dec 2026: Tests for the API, worker, messaging, nProcure and the browser (phase 5b, T-02)
 
 Branch `phase-5/more-tests`.

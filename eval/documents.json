@@ -1,0 +1,1097 @@
+{
+  "note": "What each sample bid document states, written from the sample portal bid definitions (apps/fake-gem/src/bids.ts). Money is in paise. null means the document does not state it.",
+  "documents": [
+    {
+      "bidId": 1,
+      "tenderNumber": "GEM/2026/B/7704518",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7704518",
+        "closing_at": {
+          "hoursAfterDayStart": 515
+        },
+        "estimated_value": 380000000,
+        "emd": 19000000,
+        "turnover_requirement": 1520000000,
+        "experience_years": 3,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "mse_emd_exempt": "yes",
+        "contract_period": 24,
+        "epbg_percent": 3
+      }
+    },
+    {
+      "bidId": 2,
+      "tenderNumber": "GEM/2026/B/7731042",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7731042",
+        "closing_at": {
+          "hoursAfterDayStart": 399
+        },
+        "estimated_value": 850000000,
+        "emd": 17000000,
+        "turnover_requirement": 1000000000,
+        "experience_years": 3,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "yes",
+        "contract_period": 36,
+        "epbg_percent": 5
+      }
+    },
+    {
+      "bidId": 3,
+      "tenderNumber": "GEM/2026/B/7740311",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7740311",
+        "closing_at": {
+          "hoursAfterDayStart": 303
+        },
+        "estimated_value": 420000000,
+        "emd": 0,
+        "turnover_requirement": 500000000,
+        "experience_years": 2,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "mse_emd_exempt": "yes",
+        "contract_period": 18,
+        "epbg_percent": 3
+      }
+    },
+    {
+      "bidId": 4,
+      "tenderNumber": "GEM/2026/B/7744870",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7744870",
+        "closing_at": {
+          "hoursAfterDayStart": 231
+        },
+        "estimated_value": 1200000000,
+        "emd": 24000000,
+        "turnover_requirement": 3000000000,
+        "experience_years": 5,
+        "mse_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "yes",
+        "contract_period": 36,
+        "epbg_percent": 5
+      }
+    },
+    {
+      "bidId": 5,
+      "tenderNumber": "GEM/2026/B/7712093",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7712093",
+        "closing_at": {
+          "hoursAfterDayStart": 181
+        },
+        "estimated_value": 280000000,
+        "emd": 5600000,
+        "turnover_requirement": 400000000,
+        "experience_years": 3,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "mse_emd_exempt": "yes",
+        "contract_period": 12,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 6,
+      "tenderNumber": "GEM/2026/B/7738865",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7738865",
+        "closing_at": {
+          "hoursAfterDayStart": 30
+        },
+        "estimated_value": 550000000,
+        "emd": 11000000,
+        "turnover_requirement": 600000000,
+        "experience_years": 2,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "mse_emd_exempt": "yes",
+        "contract_period": 24,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 7,
+      "tenderNumber": "GEM/2026/B/7726650",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7726650",
+        "closing_at": {
+          "hoursAfterDayStart": 279
+        },
+        "estimated_value": 1800000000,
+        "emd": 36000000,
+        "turnover_requirement": 5000000000,
+        "experience_years": 5,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "yes",
+        "contract_period": 12,
+        "epbg_percent": 5
+      }
+    },
+    {
+      "bidId": 8,
+      "tenderNumber": "GEM/2026/B/7719904",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7719904",
+        "closing_at": {
+          "hoursAfterDayStart": 351
+        },
+        "estimated_value": 4500000000,
+        "emd": 90000000,
+        "turnover_requirement": 10000000000,
+        "experience_years": 7,
+        "mse_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": 60,
+        "epbg_percent": 5
+      }
+    },
+    {
+      "bidId": 9,
+      "tenderNumber": "GEM/2026/B/7741207",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7741207",
+        "closing_at": {
+          "hoursAfterDayStart": 329
+        },
+        "estimated_value": 180000000,
+        "emd": 3600000,
+        "turnover_requirement": 250000000,
+        "experience_years": 2,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "mse_emd_exempt": "yes",
+        "contract_period": 12,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 10,
+      "tenderNumber": "GEM/2026/B/7735518",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7735518",
+        "closing_at": {
+          "hoursAfterDayStart": 447
+        },
+        "estimated_value": 950000000,
+        "emd": 19000000,
+        "turnover_requirement": 1500000000,
+        "experience_years": 3,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "yes",
+        "contract_period": 24,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 11,
+      "tenderNumber": "GEM/2026/B/7742390",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7742390",
+        "closing_at": {
+          "hoursAfterDayStart": 255
+        },
+        "estimated_value": 220000000,
+        "emd": 4400000,
+        "turnover_requirement": 300000000,
+        "experience_years": 2,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "mse_emd_exempt": "yes",
+        "contract_period": 24,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 12,
+      "tenderNumber": "GEM/2026/B/7729981",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7729981",
+        "closing_at": {
+          "hoursAfterDayStart": 159
+        },
+        "estimated_value": 350000000,
+        "emd": 7000000,
+        "turnover_requirement": 500000000,
+        "experience_years": 3,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "mse_emd_exempt": "yes",
+        "contract_period": 12,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 13,
+      "tenderNumber": "GEM/2026/B/7736002",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7736002",
+        "closing_at": {
+          "hoursAfterDayStart": 207
+        },
+        "estimated_value": 150000000,
+        "emd": 0,
+        "turnover_requirement": 200000000,
+        "experience_years": 2,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": 12,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 14,
+      "tenderNumber": "GEM/2026/B/7743115",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7743115",
+        "closing_at": {
+          "hoursAfterDayStart": 375
+        },
+        "estimated_value": 32000000,
+        "emd": 0,
+        "turnover_requirement": 50000000,
+        "experience_years": 1,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": 12,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 15,
+      "tenderNumber": "GEM/2026/B/7709876",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7709876",
+        "closing_at": {
+          "hoursAfterDayStart": 495
+        },
+        "estimated_value": 48000000000,
+        "emd": 500000000,
+        "turnover_requirement": 100000000000,
+        "experience_years": 5,
+        "mse_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": 60,
+        "epbg_percent": 10
+      }
+    },
+    {
+      "bidId": 16,
+      "tenderNumber": "GEM/2026/B/7745002",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7745002",
+        "closing_at": {
+          "hoursAfterDayStart": 423
+        },
+        "estimated_value": 300000000,
+        "emd": 6000000,
+        "turnover_requirement": 400000000,
+        "experience_years": 2,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "mse_emd_exempt": "yes",
+        "contract_period": 12,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 17,
+      "tenderNumber": "GEM/2026/B/7690112",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7690112",
+        "closing_at": {
+          "hoursAfterDayStart": 60
+        },
+        "estimated_value": 600000000,
+        "emd": 12000000,
+        "turnover_requirement": 1000000000,
+        "experience_years": 3,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": 24,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 18,
+      "tenderNumber": "GEM/2026/B/7744221",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7744221",
+        "closing_at": {
+          "hoursAfterDayStart": 255
+        },
+        "estimated_value": 240000000,
+        "emd": 4800000,
+        "turnover_requirement": 0,
+        "experience_years": 0,
+        "mse_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": null,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 19,
+      "tenderNumber": "GEM/2026/B/7743987",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7743987",
+        "closing_at": {
+          "hoursAfterDayStart": 231
+        },
+        "estimated_value": 90000000,
+        "emd": 0,
+        "turnover_requirement": 0,
+        "experience_years": 0,
+        "mse_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": null,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 20,
+      "tenderNumber": "GEM/2026/B/7742655",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7742655",
+        "closing_at": {
+          "hoursAfterDayStart": 303
+        },
+        "estimated_value": 750000000,
+        "emd": 0,
+        "turnover_requirement": 0,
+        "experience_years": 0,
+        "mse_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": null,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 21,
+      "tenderNumber": "GEM/2026/B/7741876",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7741876",
+        "closing_at": {
+          "hoursAfterDayStart": 207
+        },
+        "estimated_value": 60000000,
+        "emd": 0,
+        "turnover_requirement": 0,
+        "experience_years": 0,
+        "mse_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": null,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 22,
+      "tenderNumber": "GEM/2026/B/7744550",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7744550",
+        "closing_at": {
+          "hoursAfterDayStart": 279
+        },
+        "estimated_value": 975000000,
+        "emd": 0,
+        "turnover_requirement": 0,
+        "experience_years": 0,
+        "mse_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": null,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 23,
+      "tenderNumber": "GEM/2026/B/7743301",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7743301",
+        "closing_at": {
+          "hoursAfterDayStart": 327
+        },
+        "estimated_value": 1400000000,
+        "emd": 0,
+        "turnover_requirement": 0,
+        "experience_years": 0,
+        "mse_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": null,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 24,
+      "tenderNumber": "GEM/2026/B/7740009",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7740009",
+        "closing_at": {
+          "hoursAfterDayStart": 375
+        },
+        "estimated_value": 650000000,
+        "emd": 13000000,
+        "turnover_requirement": 800000000,
+        "experience_years": 3,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": null,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 25,
+      "tenderNumber": "GEM/2026/B/7744932",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7744932",
+        "closing_at": {
+          "hoursAfterDayStart": 303
+        },
+        "estimated_value": 360000000,
+        "emd": 0,
+        "turnover_requirement": 0,
+        "experience_years": 0,
+        "mse_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": null,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 26,
+      "tenderNumber": "GEM/2026/B/7738210",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7738210",
+        "closing_at": {
+          "hoursAfterDayStart": 231
+        },
+        "estimated_value": 200000000,
+        "emd": 0,
+        "turnover_requirement": 0,
+        "experience_years": 0,
+        "mse_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": null,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 27,
+      "tenderNumber": "GEM/2026/B/7744102",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7744102",
+        "closing_at": {
+          "hoursAfterDayStart": 255
+        },
+        "estimated_value": 310000000,
+        "emd": 0,
+        "turnover_requirement": 0,
+        "experience_years": 0,
+        "mse_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": null,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 28,
+      "tenderNumber": "GEM/2026/B/7743678",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7743678",
+        "closing_at": {
+          "hoursAfterDayStart": 183
+        },
+        "estimated_value": 1100000000,
+        "emd": 0,
+        "turnover_requirement": 0,
+        "experience_years": 0,
+        "mse_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": null,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 29,
+      "tenderNumber": "GEM/2026/B/7741550",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7741550",
+        "closing_at": {
+          "hoursAfterDayStart": 159
+        },
+        "estimated_value": 400000000,
+        "emd": 0,
+        "turnover_requirement": 0,
+        "experience_years": 0,
+        "mse_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": null,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 30,
+      "tenderNumber": "GEM/2026/B/7741302",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7741302",
+        "closing_at": {
+          "hoursAfterDayStart": 351
+        },
+        "estimated_value": 2200000000,
+        "emd": 0,
+        "turnover_requirement": 0,
+        "experience_years": 0,
+        "mse_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": null,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 35,
+      "tenderNumber": "GEM/2026/B/7742011",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7742011",
+        "closing_at": {
+          "hoursAfterDayStart": 303
+        },
+        "estimated_value": 250000000,
+        "emd": 5000000,
+        "turnover_requirement": 300000000,
+        "experience_years": 2,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": null,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 36,
+      "tenderNumber": "GEM/2026/B/7744711",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7744711",
+        "closing_at": {
+          "hoursAfterDayStart": 327
+        },
+        "estimated_value": 320000000,
+        "emd": 6400000,
+        "turnover_requirement": 500000000,
+        "experience_years": 3,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "mse_emd_exempt": "yes",
+        "contract_period": 24,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 37,
+      "tenderNumber": "GEM/2026/B/7744790",
+      "queued": false,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7744790",
+        "closing_at": {
+          "hoursAfterDayStart": 207
+        },
+        "estimated_value": 68000000,
+        "emd": 0,
+        "turnover_requirement": 0,
+        "experience_years": 0,
+        "mse_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": null,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 38,
+      "tenderNumber": "GEM/2026/B/7745016",
+      "queued": false,
+      "scanned": false,
+      "attachment": "scope-and-boq.zip",
+      "expect": {
+        "tender_number": "GEM/2026/B/7745016",
+        "closing_at": {
+          "hoursAfterDayStart": 351
+        },
+        "estimated_value": 280000000,
+        "emd": 5600000,
+        "turnover_requirement": 400000000,
+        "experience_years": 3,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "mse_emd_exempt": "yes",
+        "contract_period": 36,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 39,
+      "tenderNumber": "GEM/2026/B/7745123",
+      "queued": false,
+      "scanned": true,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7745123",
+        "closing_at": {
+          "hoursAfterDayStart": 303
+        },
+        "estimated_value": 450000000,
+        "emd": 9000000,
+        "turnover_requirement": 750000000,
+        "experience_years": 3,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "yes",
+        "contract_period": 24,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 31,
+      "tenderNumber": "GEM/2026/B/7746120",
+      "queued": true,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7746120",
+        "closing_at": {
+          "hoursAfterDayStart": 471
+        },
+        "estimated_value": 1100000000,
+        "emd": 22000000,
+        "turnover_requirement": 800000000,
+        "experience_years": 3,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "mse_emd_exempt": "yes",
+        "contract_period": 36,
+        "epbg_percent": 3
+      }
+    },
+    {
+      "bidId": 32,
+      "tenderNumber": "GEM/2026/B/7746388",
+      "queued": true,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7746388",
+        "closing_at": {
+          "hoursAfterDayStart": 327
+        },
+        "estimated_value": 260000000,
+        "emd": 5200000,
+        "turnover_requirement": 600000000,
+        "experience_years": 3,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "mse_emd_exempt": "yes",
+        "contract_period": 12,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 33,
+      "tenderNumber": "GEM/2026/B/7746402",
+      "queued": true,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7746402",
+        "closing_at": {
+          "hoursAfterDayStart": 231
+        },
+        "estimated_value": 390000000,
+        "emd": 0,
+        "turnover_requirement": 0,
+        "experience_years": 0,
+        "mse_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "startup_relaxation": {
+          "turnover": "no",
+          "experience": "no"
+        },
+        "mse_emd_exempt": "no",
+        "contract_period": null,
+        "epbg_percent": null
+      }
+    },
+    {
+      "bidId": 40,
+      "tenderNumber": "GEM/2026/B/7746555",
+      "queued": true,
+      "scanned": false,
+      "attachment": null,
+      "expect": {
+        "tender_number": "GEM/2026/B/7746555",
+        "closing_at": {
+          "hoursAfterDayStart": 87
+        },
+        "estimated_value": 190000000,
+        "emd": 3800000,
+        "turnover_requirement": 300000000,
+        "experience_years": 2,
+        "mse_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "startup_relaxation": {
+          "turnover": "yes",
+          "experience": "yes"
+        },
+        "mse_emd_exempt": "yes",
+        "contract_period": 12,
+        "epbg_percent": null
+      }
+    }
+  ]
+}

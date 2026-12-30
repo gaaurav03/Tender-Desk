@@ -217,13 +217,14 @@ A tender row and its next job are written in **one transaction**, because pg-bos
 
 ## Tests
 
-Five layers, each runnable on its own:
+Five layers, each runnable on its own, plus an accuracy report:
 
 ```bash
 npm test                  # unit tests: domain, documents, connectors on saved pages, messaging, worker schedules
 npm run test:integration  # real PostgreSQL and job queue (a separate _test database): pipeline, every API route
 npm run e2e               # browser tests at 1440 px and 375 px (a separate _e2e database; see below)
 npm run journey           # 61 checks through the running API, from adding a tender to Won
+npm run eval              # matching and field accuracy on the labelled sample set (no database, no AI)
 npm run drill -- <name>   # the §13 failure drills against the fake portal
 npm run typecheck
 ```
@@ -256,6 +257,14 @@ Tests are named by the PRD's edge-case IDs (`EC-06`, `EC-21`, `EC-35` …) so ea
 - day-month-year dates and 24:00 vs 00:00.
 
 Failure drills (`npm run drill -- …`) run against the live database and fake portals and print PASS/FAIL for each check. All eight §13 drills exist: captcha (`captcha`, `login`), zero rows (`empty`), worker stopped (`catchup`), WhatsApp unavailable (`whatsapp`), closing date changed (`corrigendum`), AI unavailable and AI cap (integration tests), and backup restore (`npm run backup:restore-drill`). Extra drills: `error`, `nightly`, `gap`, `documents`.
+
+**Accuracy** ([eval/report.md](eval/report.md)). 94 tender titles and 39 sample bid documents, each with the answer
+a person would give (`eval/titles.json`, `eval/documents.json`). `npm run eval` runs the same steps as the pipeline,
+with the rule-based reader, and reports precision and recall for keeping software work and accuracy for each field
+read from a document. On this set no software tender is rejected and nothing else is scored; the uncertain ones go to
+a person. CI fails when a number falls below `eval/summary.json`. **It is built from the sample data** (D-014): the
+sample documents share one layout, so field accuracy here is not what real GeM documents would give. The PRD's
+300 real tenders labelled by the bid team can be dropped into the same files and the same script.
 
 **Backups.** `npm run backup` writes a compressed `pg_dump` to `var/backups` and keeps the last 14. The restore drill loads the latest one into a new database, checks every table and the append-only triggers, then starts a second API and dashboard on it and opens a tender page.
 

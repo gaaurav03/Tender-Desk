@@ -1,0 +1,20 @@
+{
+  "titleSoftwareKept": 1,
+  "titleOtherDropped": 0.745,
+  "listingPrecision": 1,
+  "listingNotWronglyRejected": 1,
+  "documentsPrecision": 1,
+  "documentsRecall": 0.957,
+  "documentsNotWronglyRejected": 1,
+  "field_tender_number": 1,
+  "field_closing_at": 1,
+  "field_estimated_value": 1,
+  "field_emd": 1,
+  "field_turnover_requirement": 1,
+  "field_experience_years": 1,
+  "field_mse_relaxation": 1,
+  "field_startup_relaxation": 1,
+  "field_mse_emd_exempt": 1,
+  "field_contract_period": 1,
+  "field_epbg_percent": 1
+}

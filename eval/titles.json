@@ -1,0 +1,479 @@
+{
+  "note": "Tender titles with the work type a person would give them. null: the title alone cannot say. Software work is custom_build, support, testing_integration, staffing or mixed.",
+  "titles": [
+    {
+      "title": "Hiring of Application Development and Maintenance Staff (Software Professionals)",
+      "source": "sample GeM bid GEM/2026/B/7704518",
+      "workType": "staffing"
+    },
+    {
+      "title": "Design, Development and Maintenance of Web Portal for State Skill Development Mission",
+      "source": "sample GeM bid GEM/2026/B/7731042",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Development of Mobile Application and Web Portal for Citizen Grievance Redressal",
+      "source": "sample GeM bid GEM/2026/B/7740311",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Custom Bid for Services - 80004123 Implementation of HRMS and Payroll Software",
+      "source": "sample GeM bid GEM/2026/B/7744870",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Annual Maintenance and Enhancement of Hospital Management System (HMIS)",
+      "source": "sample GeM bid GEM/2026/B/7712093",
+      "workType": "support"
+    },
+    {
+      "title": "Design and Development of Online Examination Portal with Remote Proctoring",
+      "source": "sample GeM bid GEM/2026/B/7738865",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Data Migration and API Integration of Legacy Land Records System",
+      "source": "sample GeM bid GEM/2026/B/7726650",
+      "workType": "testing_integration"
+    },
+    {
+      "title": "Supply, Implementation and Support of ERP for State Cooperative Bank",
+      "source": "sample GeM bid GEM/2026/B/7719904",
+      "workType": "mixed"
+    },
+    {
+      "title": "Dashboard and MIS for District Administration (Collectorate)",
+      "source": "sample GeM bid GEM/2026/B/7741207",
+      "workType": "custom_build"
+    },
+    {
+      "title": "GIS Application for Property Tax Mapping of Urban Local Bodies",
+      "source": "sample GeM bid GEM/2026/B/7735518",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Development and Maintenance of Web Portal",
+      "source": "sample GeM bid GEM/2026/B/7742390",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Development of Chatbot for Citizen Services using Artificial Intelligence",
+      "source": "sample GeM bid GEM/2026/B/7729981",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Enhancement of Learning Management System (Limited Tender - Invited Sellers Only)",
+      "source": "sample GeM bid GEM/2026/B/7736002",
+      "workType": "support"
+    },
+    {
+      "title": "Website Revamp and Maintenance for District Court",
+      "source": "sample GeM bid GEM/2026/B/7743115",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Selection of System Integrator for Smart City Integrated Command and Control Centre",
+      "source": "sample GeM bid GEM/2026/B/7709876",
+      "workType": "mixed"
+    },
+    {
+      "title": "Development of Admission Portal for Engineering Colleges (Centralised Counselling)",
+      "source": "sample GeM bid GEM/2026/B/7745002",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Software Testing Services for Core Banking Application",
+      "source": "sample GeM bid GEM/2026/B/7690112",
+      "workType": "testing_integration"
+    },
+    {
+      "title": "Supply of 10 KVA Online UPS with Batteries and Monitoring Software",
+      "source": "sample GeM bid GEM/2026/B/7744221",
+      "workType": "hardware"
+    },
+    {
+      "title": "Antivirus Licence Renewal for 500 Users (3 Years)",
+      "source": "sample GeM bid GEM/2026/B/7743987",
+      "workType": "licence_resale"
+    },
+    {
+      "title": "Warehousing Services - Per Sq. Foot Based",
+      "source": "sample GeM bid GEM/2026/B/7742655",
+      "workType": "other_services"
+    },
+    {
+      "title": "Autoclave Vertical (V2) as per IS 3829",
+      "source": "sample GeM bid GEM/2026/B/7741876",
+      "workType": "hardware"
+    },
+    {
+      "title": "Desktop Computers (Q2) with Windows 11 Pro",
+      "source": "sample GeM bid GEM/2026/B/7744550",
+      "workType": "hardware"
+    },
+    {
+      "title": "Manpower Outsourcing Services - Minimum wage - Unskilled; Others",
+      "source": "sample GeM bid GEM/2026/B/7743301",
+      "workType": "other_services"
+    },
+    {
+      "title": "Digitization of Records of Sub-Registrar Offices",
+      "source": "sample GeM bid GEM/2026/B/7740009",
+      "workType": "other_services"
+    },
+    {
+      "title": "Custom Bid for Services - 80004561 Housekeeping and Cleaning of Office Premises",
+      "source": "sample GeM bid GEM/2026/B/7744932",
+      "workType": "other_services"
+    },
+    {
+      "title": "Hiring of Social Media Agency for Publicity",
+      "source": "sample GeM bid GEM/2026/B/7738210",
+      "workType": "other_services"
+    },
+    {
+      "title": "Supply of Layer 3 Network Switch and Router",
+      "source": "sample GeM bid GEM/2026/B/7744102",
+      "workType": "hardware"
+    },
+    {
+      "title": "Office Suite Subscription Renewal for 1,200 Users",
+      "source": "sample GeM bid GEM/2026/B/7743678",
+      "workType": "licence_resale"
+    },
+    {
+      "title": "Printing of Answer Booklets with Barcode",
+      "source": "sample GeM bid GEM/2026/B/7741550",
+      "workType": "other_services"
+    },
+    {
+      "title": "Supply and Installation of CCTV Surveillance System at Police Stations",
+      "source": "sample GeM bid GEM/2026/B/7741302",
+      "workType": "hardware"
+    },
+    {
+      "title": "Custom Bid for Services - 80006231 Services for Directorate",
+      "source": "sample GeM bid GEM/2026/B/7743820",
+      "workType": null,
+      "note": "Broken document and a title that names no work"
+    },
+    {
+      "title": "Services for the Commissionerate of Industries",
+      "source": "sample GeM bid GEM/2026/B/7742011",
+      "workType": null,
+      "note": "Scope is in an annexure shared only with the winner"
+    },
+    {
+      "title": "नगर निगम के लिए मोबाइल ऐप एवं डैशबोर्ड का विकास",
+      "source": "sample GeM bid GEM/2026/B/7744711",
+      "workType": "custom_build"
+    },
+    {
+      "title": "यूपीएस बैटरी की आपूर्ति एवं स्थापना",
+      "source": "sample GeM bid GEM/2026/B/7744790",
+      "workType": "hardware"
+    },
+    {
+      "title": "Custom Bid for Services - 80007124 Services as per attached scope",
+      "source": "sample GeM bid GEM/2026/B/7745016",
+      "workType": "custom_build",
+      "note": "Scope is in the attached ZIP"
+    },
+    {
+      "title": "Development of Online Examination and Result Processing System",
+      "source": "sample GeM bid GEM/2026/B/7745123",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Design and Development of e-Governance Portal for Labour Department",
+      "source": "sample GeM bid GEM/2026/B/7746120",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Custom Bid for Services - 80005190 Development of Inventory Management System",
+      "source": "sample GeM bid GEM/2026/B/7746388",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Laptop - Notebook (Q2)",
+      "source": "sample GeM bid GEM/2026/B/7746402",
+      "workType": "hardware"
+    },
+    {
+      "title": "Development of Online Grievance Redressal Portal",
+      "source": "sample GeM bid GEM/2026/B/7746555",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Annual Maintenance Contract of Lifts at Collectorate, Bharuch",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Annual Maintenance and Enhancement of e-Nagar Citizen Services Application",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "support"
+    },
+    {
+      "title": "Construction of CC Road from Anand Bus Stand to Market Yard",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Construction of Minor Bridge on Village Road near Anand",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Design, Development and Maintenance of Property Tax Web Portal and Mobile App",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Design, Development, Implementation and Maintenance of Integrated Financial Management System (IFMS) for Urban Local Bodies",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Development of Online Admission Portal for Affiliated Colleges",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Development of Online Grievance Redressal System for Nashik Municipal Corporation",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Electrical Works for Taluka Office Building, Anand",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Hiring of Vehicle for Taluka Health Office Surat",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Housekeeping Services for Civil Hospital Jamnagar",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Painting Work of Primary Health Centre at Junagadh",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Providing and Laying Drainage Line in Ward No. 7, Rajkot",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Repair of Building of Zilla Parishad School at Mehsana",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Security Guard Services for Market Yard, Kutch",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Supply and Installation of CCTV Cameras with Video Management Software at Police Stations",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "hardware"
+    },
+    {
+      "title": "Supply of Chemicals for Water Treatment Plant, Rajkot",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Supply of Desktop Computers and Printers for Tahsil Office Junagadh",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "hardware"
+    },
+    {
+      "title": "Supply of Furniture for Anganwadi Centres in Vadodara Block",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Supply of Medicines and Surgical Items for District Hospital Mehsana",
+      "source": "sample state portal (Maharashtra NIC, Gujarat nProcure)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Selection of Agency for Development of Web Based Fertiliser Monitoring System",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Hiring of Agency for Operation and Maintenance of e-Office Application",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "support"
+    },
+    {
+      "title": "Engagement of 4 Java Developers and 2 Testers on Man-Month Basis",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "staffing"
+    },
+    {
+      "title": "Security Audit and Penetration Testing of Departmental Web Applications",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "testing_integration"
+    },
+    {
+      "title": "Integration of State Portal with DigiLocker and Aadhaar Authentication APIs",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "testing_integration"
+    },
+    {
+      "title": "Development of Android App for Farmer Advisory",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Comprehensive AMC and Change Requests for e-Procurement Software",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "support"
+    },
+    {
+      "title": "Migration of Legacy FoxPro Payroll Application to Web Platform",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Implementation of Document Management System with Workflow",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Design and Development of Data Analytics Platform for Health Department",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Third Party Software Quality Audit of Application before Go-Live",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "testing_integration"
+    },
+    {
+      "title": "Support and Maintenance of Website of Pollution Control Board",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "support"
+    },
+    {
+      "title": "Online Hostel Allotment Software for Tribal Welfare Department",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Hiring of Software Development Agency for Smart Classroom Content Platform",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "custom_build"
+    },
+    {
+      "title": "ई-ऑफिस सॉफ्टवेयर का अनुरक्षण एवं सहायता",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "support"
+    },
+    {
+      "title": "सॉफ्टवेयर विकास हेतु एजेंसी का चयन",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "custom_build"
+    },
+    {
+      "title": "Annual Maintenance Contract of Computers, Printers and UPS",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "hardware"
+    },
+    {
+      "title": "Supply of Microsoft Windows Server Licences",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "licence_resale"
+    },
+    {
+      "title": "Procurement of Tally Prime Licences for District Offices",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "licence_resale"
+    },
+    {
+      "title": "Supply of Rugged Tablets for Field Survey",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "hardware"
+    },
+    {
+      "title": "Data Entry Operators on Outsourcing Basis",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Hiring of Call Centre Agents for Citizen Helpline",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Supply and Installation of LED Video Wall",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "hardware"
+    },
+    {
+      "title": "Printing and Supply of Smart Cards",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Comprehensive Maintenance of Air Conditioners",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Training of Staff in Basic Computer Skills",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Supply of Servers and Storage for State Data Centre",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "hardware"
+    },
+    {
+      "title": "Purchase of Antivirus Software for 300 Computers",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "licence_resale"
+    },
+    {
+      "title": "Biometric Attendance Machines",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "hardware"
+    },
+    {
+      "title": "Laying of Optical Fibre Cable for BharatNet",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Supply of Barcode Scanners and Label Printers",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "hardware"
+    },
+    {
+      "title": "कंप्यूटर एवं प्रिंटर की आपूर्ति",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "hardware"
+    },
+    {
+      "title": "Manpower Supply for Computer Lab Attendants",
+      "source": "written for this evaluation (hard cases)",
+      "workType": "other_services"
+    },
+    {
+      "title": "Custom Bid for Services - 80009999 Services as per Scope",
+      "source": "written for this evaluation (hard cases)",
+      "workType": null,
+      "note": "A title that names no work: only the documents can tell"
+    }
+  ]
+}
