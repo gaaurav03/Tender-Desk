@@ -4,7 +4,7 @@
 
 An internal tool for a software company that bids on government work. It watches Indian government tender portals (GeM, plus Maharashtra's NIC feed and Gujarat's nProcure) and picks out software engineering tenders. It reads each tender's documents and backs every fact with the page and sentence it came from, and scores the fit out of 100 with plain arithmetic in code. The team gets a WhatsApp alert with **Interested / Skip / Not relevant** buttons, and the tool tracks each tender until a person decides. It never submits a bid.
 
-Built from the *Software Tender Finder PRD* (24 Dec 2026). Section numbers like §7 refer to that document.
+Built from the *Software Tender Finder PRD* (24 Dec 2026). Section numbers like §7 refer to that document. What changed after the review of 28 Dec, and why: [docs/plan/changes-after-review.md](docs/plan/changes-after-review.md).
 
 | Landing page | Home |
 |---|---|
@@ -25,6 +25,9 @@ Retake them with `SHOTS=1 npm run e2e -- e2e/screenshots.spec.ts`.
 ## Try the live demo
 
 Open **[tender-finder-xrgj.onrender.com](https://tender-finder-xrgj.onrender.com)**: the landing page says what the tool does. Press **Try the demo**, then **Look around as a guest**. The guest view is read-only: every tender, score, piece of evidence, source and report is open, while team members' names, phone numbers and messages stay hidden. Invited people sign in with Google and get their own role. The site runs on free hosting: if nobody has used it for a while, the first page can take up to a minute to load. Everyone shares one demo, so you may see other visitors' changes.
+
+> **If the link says the service is suspended:** the free host's monthly traffic allowance ran out on 29 Dec 2026 (the
+> cause is fixed; see D-027) and it resets on 1 January. Until then, [run it locally](#run-it).
 
 A guest can publish sample tenders and watch them come through. The other drills below change the demo for everyone, so they need a signed-in admin, or run the app locally (two commands, under [Run it](#run-it)) where the development sign-in lets you be anyone.
 
@@ -128,6 +131,13 @@ Optional: a volume at `/app/var` keeps raw portal pages across restarts. `ANTHRO
 | No terminal on the free plan | Sources page, **Demo controls** (admins) | Publish a sample tender, break or fix a portal, issue a change notice: the drills, from the browser |
 
 Supabase is the database because its free plan has no hourly compute limit; an always-on worker would use up Neon's free compute hours by mid-month. One free web service uses about 744 of Render's 750 free hours a month, so do not add a second free service to the same Render workspace. Supabase's free plan has no automatic backups.
+
+**Smoke test after a deploy.** `npm run smoke -- https://<your address>` checks the site from outside, read-only:
+the landing and sign-in pages, `/api/health` (database and worker), HTTPS headers, that the development sign-in is
+off and that pages and the API need a session. Then, as a guest: home and tenders load, no tender links to a private
+or local address, unknown addresses give a readable 404, and a guest cannot list the team. Then by hand: open
+**GEM/2026/B/7704518** (score 78, each check linked to its quote), and **Sources → Publish next GeM bid**, which should
+reach Home and the WhatsApp screen within about a minute.
 
 Test the image locally against an empty database with `docker build -t tender-finder .`, then `docker run -p 3000:3000 -e DATABASE_URL=... -e SESSION_SECRET=<32+ characters> -e WEB_URL=https://... -e GUEST_ACCESS=true tender-finder`.
 
@@ -253,12 +263,15 @@ npm run journey           # 61 checks through the running API, from adding a ten
 npm run eval              # matching and field accuracy on the labelled sample set (no database, no AI)
 npm run drill -- <name>   # the §13 failure drills against the fake portal
 npm run trial:report      # yesterday's trial report to var/trial/<day>.md (or: -- YYYY-MM-DD)
+npm run smoke -- <url>    # read-only check of a running deployment (default http://localhost:3000)
 npm run typecheck
 ```
 
 - **Browser** (`e2e/`, Playwright): every page as a guest and as an admin, at desktop size and at 375 px, with no
   sideways scrolling and no console or server errors; what a guest and a member cannot see; signing out; a reviewer
-  starting a review and commenting; an admin adding a tender. `npm run e2e` needs ports 3000, 4100 and 4300 free and
+  starting a review and commenting; an admin adding a tender; the landing page; form errors; the review queue,
+  sources and WhatsApp screens laid out for a phone. `SHOTS=1 npm run e2e -- e2e/screenshots.spec.ts` retakes the
+  pictures in `docs/screenshots`. `npm run e2e` needs ports 3000, 4100 and 4300 free and
   PostgreSQL on 5433; it builds the dashboard, starts the sample portal and API on a fresh `tender_finder_e2e`
   database, imports the demo data and stops everything afterwards. `E2E_BUILD=0` reuses the last build. On Windows it
   uses the installed Edge; CI installs Chromium. Server logs go to `var/e2e-*.log`.
