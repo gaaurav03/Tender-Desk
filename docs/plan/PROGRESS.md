@@ -4,6 +4,31 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 30 Dec 2026: Trial-run plan and daily report (phase 6c, T-04, T-05)
+
+Branch `phase-6/trial`.
+
+**Done:**
+- `docs/plan/trial-run.md`: why portals and WhatsApp stay simulated (D-003, D-004), what must happen before the
+  trial, the daily routine, the PRD targets that count as a pass (as Reports, Targets measures them), and what to do
+  after.
+- `npm run trial:report [-- YYYY-MM-DD]` (`packages/core/src/trial-report.ts`): one page per IST day in
+  `var/trial/`. "Needs a look" first (sources that did not run or failed, possible gaps, lost alerts, tenders not
+  assessed, the AI limit), then counts by source, messages, review items, status changes and AI spend, and three
+  questions for the team. Reads the database only.
+- README: the trial plan linked, "Not done" brought up to date. T-04 and T-05 are done.
+
+**Checked:** rendering and warnings in unit tests; the queries against PostgreSQL on a day of their own
+(`trial-report.itest.ts`), including a run on the next day that must not be counted; a run on the development
+database.
+
+**Mistakes caught:** the first draft of the pass criteria had a 95% fact-accuracy target the PRD does not set, and put
+the recall sample under Settings. Both were corrected from the targets the Reports page already measures.
+
+**Next:** phase 7, UI and UX (U-01 to U-07).
+
+---
+
 ## 30 Dec 2026: Alert mailbox and licensed feed sources (phase 6b, T-05)
 
 Branch `phase-6/sources`.

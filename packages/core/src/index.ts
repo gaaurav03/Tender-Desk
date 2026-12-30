@@ -20,3 +20,4 @@ export * from './ai-budget';
 export * from './sources';
 export * from './scanning';
 export * from './s3-store';
+export * from './trial-report';
