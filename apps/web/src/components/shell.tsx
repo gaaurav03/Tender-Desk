@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatIST } from '@tf/domain';
 import { api, useApi } from '@/lib/api';
 import type { Me } from '@/lib/types';
+import { BrandMark } from './brand';
 import { Icon, type IconName } from './icons';
 import { SessionProvider } from './session';
 import { Avatar, cx, Kbd, Skeleton, ToastProvider } from './ui';
@@ -185,22 +186,7 @@ export function Shell({ children }: { children: ReactNode }) {
 function Brand({ compact }: { compact?: boolean }) {
   return (
     <Link href="/" className={cx('flex items-center gap-2.5', compact ? '' : 'px-5 pb-4 pt-5')}>
-      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-ink text-white">
-        <svg
-          width="15"
-          height="15"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M4 7h16M4 12h10M4 17h6" />
-          <circle cx="18" cy="16" r="3" />
-        </svg>
-      </span>
+      <BrandMark size={28} />
       <span className="leading-tight">
         <span className="block text-[14px] font-semibold tracking-[-0.01em]">Tender Desk</span>
         {!compact && <span className="block text-[11.5px] text-muted">Northwind Digital</span>}
