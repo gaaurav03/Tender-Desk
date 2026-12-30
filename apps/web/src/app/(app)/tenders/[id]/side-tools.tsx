@@ -118,6 +118,11 @@ export function SideTools({ d, onChanged }: { d: TenderDetail; onChanged: () => 
                   Portal page
                 </a>
               )}
+              {s.url_withheld && (
+                <p className="text-[12px] text-muted">
+                  Sample portal page: it runs inside the demo, so it has no link.
+                </p>
+              )}
             </li>
           ))}
         </ul>

@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import PgBoss from 'pg-boss';
-import { env, isPrivateDatabaseHost, STARTER_GLOSSARY_HI, STARTER_RULES, type Env } from '@tf/config';
+import { env, isPrivateHost, STARTER_GLOSSARY_HI, STARTER_RULES, type Env } from '@tf/config';
 import { connectionOptions, db, one, q, QUEUE_SCHEMA, type Queryable } from '@tf/db';
 import type { CompanyProfileData, RulesConfig } from '@tf/domain';
 import {
@@ -314,7 +314,7 @@ export function svc(): Services {
               pass: e.SMTP_PASS,
               from: e.SMTP_FROM!,
               // A mail catcher on this machine or a private network (Mailpit) may skip TLS; never in production.
-              allowPlainText: e.NODE_ENV !== 'production' && isPrivateDatabaseHost(`smtp://${e.SMTP_HOST}`),
+              allowPlainText: e.NODE_ENV !== 'production' && isPrivateHost(`smtp://${e.SMTP_HOST}`),
             })
           : new OutboxEmail(),
       scanner: e.VIRUS_SCAN === 'clamav' ? new ClamdScanner(e.CLAMAV_HOST!, e.CLAMAV_PORT) : new NoScanner(),

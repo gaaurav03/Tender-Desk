@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
+import { Logo } from '@/components/brand';
 import { Icon } from '@/components/icons';
 import { Avatar, Badge, ErrorState, Notice, Skeleton, Spinner } from '@/components/ui';
 import { api, ApiError, useApi } from '@/lib/api';
@@ -232,30 +233,6 @@ function BrandPanel() {
       </div>
       <p className="text-[12px] text-muted">It never submits a bid. A person decides every time.</p>
     </aside>
-  );
-}
-
-function Logo() {
-  return (
-    <div className="flex items-center gap-2.5">
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink text-white">
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M4 7h16M4 12h10M4 17h6" />
-          <circle cx="18" cy="16" r="3" />
-        </svg>
-      </span>
-      <span className="text-[15px] font-semibold tracking-[-0.01em]">Tender Desk</span>
-    </div>
   );
 }
 

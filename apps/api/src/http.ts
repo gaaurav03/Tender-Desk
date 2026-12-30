@@ -199,7 +199,10 @@ export class ErrorFilter implements ExceptionFilter {
       status = e.getStatus();
       const r = e.getResponse();
       const message = typeof r === 'string' ? r : ((r as { message?: string }).message ?? e.message);
-      body = { code: status === 404 ? 'NOT_FOUND' : 'HTTP_ERROR', message };
+      // U-06: only the framework throws these (an unknown route, a body it cannot read). Its own wording, such as
+      // "Cannot GET /x", is for developers; people get a sentence, and the original goes to the log.
+      body = { code: status === 404 ? 'NOT_FOUND' : 'HTTP_ERROR', message: frameworkMessage(status) };
+      if (status >= 500) this.log.error(`${req.method} ${req.path} ${req.id}: ${message}`);
       // The upload limits, raised by multer while the file arrives: say it in words a person can act on.
       if (status === 413)
         body = { code: 'TOO_LARGE', message: tooLargeMessage(), fieldErrors: { file: tooLargeMessage() } };
@@ -216,6 +219,15 @@ export class ErrorFilter implements ExceptionFilter {
     }
     res.status(status).json({ fieldErrors: {}, ...body, requestId: req.id ?? null });
   }
+}
+
+/** What a person reads for an error the framework raised, by HTTP status. */
+export function frameworkMessage(status: number): string {
+  if (status === 404) return 'There is nothing at this address. Check the link, or go back and try again.';
+  if (status === 405) return 'That action is not available here.';
+  if (status === 400) return 'The request could not be read. Reload the page and try again.';
+  if (status >= 500) return 'Something went wrong on our side. Try again.';
+  return 'The request could not be completed. Reload the page and try again.';
 }
 
 const isPgError = (e: unknown): e is { code: string } =>

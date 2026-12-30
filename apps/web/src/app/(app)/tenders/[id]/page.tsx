@@ -183,6 +183,8 @@ export default function TenderPage({ params }: { params: Promise<{ id: string }>
                 Open on portal
                 <Icon name="external" size={12} />
               </a>
+            ) : t.portal_url_withheld ? (
+              <div className="text-[12px] text-muted">Sample portal, no public page</div>
             ) : (
               <div className="text-[12px] text-muted">{t.added_by_name ? `Added by ${t.added_by_name}` : ''}</div>
             )}
