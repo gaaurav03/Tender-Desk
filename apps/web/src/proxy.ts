@@ -7,10 +7,13 @@ import { dashboardCsp, HSTS, newNonce } from './lib/csp';
  * - Security headers (S-06): a Content-Security-Policy with a fresh nonce, which Next.js reads from the request
  *   headers and puts on its own scripts, and HSTS when the site is reached over https.
  */
+/** The tab and home-screen icons: public, and asked for before anyone signs in. */
+const ICONS = new Set(['/favicon.ico', '/icon.svg', '/apple-icon.png']);
+
 export function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   // The API sets its own headers; the rewrite passes them through.
-  if (pathname.startsWith('/api') || pathname.startsWith('/_next') || pathname === '/favicon.ico') {
+  if (pathname.startsWith('/api') || pathname.startsWith('/_next') || ICONS.has(pathname)) {
     return NextResponse.next();
   }
 
@@ -33,4 +36,4 @@ export function proxy(req: NextRequest) {
   return res;
 }
 
-export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };
+export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png).*)'] };

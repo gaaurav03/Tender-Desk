@@ -51,3 +51,31 @@ test.describe('T-02 every page as an admin', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe('U-06 pages for when something is wrong', () => {
+  test('U-06 an address that is not a page shows a 404 page with a way back', async ({ page }) => {
+    await enterAsGuest(page);
+    const r = await page.goto('/no-such-page');
+    expect(r?.status()).toBe(404);
+    await expect(page.getByRole('heading', { level: 1, name: 'This page does not exist' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Go to the dashboard' })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+  });
+
+  test('U-06 the tab icons are served before anyone signs in', async ({ request }) => {
+    for (const [path, type] of [
+      ['/favicon.ico', /image\/(x-icon|vnd\.microsoft\.icon)/],
+      ['/icon.svg', /image\/svg\+xml/],
+      ['/apple-icon.png', /image\/png/],
+    ] as const) {
+      const r = await request.get(path, { maxRedirects: 0 });
+      expect(r.status(), path).toBe(200);
+      expect(r.headers()['content-type'], path).toMatch(type);
+    }
+  });
+
+  test('U-06 every page names its icon', async ({ page }) => {
+    await page.goto('/login');
+    await expect(page.locator('link[rel="icon"][href*="icon.svg"]')).toHaveCount(1);
+  });
+});
