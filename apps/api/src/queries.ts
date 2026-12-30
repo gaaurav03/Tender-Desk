@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { browserLink, env } from '@tf/config';
 import { db, likeContains, one, q } from '@tf/db';
 import { availableActions, DAY, startOfISTDay, TEAM_STATUSES, WORK_TYPES, type TeamStatus } from '@tf/domain';
 import type { Viewer } from './http';
@@ -158,8 +159,13 @@ export async function tenderDetail(id: string, user: Viewer) {
     [id],
   );
   if (!t) return null;
+  // U-03: on the hosted demo the sample portal runs inside the server; its links would open the visitor's machine.
+  const webUrl = env().WEB_URL;
+  const portalUrl = typeof t.portal_url === 'string' ? t.portal_url : null;
+  t.portal_url = browserLink(portalUrl, webUrl);
+  t.portal_url_withheld = !!portalUrl && !t.portal_url;
   const [
-    sightings,
+    rawSightings,
     assessment,
     facts,
     documents,
@@ -271,6 +277,10 @@ export async function tenderDetail(id: string, user: Viewer) {
       [id],
     ),
   ]);
+  const sightings = rawSightings.map((s) => {
+    const url = browserLink(s.url as string | null, webUrl);
+    return { ...s, url, url_withheld: !!s.url && !url };
+  });
   const openRequired = (checklist as { required: boolean; state: string }[]).filter(
     (x) => x.required && x.state === 'todo',
   ).length;

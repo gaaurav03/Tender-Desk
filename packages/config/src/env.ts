@@ -161,11 +161,14 @@ export function productionProblems(e: Env): string[] {
     problems.push('Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither.');
   }
   if (!e.WEB_URL.startsWith('https://')) problems.push('WEB_URL must be https in production.');
+  else if (isPrivateHost(e.WEB_URL)) {
+    problems.push('WEB_URL must be the public address people open; links in messages are built from it.');
+  }
   if (e.FILE_STORE === 's3' && e.S3_ENDPOINT && !e.S3_ENDPOINT.startsWith('https://'))
     problems.push('S3_ENDPOINT must be https in production.');
   if (e.FEED_URL && !e.FEED_URL.startsWith('https://')) problems.push('FEED_URL must be https in production.');
   if (e.MAILBOX_HOST && !e.MAILBOX_TLS) problems.push('MAILBOX_TLS must be on in production.');
-  if (!isPrivateDatabaseHost(e.DATABASE_URL) && !['require', 'verify'].includes(databaseTls(e))) {
+  if (!isPrivateHost(e.DATABASE_URL) && !['require', 'verify'].includes(databaseTls(e))) {
     problems.push('The database is on another network but DATABASE_SSL is not require or verify.');
   }
   return problems;
@@ -185,9 +188,9 @@ export function databaseTls(e: Pick<Env, 'DATABASE_SSL' | 'DATABASE_URL'>): 'off
 
 /**
  * This machine, a private address, or a bare service name (Docker Compose `db`, a Render private host). Used for
- * the database and for a local mail catcher.
+ * the database, a local mail catcher, and links shown to people (browserLink).
  */
-export function isPrivateDatabaseHost(url: string): boolean {
+export function isPrivateHost(url: string): boolean {
   let host: string;
   try {
     host = new URL(url).hostname.replace(/^\[|\]$/g, '').toLowerCase();
@@ -201,6 +204,16 @@ export function isPrivateDatabaseHost(url: string): boolean {
   if (!ip) return false;
   const [a, b] = [Number(ip[1]), Number(ip[2])];
   return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+/**
+ * U-03: a link as a person's browser should get it. A link to a private address (the sample portal running inside
+ * the hosted demo) would open the visitor's own machine, so it is withheld unless the dashboard itself runs on a
+ * private address, as in development, where the same address works. Anything but http(s) is withheld too.
+ */
+export function browserLink(url: string | null | undefined, webUrl: string): string | null {
+  if (!url || !/^https?:\/\//i.test(url)) return null;
+  return isPrivateHost(url) && !isPrivateHost(webUrl) ? null : url;
 }
 
 function urlParam(url: string, name: string): string | null {

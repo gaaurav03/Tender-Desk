@@ -98,6 +98,8 @@ export interface TenderDetail {
     prebid_at: string | null;
     query_deadline_at: string | null;
     portal_url: string | null;
+    /** U-03: the tender has a portal link, but it points inside the server (the hosted sample portal). */
+    portal_url_withheld?: boolean;
     submission_ref: string | null;
     submitted_at: string | null;
     work_type_confidence: number | null;
@@ -113,6 +115,7 @@ export interface TenderDetail {
     label: string | null;
     source_ref: string;
     url: string | null;
+    url_withheld?: boolean;
     first_seen_at: string;
     last_seen_at: string;
   }[];

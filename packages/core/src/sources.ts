@@ -1,4 +1,4 @@
-import { isPrivateDatabaseHost, type Env } from '@tf/config';
+import { isPrivateHost, type Env } from '@tf/config';
 import {
   AlertMailboxSource,
   GemSource,
@@ -147,7 +147,7 @@ const PORTALS: Record<string, Portal> = {
 /** The alert mailbox's reader, or null until it is set up. Plain IMAP only to a private host outside production. */
 function mailbox(e: Env) {
   if (!e.MAILBOX_HOST || !e.MAILBOX_USER || !e.MAILBOX_PASS) return null;
-  const plainAllowed = e.NODE_ENV !== 'production' && isPrivateDatabaseHost(`imap://${e.MAILBOX_HOST}`);
+  const plainAllowed = e.NODE_ENV !== 'production' && isPrivateHost(`imap://${e.MAILBOX_HOST}`);
   return {
     reader: new ImapReader({
       host: e.MAILBOX_HOST,

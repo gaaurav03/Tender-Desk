@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { adapterProblems, databaseTls, demoSignIn, isPrivateDatabaseHost, parseEnv, productionProblems } from './env';
+import {
+  adapterProblems,
+  browserLink,
+  databaseTls,
+  demoSignIn,
+  isPrivateHost,
+  parseEnv,
+  productionProblems,
+} from './env';
 
 const SECRET = 'a'.repeat(40);
 const prod = (extra: Record<string, string> = {}) =>
@@ -70,10 +78,10 @@ describe('S-07 a database on another network is reached over TLS', () => {
   });
   it('a database on this machine or a private network needs no TLS', () => {
     for (const host of ['localhost', '127.0.0.1', '[::1]', 'db', '10.0.0.5', '172.20.1.1', '192.168.1.9']) {
-      expect(isPrivateDatabaseHost(`postgres://u:p@${host}:5432/x`), host).toBe(true);
+      expect(isPrivateHost(`postgres://u:p@${host}:5432/x`), host).toBe(true);
     }
     for (const host of ['db.example.com', '8.8.8.8', '172.32.0.1', '[2600::1]']) {
-      expect(isPrivateDatabaseHost(`postgres://u:p@${host}:5432/x`), host).toBe(false);
+      expect(isPrivateHost(`postgres://u:p@${host}:5432/x`), host).toBe(false);
     }
   });
 });
@@ -128,5 +136,29 @@ describe('T-05 the alert mailbox and licensed feed settings', () => {
     ).join(' ');
     expect(p).toMatch(/FEED_URL must be https/);
     expect(p).toMatch(/MAILBOX_TLS must be on/);
+  });
+});
+
+describe("U-03 links shown to people never lead to the visitor's own machine", () => {
+  const site = 'https://tenders.example.com';
+  it('U-03 on a public site, a link to the sample portal inside the server is withheld', () => {
+    expect(browserLink('http://localhost:4100/showbidDocument/1', site)).toBeNull();
+    expect(browserLink('http://10.0.0.5/bid', site)).toBeNull();
+    expect(browserLink('https://bidplus.gem.gov.in/showbidDocument/1', site)).toBe(
+      'https://bidplus.gem.gov.in/showbidDocument/1',
+    );
+  });
+  it('U-03 in development the same address works, so it is kept; only http(s) is ever a link', () => {
+    expect(browserLink('http://localhost:4100/x', 'http://localhost:3000')).toBe('http://localhost:4100/x');
+    expect(browserLink('javascript:alert(1)', site)).toBeNull();
+    expect(browserLink(null, site)).toBeNull();
+  });
+  it('U-03 production refuses a WEB_URL that is this machine, since every message link is built from it', () => {
+    expect(productionProblems(prod({ WEB_URL: 'https://localhost:3000' }))).toEqual([
+      'WEB_URL must be the public address people open; links in messages are built from it.',
+    ]);
+    expect(productionProblems(prod({ WEB_URL: 'http://localhost:3000' }))).toEqual([
+      'WEB_URL must be https in production.',
+    ]);
   });
 });
