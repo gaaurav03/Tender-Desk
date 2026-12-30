@@ -51,7 +51,9 @@ const landing = await firstAnswer();
 const landingHtml = await landing.text();
 check(landing.status === 200, 'the landing page answers 200', landing.status);
 check(/software tenders/i.test(landingHtml), 'it says what the tool does');
-check(!/@[a-z0-9-]+\.[a-z]/i.test(landingHtml.replace(/<script[\s\S]*?<\/script>/g, '')), 'it shows no email address');
+// A public page carries no personal data: no email address anywhere in it, scripts included.
+const email = landingHtml.match(/[\w.+-]+@[\w-]+\.[\w.-]+/);
+check(!email, 'it shows no email address', email?.[0]);
 if (LIVE) {
   check(/max-age=\d+/.test(landing.headers.get('strict-transport-security') ?? ''), 'HTTPS is enforced (HSTS)');
   check(!!landing.headers.get('content-security-policy'), 'a content security policy is sent');
