@@ -37,6 +37,7 @@ interface Item {
   tender_number: string;
   closing_at: string | null;
   closing_time_stated: boolean;
+  portal_status: string;
   work_type: WorkType | null;
   work_type_confidence: number | null;
   value_paise: number | null;
@@ -242,7 +243,11 @@ export default function ReviewPage() {
                 <div>
                   <dt className="text-[12px] font-medium text-muted">Closes</dt>
                   <dd className="mt-0.5">
-                    <Closing at={current.closing_at} timeStated={current.closing_time_stated} />
+                    <Closing
+                      at={current.closing_at}
+                      timeStated={current.closing_time_stated}
+                      portalStatus={current.portal_status}
+                    />
                   </dd>
                 </div>
                 <div>
@@ -385,7 +390,7 @@ function ReadOnlyQueue({ items, loading }: { items: Item[]; loading: boolean }) 
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <Badge tone={KIND[i.kind].tone}>{KIND[i.kind].label}</Badge>
-                  <Closing at={i.closing_at} timeStated={i.closing_time_stated} />
+                  <Closing at={i.closing_at} timeStated={i.closing_time_stated} portalStatus={i.portal_status} />
                 </div>
               </li>
             ))}

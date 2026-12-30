@@ -13,6 +13,7 @@ import {
   SourceTag,
   TeamStatusBadge,
   WorkTypeTag,
+  isEnded,
 } from '@/components/tender-bits';
 import {
   Badge,
@@ -305,7 +306,7 @@ function TendersInner() {
                         </td>
                       )}
                       <td className="py-3 pl-4 pr-3">
-                        <ScoreRing score={t.score} level={t.alert_level} size={36} />
+                        <ScoreRing score={t.score} level={t.alert_level} size={36} ended={isEnded(t)} />
                       </td>
                       <td className="max-w-[420px] py-3 pr-4">
                         <Link
@@ -338,7 +339,12 @@ function TendersInner() {
                         <Money paise={t.deposit_paise} compact />
                       </td>
                       <td className="py-3 pr-4">
-                        <Closing at={t.closing_at} timeStated={t.closing_time_stated} conflict={t.closing_conflict} />
+                        <Closing
+                          at={t.closing_at}
+                          timeStated={t.closing_time_stated}
+                          conflict={t.closing_conflict}
+                          portalStatus={t.portal_status}
+                        />
                       </td>
                       <td className="py-3 pr-4">
                         <EligibilityBadge value={t.eligibility} short />
@@ -376,12 +382,17 @@ function TendersInner() {
                     />
                   )}
                   <Link href={`/tenders/${t.id}`} className="flex min-w-0 flex-1 gap-3">
-                    <ScoreRing score={t.score} level={t.alert_level} size={38} />
+                    <ScoreRing score={t.score} level={t.alert_level} size={38} ended={isEnded(t)} />
                     <div className="min-w-0 flex-1">
                       <p className="line-clamp-2 text-[14px] font-medium leading-snug">{t.title}</p>
                       <p className="mt-0.5 truncate text-[12px] text-muted">{t.buyer}</p>
                       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12.5px]">
-                        <Closing at={t.closing_at} timeStated={t.closing_time_stated} compact />
+                        <Closing
+                          at={t.closing_at}
+                          timeStated={t.closing_time_stated}
+                          portalStatus={t.portal_status}
+                          compact
+                        />
                         <Money paise={t.value_paise} compact />
                         <EligibilityBadge value={t.eligibility} short />
                         <TeamStatusBadge status={t.team_status} />

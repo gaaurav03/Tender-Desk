@@ -1,7 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { SKIP_REASON_LABEL, SKIP_REASONS, TEAM_STATUS_LABEL, type SkipReason, type TeamStatus } from '@tf/domain';
+import {
+  endedReason,
+  SKIP_REASON_LABEL,
+  SKIP_REASONS,
+  TEAM_STATUS_LABEL,
+  type SkipReason,
+  type TeamStatus,
+} from '@tf/domain';
 import { Icon } from '@/components/icons';
 import { useCan, useIsGuest, useSession } from '@/components/session';
 import { Button, Dialog, Field, Input, Notice, Select, Textarea, useAction } from '@/components/ui';
@@ -19,6 +26,13 @@ const ACTION_LABEL: Partial<Record<TeamStatus, string>> = {
   lost: 'Lost',
   skipped: 'Skip',
 };
+const ENDED_TEXT = {
+  closed: 'The closing time has passed.',
+  under_evaluation: 'The portal is evaluating the bids.',
+  awarded: 'The portal shows this tender as awarded.',
+  cancelled: 'The portal shows this tender as cancelled.',
+} as const;
+
 const PRIMARY: TeamStatus[] = ['interested', 'preparing', 'ready_for_approval', 'approved', 'submitted', 'reviewing'];
 
 /** Actions follow the status table. Buttons that are not allowed say why. */
@@ -30,7 +44,7 @@ export function DecisionPanel({ d, onChanged }: { d: TenderDetail; onChanged: ()
   const [dialog, setDialog] = useState<TeamStatus | null>(null);
   const [conflict, setConflict] = useState<{ message: string; teamStatus?: string; by?: string | null } | null>(null);
   const { busy, run } = useAction();
-  const closed = !!t.closing_at && new Date(t.closing_at).getTime() <= Date.now();
+  const ended = endedReason({ closingAt: t.closing_at, portalStatus: t.portal_status }, new Date());
   const users = useApi<Page<UserLite>>(canReview ? '/users' : null);
 
   const change = async (to: TeamStatus, extra: Record<string, unknown> = {}) => {
@@ -68,8 +82,10 @@ export function DecisionPanel({ d, onChanged }: { d: TenderDetail; onChanged: ()
     onChanged();
   };
 
-  const primary = d.actions.filter((a) => PRIMARY.includes(a.to));
-  const secondary = d.actions.filter((a) => !PRIMARY.includes(a.to));
+  // U-05: once the tender has ended, the buttons for pursuing it are gone rather than shown disabled.
+  const live = d.actions.filter((a) => a.allowed || !(a.code === 'CLOSED' || a.code === 'CANCELLED'));
+  const primary = live.filter((a) => PRIMARY.includes(a.to));
+  const secondary = live.filter((a) => !PRIMARY.includes(a.to));
 
   return (
     <div className="space-y-4">
@@ -105,9 +121,9 @@ export function DecisionPanel({ d, onChanged }: { d: TenderDetail; onChanged: ()
         </Notice>
       )}
 
-      {canReview && closed && !['submitted', 'won', 'lost'].includes(t.team_status) && (
+      {canReview && ended && !['submitted', 'won', 'lost'].includes(t.team_status) && (
         <Notice tone="neutral" icon="clock">
-          The closing time has passed. Status changes are limited to the outcome.
+          {ENDED_TEXT[ended]} It takes no more bids, so the steps for pursuing it are gone.
         </Notice>
       )}
 
