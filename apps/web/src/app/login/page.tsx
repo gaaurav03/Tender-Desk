@@ -214,16 +214,17 @@ function BrandPanel() {
     { icon: 'bell', text: 'Alerts the bid team on WhatsApp, and tracks each tender to a decision.' },
   ] as const;
   return (
-    <aside className="relative hidden overflow-hidden border-r border-line bg-[#f4f3ee] lg:flex lg:flex-col lg:justify-between lg:p-12">
-      <Logo />
-      <div className="max-w-[460px]">
-        <p className="text-[30px] font-semibold leading-[1.15] tracking-[-0.02em]">
+    <aside className="relative hidden overflow-hidden bg-[#0a0d1f] text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
+      <div aria-hidden="true" className="landing-backdrop absolute inset-0" />
+      <Logo className="relative [&>span:first-child]:ring-1 [&>span:first-child]:ring-white/25" />
+      <div className="relative max-w-[440px]">
+        <p className="text-[32px] font-semibold leading-[1.12] tracking-[-0.025em]">
           Find the government software tenders worth bidding on.
         </p>
         <ul className="mt-8 space-y-4">
           {points.map((p) => (
-            <li key={p.text} className="flex items-start gap-3 text-[14.5px] text-ink-2">
-              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-line bg-surface">
+            <li key={p.text} className="flex items-start gap-3 text-[14.5px] text-[#c9cdea]">
+              <span className="landing-glass mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center !rounded-lg">
                 <Icon name={p.icon} size={14} />
               </span>
               {p.text}
@@ -231,7 +232,19 @@ function BrandPanel() {
           ))}
         </ul>
       </div>
-      <p className="text-[12px] text-muted">It never submits a bid. A person decides every time.</p>
+      {/* The landing page's dossier, drawn in CSS 3D: decoration only. */}
+      <div aria-hidden="true" className="login-dossier">
+        <div className="login-dossier-inner">
+          <span className="login-dossier-page" />
+          <span className="login-dossier-page" />
+          <span className="login-dossier-cover">
+            <span className="login-dossier-kicker">Bid document</span>
+            <span className="login-dossier-title">Hospital management web application</span>
+            <span className="login-dossier-score">82 / 100</span>
+          </span>
+        </div>
+      </div>
+      <p className="relative text-[12px] text-[#8e95bd]">It never submits a bid. A person decides every time.</p>
     </aside>
   );
 }

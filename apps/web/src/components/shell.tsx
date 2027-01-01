@@ -73,7 +73,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </a>
         <div className="min-h-dvh lg:pl-[232px]">
           {/* Sidebar (desktop) */}
-          <aside className="fixed inset-y-0 left-0 z-30 hidden w-[232px] flex-col border-r border-line bg-[#fbfbf9] lg:flex">
+          <aside className="fixed inset-y-0 left-0 z-30 hidden w-[232px] flex-col border-r border-line bg-[linear-gradient(180deg,#fcfcfa,#f7f7f3)] lg:flex">
             <Brand />
             <div className="px-3 pb-2">
               <QuickSearch />
@@ -141,7 +141,10 @@ export function Shell({ children }: { children: ReactNode }) {
               </div>
             )}
             {guest && <GuestBanner />}
-            {children}
+            {/* A short rise on every new page (phase 9b); reduced motion turns it off with every other animation. */}
+            <div key={path} className="animate-page">
+              {children}
+            </div>
           </main>
 
           {/* Bottom tabs (mobile) */}
@@ -202,13 +205,13 @@ function NavLink({ item, active }: { item: NavItem; active: boolean }) {
       href={item.href}
       aria-current={active ? 'page' : undefined}
       className={cx(
-        'flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] font-medium transition-colors',
+        'relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] font-medium transition-colors',
         active
-          ? 'bg-surface text-ink shadow-[var(--shadow-card)] ring-1 ring-line'
+          ? 'bg-surface text-ink shadow-[var(--shadow-card)] ring-1 ring-line before:absolute before:inset-y-2 before:-left-3 before:w-[3px] before:rounded-r-full before:bg-brand'
           : 'text-ink-2 hover:bg-sunken hover:text-ink',
       )}
     >
-      <Icon name={item.icon} size={16} className={active ? 'text-ink' : 'text-muted'} />
+      <Icon name={item.icon} size={16} className={active ? 'text-brand' : 'text-muted'} />
       <span className="flex-1">{item.label}</span>
       {!!item.badge && (
         <span

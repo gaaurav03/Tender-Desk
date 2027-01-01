@@ -258,7 +258,7 @@ export function FormErrorSummary({
       tabIndex={-1}
       role="alert"
       aria-labelledby="form-errors-title"
-      className="rounded-lg border border-[#f3cbc6] bg-bad-soft px-4 py-3 text-[13px] text-bad outline-none focus-visible:ring-3 focus-visible:ring-bad/20"
+      className="rounded-lg border border-[#f3cbc6] border-l-4 border-l-bad bg-bad-soft px-4 py-3 text-[13px] text-bad shadow-[var(--shadow-card)] outline-none animate-slide-up focus-visible:ring-3 focus-visible:ring-bad/20"
     >
       <p id="form-errors-title" className="flex items-center gap-2 font-semibold">
         <Icon name="alert" size={15} />
