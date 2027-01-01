@@ -4,6 +4,36 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 1 Jan 2027: A polished dashboard (phase 9b, U-02)
+
+Branch `phase-9/dashboard-polish`.
+
+**Done:** depth and motion in the existing screens, with no 3D inside the working screens and nothing new to
+download.
+- **Shared styles:**
+  - cards get a soft contact shadow and a wide faint one;
+  - linked counters lift on hover;
+  - buttons press down; the brand button and the logo mark share the landing page's blue gradient;
+  - the active menu item gets a blue edge and icon;
+  - every new page rises in over 280 ms (reduced motion turns it off).
+- **Sign-in page:** the side panel is the landing page's dark room, with the dossier drawn in CSS 3D.
+- **404 and error pages:** the same room, with a floating stack of pages in CSS 3D carrying the code. No script, so
+  they still work when the app around them has failed. Their main button uses the brand style.
+- **Forms:** the error summary gets a red edge, a shadow and a short rise, on top of taking the focus and linking to
+  each field (phase 7b).
+- **README:** the landing page's steps are in the picture table. A note says why the local screenshots' WhatsApp
+  links read `localhost:3000`: the live demo builds them from `WEB_URL`, and a production start refuses a local one.
+
+**Checked:**
+- Full browser suite on a fresh build: 68 passed, 8 skipped by design.
+- Every screenshot retaken with the worker running (36 pictures at 1440 and 375 px) and looked at: home, sign-in,
+  404 and the landing steps at both widths.
+- Lint, format and typecheck pass.
+
+**Next:** deploy, then run the smoke test on the live site.
+
+---
+
 ## 1 Jan 2027: A 3D landing page (phase 9a, U-01)
 
 Branch `phase-9/landing-3d`.
