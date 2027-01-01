@@ -25,11 +25,15 @@ export function BrandMark({ size = 28 }: { size?: number }) {
   );
 }
 
+/**
+ * The logo, linking to the landing page. A plain link, not next/link: the error pages draw it too, some of them
+ * outside the app's router.
+ */
 export function Logo({ className, size = 32 }: { className?: string; size?: number }) {
   return (
-    <div className={`flex items-center gap-2.5 ${className ?? ''}`}>
+    <a href="/" className={`flex w-fit items-center gap-2.5 rounded-lg ${className ?? ''}`}>
       <BrandMark size={size} />
       <span className="text-[15px] font-semibold tracking-[-0.01em]">Tender Desk</span>
-    </div>
+    </a>
   );
 }
