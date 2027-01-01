@@ -4,6 +4,51 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 1 Jan 2027: A film of light fibres, and the app in its style (phase 10, U-01, U-02)
+
+Branch `phase-10/fibre-film`.
+
+**Why:** the 3D dossier of phase 9 read as clumsy, and the working screens looked the same as before. The team
+pointed to MotionSites' scroll films and walk-in flythroughs as the bar.
+
+**Done:**
+- **Landing (D-031):** the top of the page is one continuous film of light fibres, drawn in WebGL2 code
+  (`components/landing/film/`), played by the scroll:
+  - **watch:** a fan of listings streams in from the right and ends in a ragged wall of beads;
+  - **read:** one bright line passes the wall and splits into a brush of facts, beside the quote from page 4;
+  - **score:** the strands twist into an hourglass above the score broken into its parts, 82 of 100;
+  - **alert:** the hourglass collapses into a tube that flies past the lens and opens into an iris, from which the
+    Tender Desk home screen rises with the WhatsApp alert beside it.
+  - The text blocks are HTML: headlines slide in word by word, eyebrows decode, and each block leaves with the
+    scroll. Only one shows at a time. Without WebGL2, with reduced motion or with data saving on, they read as plain
+    sections.
+  - After the film, "How it works" and "What it will not do" are dark glass cards that fade up as they arrive.
+  - three.js is removed; the engine is 9 KB gzip, in its own chunk, against 144 KB before.
+- **The app (`app.css` and the shared components):**
+  - a dark navy sidebar, top bar and bottom tabs with the film's glow; the active item glows;
+  - page headers with the landing page's ring and a line of light under the title;
+  - cards with depth, icon chips in card headers, a breathing glow behind empty states;
+  - counters count up, score rings fill, the active tab's bar grows in;
+  - sections and list rows rise in one after another, and rows light up on hover;
+  - dark buttons and bars use the frame's navy (a new `navy` colour token).
+
+**Checked:**
+- Film frames at 1440 and 390 px, looked at by eye at every beat. Fixed from them: text was hard to read over the
+  brush and the iris (scrims, a darker glass, the brush moved right and made to fall), the hourglass was too big, the
+  tube had a cut end, and on phones the hourglass touched its label.
+- Every dashboard screen at 1440 and 390 px. Fixed from them: a disabled dark button drew white on white (the
+  gradient was read as a colour), and a few buttons were still plain black.
+- Full browser suite on a fresh build: 68 passed, 8 skipped by design. The first run caught a hidden block that
+  stayed visible for 0.8 s when the film started (it made the tilted dashboard look wider than a phone); hiding now
+  waits only for blocks that are leaving.
+- After the phone polish, the landing tests and the public screenshots again on a fresh build: 12 passed.
+- Every screenshot retaken with the worker running (36 pictures) and looked at.
+- Unit tests 301 passed; lint, format and typecheck pass. The engine's chunk: 9 KB gzip.
+
+**Next:** merge after CI, deploy, then run the smoke test on the live site.
+
+---
+
 ## 1 Jan 2027: A polished dashboard (phase 9b, U-02)
 
 Branch `phase-9/dashboard-polish`.
