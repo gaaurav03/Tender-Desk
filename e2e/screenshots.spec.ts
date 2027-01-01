@@ -22,10 +22,15 @@ test('U-02 public pages', async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  // D-030: wait for the 3D scene, then photograph each step once its pose has settled.
+  // D-031: wait for the fibre film, then photograph each step once its part of the film has settled.
   await expect(page.locator('html')).toHaveClass(/\bis-3d\b/, { timeout: 45_000 });
+  await page.waitForTimeout(3000);
   for (const step of ['watch', 'read', 'score', 'alert']) {
-    await page.locator(`[data-step="${step}"]`).evaluate((el) => window.scrollTo(0, (el as HTMLElement).offsetTop));
+    await page.locator(`[data-step="${step}"]`).evaluate((el) => {
+      const film = document.getElementById('story')!;
+      const rest = Number((el as HTMLElement).dataset.rest);
+      window.scrollTo(0, film.offsetTop + rest * (film.offsetHeight - window.innerHeight));
+    });
     await expect(page.locator('#story')).toHaveAttribute('data-active-step', step, { timeout: 30_000 });
     await page.waitForTimeout(5000);
     await shot(page, step === 'watch' ? 'landing' : `landing-${step}`);

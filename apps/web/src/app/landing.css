@@ -1,0 +1,587 @@
+/*
+ * D-031: the landing page's light-fibre film and the sections after it. <html> gets `is-3d` once the film has drawn
+ * its first frame and `no-3d` when it will not run; only these two classes change the layout. Before either, and
+ * with `no-3d`, the four blocks are ordinary sections.
+ */
+html:has(.landing),
+html:has(.landing) body {
+  overflow-x: clip;
+  background: #05060e;
+}
+
+.landing-nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 30;
+  background: linear-gradient(180deg, rgb(5 6 14 / 0.8), rgb(5 6 14 / 0));
+}
+.landing-nav-link {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.62);
+  transition: color 0.2s ease;
+}
+.landing-nav-link:hover {
+  color: #fff;
+}
+
+/* Pills: a white one that leads, a dark glass one that follows. */
+.film-pill {
+  display: inline-flex;
+  height: 48px;
+  align-items: center;
+  gap: 12px;
+  border-radius: 999px;
+  padding: 0 7px 0 24px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    transform 0.25s ease,
+    background-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+.film-pill:active {
+  transform: translateY(1px);
+}
+.film-pill-light {
+  background: #fff;
+  color: #080a16;
+  box-shadow: 0 12px 34px -12px rgb(113 136 255 / 0.75);
+}
+.film-pill-light:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 18px 40px -12px rgb(113 136 255 / 0.95);
+}
+.film-pill-disc {
+  display: flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: radial-gradient(circle at 30% 25%, #a9b8ff, #2e47c9 75%);
+  color: #fff;
+  font-size: 15px;
+  letter-spacing: 0;
+  transition: transform 0.25s ease;
+}
+.film-pill:hover .film-pill-disc {
+  transform: translateX(2px);
+}
+.film-pill-dark {
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(255 255 255 / 0.06);
+  padding: 0 24px;
+  color: #fff;
+  backdrop-filter: blur(12px);
+}
+.film-pill-dark:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+.film-pill-sm {
+  height: 38px;
+  padding: 0 16px;
+  font-size: 11px;
+}
+
+/* The film. */
+.film-stage {
+  position: relative;
+}
+.film-backdrop {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(60% 55% at 88% 52%, rgb(70 92 255 / 0.16), transparent 70%), #05060e;
+}
+.film-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.is-3d .film-canvas {
+  opacity: 1;
+}
+.film-block {
+  position: relative;
+  display: flex;
+  min-height: 100svh;
+  align-items: center;
+  padding: 112px 0 72px;
+}
+.no-3d .film-canvas {
+  display: none;
+}
+.no-3d .film-block {
+  min-height: 0;
+  padding: 64px 0;
+}
+.no-3d .film-block-watch {
+  min-height: 86svh;
+  padding-top: 120px;
+}
+.film-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+@media (min-width: 640px) {
+  .film-inner {
+    padding: 0 32px;
+  }
+}
+@media (min-width: 1024px) {
+  .film-inner {
+    padding: 0 64px;
+  }
+}
+.film-block:not(.film-centred) .film-inner > :not(h1, h2) {
+  max-width: 620px;
+}
+.film-centred {
+  text-align: center;
+}
+
+/* With the film: a tall section, the stage pinned, the blocks layered on it and moved by the scroll. */
+.is-3d .film {
+  height: 640svh;
+}
+.is-3d .film-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+}
+.is-3d .film-block {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  padding: 96px 0 56px;
+  visibility: hidden;
+  pointer-events: none;
+  opacity: calc(1 - var(--out, 0));
+  transform: translate3d(0, calc(var(--out, 0) * -22svh), 0);
+}
+/* A block that has just gone off stays visible while its words slide away (film.tsx removes the class). */
+.is-3d .film-block.is-leaving {
+  visibility: visible;
+}
+.is-3d .film-block::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgb(5 6 14 / 0.78) 0%, rgb(5 6 14 / 0.5) 36%, rgb(5 6 14 / 0) 60%);
+}
+.is-3d .film-block-score::before {
+  background: linear-gradient(0deg, rgb(5 6 14 / 0.85) 0%, rgb(5 6 14 / 0.55) 34%, rgb(5 6 14 / 0) 55%);
+}
+.is-3d .film-block-alert::before {
+  background: radial-gradient(50% 30% at 50% 18%, rgb(5 6 14 / 0.75), rgb(5 6 14 / 0) 100%);
+}
+.is-3d .film-block.is-on {
+  visibility: visible;
+  pointer-events: auto;
+}
+.is-3d .film-block-score {
+  align-items: flex-end;
+  padding-bottom: 7svh;
+}
+.is-3d .film-block-alert {
+  align-items: flex-start;
+  padding-top: 88px;
+}
+
+/* Headlines: each word slides up out of its own line; the rest follows a moment later. */
+.film-w {
+  display: inline-block;
+  overflow: hidden;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+  vertical-align: top;
+}
+.film-w > span {
+  display: inline-block;
+}
+.is-3d .film-block .film-w > span {
+  transform: translateY(112%);
+  transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.is-3d .film-block.is-on .film-w > span {
+  transform: none;
+}
+.is-3d .film-block .film-inner > :not(h1, h2, .film-eyebrow) {
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 0.7s ease 0.3s,
+    transform 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.3s;
+}
+.is-3d .film-block.is-on .film-inner > :not(h1, h2, .film-eyebrow) {
+  opacity: 1;
+  transform: none;
+}
+.is-3d .film-block-alert .film-inner > .film-dash,
+.is-3d .film-block-alert.is-on .film-inner > .film-dash {
+  transition: none;
+  opacity: clamp(0, calc(var(--rise, 0) * 3), 1);
+  transform-origin: 50% 0;
+  transform: perspective(1400px) translate3d(0, calc((1 - var(--rise, 0)) * 62svh), 0)
+    rotateX(calc((1 - var(--rise, 0)) * 48deg));
+}
+
+.film-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  color: rgb(229 233 255 / 0.78);
+  white-space: pre;
+}
+.film-eyebrow::before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  flex: none;
+  border: 2px solid #7188ff;
+  border-radius: 999px;
+  box-shadow:
+    0 0 10px rgb(113 136 255 / 0.9),
+    inset 0 0 4px rgb(113 136 255 / 0.6);
+}
+.film-h1,
+.film-h2 {
+  text-shadow: 0 2px 30px rgb(5 6 14 / 0.7);
+}
+.film-h1 {
+  margin-top: 20px;
+  max-width: 11em;
+  font-size: clamp(38px, 4.4vw, 66px);
+  font-weight: 500;
+  line-height: 1.03;
+  letter-spacing: -0.037em;
+}
+.film-h2 {
+  margin-top: 16px;
+  max-width: 15em;
+  font-size: clamp(30px, 3.5vw, 52px);
+  font-weight: 500;
+  line-height: 1.07;
+  letter-spacing: -0.032em;
+}
+.film-copy {
+  font-size: 16.5px;
+  line-height: 1.65;
+  color: rgb(229 233 255 / 0.66);
+  text-shadow: 0 1px 16px rgb(5 6 14 / 0.9);
+}
+.film-glass {
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.02)), rgb(8 10 26 / 0.62);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 30px 60px -30px rgb(0 0 0 / 0.85);
+  backdrop-filter: blur(16px) saturate(120%);
+}
+.film-mark {
+  border-radius: 4px;
+  background: rgb(255 216 154 / 0.18);
+  padding: 0 3px;
+  color: #ffe9c7;
+  box-shadow: 0 0 0 1px rgb(255 216 154 / 0.35);
+}
+.film-bar {
+  transform-origin: left;
+}
+.is-3d .film-block .film-bar {
+  transform: scaleX(0);
+  transition: transform 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.55s;
+}
+.is-3d .film-block.is-on .film-bar {
+  transform: none;
+}
+.film-scroll {
+  margin-top: 64px;
+  display: none;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.42);
+}
+@media (min-width: 1024px) {
+  .film-scroll {
+    display: flex;
+  }
+}
+.film-scroll-line {
+  display: inline-block;
+  width: 40px;
+  height: 1px;
+  background: currentColor;
+  transform-origin: left;
+  animation: film-scroll 2.4s ease-in-out infinite;
+}
+@keyframes film-scroll {
+  0%,
+  100% {
+    transform: scaleX(0.3);
+  }
+  50% {
+    transform: scaleX(1);
+  }
+}
+
+/* The dashboard that rises at the end: the app's home screen, drawn in HTML. */
+.film-dash {
+  margin: 26px auto 0;
+  width: min(1060px, 100%);
+}
+.film-dash-card {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 16px;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  text-align: left;
+  box-shadow:
+    0 0 0 1px rgb(113 136 255 / 0.16),
+    0 -24px 90px -24px rgb(113 136 255 / 0.5),
+    0 44px 110px -30px rgb(0 0 0 / 0.95);
+}
+.film-dash-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 10px;
+  background: linear-gradient(180deg, #10153a, #090c22);
+}
+.film-dash-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 7px;
+  padding: 6px 8px;
+  font-size: 11.5px;
+  color: rgb(255 255 255 / 0.58);
+}
+.film-dash-nav.is-active {
+  background: rgb(113 136 255 / 0.18);
+  color: #fff;
+  box-shadow: inset 2px 0 0 #8da0ff;
+}
+.film-dash-main {
+  min-width: 0;
+  padding: 16px 18px;
+}
+.film-dash-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: #fff;
+  padding: 3px 9px;
+  font-size: 10.5px;
+  white-space: nowrap;
+  color: var(--color-ink-2);
+}
+.film-dash-stats {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.film-dash-stat {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 10px;
+  background: #fff;
+  padding: 9px 11px;
+  box-shadow: var(--shadow-card);
+}
+.film-dash-grid {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.film-dash-panel {
+  min-width: 0;
+  border-radius: 10px;
+  background: #fff;
+  padding: 11px 12px;
+  box-shadow: var(--shadow-card);
+}
+.film-dash-phone {
+  min-width: 0;
+  border-radius: 12px;
+  background: #e9e4da;
+  padding: 10px;
+}
+.film-dash-due {
+  flex: none;
+  border-radius: 999px;
+  background: var(--color-sunken);
+  padding: 2px 7px;
+  font-size: 10px;
+  white-space: nowrap;
+  color: var(--color-ink-2);
+}
+.film-dash-caption {
+  margin-top: 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: rgb(255 255 255 / 0.5);
+}
+
+/* Phones: the fibres keep to the upper half and the text sits at the bottom; the dashboard is one column. */
+@media (max-width: 767px) {
+  .is-3d .film-block {
+    align-items: flex-end;
+    padding-bottom: 6svh;
+  }
+  .is-3d .film-block::before,
+  .is-3d .film-block-score::before {
+    background: linear-gradient(0deg, rgb(5 6 14 / 0.9) 0%, rgb(5 6 14 / 0.6) 40%, rgb(5 6 14 / 0) 62%);
+  }
+  .is-3d .film-block-alert {
+    align-items: flex-start;
+    padding-top: 84px;
+  }
+  .film-h1 {
+    font-size: 38px;
+  }
+  .film-copy {
+    font-size: 15px;
+  }
+  .film-dash-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .film-dash-side,
+  .film-dash-phone {
+    display: none;
+  }
+  .film-dash-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .film-dash-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-height: 780px) {
+  .film-alert-copy {
+    display: none;
+  }
+}
+
+/* After the film: plain sections that fade up as they arrive. */
+.landing-section {
+  position: relative;
+  background: radial-gradient(50% 40% at 50% 0%, rgb(70 92 255 / 0.08), transparent 70%);
+}
+.landing-title {
+  margin-top: 14px;
+  max-width: 18em;
+  font-size: clamp(28px, 3.4vw, 46px);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.landing-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.09);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.015));
+  padding: 24px;
+  transition:
+    border-color 0.3s ease,
+    transform 0.3s ease;
+}
+.landing-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(60% 80% at 20% 0%, rgb(113 136 255 / 0.22), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+.landing-card:hover {
+  border-color: rgb(113 136 255 / 0.45);
+  transform: translateY(-3px);
+}
+.landing-card:hover::before {
+  opacity: 1;
+}
+.landing-icon {
+  display: flex;
+  width: 38px;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: radial-gradient(circle at 30% 20%, rgb(113 136 255 / 0.55), rgb(46 71 201 / 0.25));
+  color: #fff;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.14),
+    0 8px 24px -8px rgb(113 136 255 / 0.7);
+}
+.landing-cta {
+  margin-top: 56px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border: 1px solid rgb(113 136 255 / 0.3);
+  border-radius: 22px;
+  background: radial-gradient(80% 140% at 100% 0%, rgb(113 136 255 / 0.28), transparent 60%), rgb(255 255 255 / 0.03);
+  padding: 28px;
+}
+
+/* Where the browser supports scroll-driven animations; elsewhere the content is simply there. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}

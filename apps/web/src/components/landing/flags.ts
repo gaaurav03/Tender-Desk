@@ -1,6 +1,6 @@
 /**
- * The two classes on <html> that say whether the landing page's 3D scene runs (D-030). CSS reads only these. This
- * file imports nothing, so checking them does not load three.js.
+ * The two classes on <html> that say whether the landing page's film runs (D-030, D-031). CSS reads only these.
+ * This file imports nothing, so checking them does not load the film's engine.
  */
 export function markNo3d(why: string): null {
   const root = document.documentElement;
@@ -10,11 +10,10 @@ export function markNo3d(why: string): null {
   return null;
 }
 
-/** Whether this browser can draw WebGL at all, asked once on a throwaway canvas. */
-export function webglWorks(): boolean {
+/** Whether this browser can draw WebGL2, asked once on a throwaway canvas. */
+export function webgl2Works(): boolean {
   try {
-    const c = document.createElement('canvas');
-    return Boolean(c.getContext('webgl2') ?? c.getContext('webgl'));
+    return Boolean(document.createElement('canvas').getContext('webgl2'));
   } catch {
     return false;
   }
