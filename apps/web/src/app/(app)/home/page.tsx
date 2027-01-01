@@ -138,7 +138,7 @@ export default function HomePage() {
         </Card>
       )}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <div className="stagger grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {d ? (
           <>
             <Stat
@@ -211,12 +211,12 @@ export default function HomePage() {
             </EmptyState>
           )}
           {d && d.needsAction.length > 0 && (
-            <ul className="divide-y divide-line">
+            <ul className="stagger divide-y divide-line">
               {d.needsAction.map((t) => (
                 <li key={t.id}>
                   <Link
                     href={`/tenders/${t.id}`}
-                    className="group flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-[#fbfbf9] sm:px-5"
+                    className="group flex items-center gap-3.5 px-4 py-3.5 transition-colors row-hover hover:bg-[#f6f7fe] sm:px-5"
                   >
                     <ScoreRing score={t.score} level={t.alert_level} size={40} />
                     <div className="min-w-0 flex-1">
@@ -352,7 +352,10 @@ export default function HomePage() {
             <ul className="divide-y divide-line">
               {d?.recent.map((t) => (
                 <li key={t.id}>
-                  <Link href={`/tenders/${t.id}`} className="flex items-center gap-3 px-5 py-2.5 hover:bg-[#fbfbf9]">
+                  <Link
+                    href={`/tenders/${t.id}`}
+                    className="flex items-center gap-3 px-5 py-2.5 row-hover hover:bg-[#f6f7fe]"
+                  >
                     <ScoreRing score={t.score} level={t.alert_level} size={28} ended={isEnded(t)} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px]">{t.title}</span>

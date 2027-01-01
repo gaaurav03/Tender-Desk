@@ -147,3 +147,23 @@ Asked for after the release: the reviewers judge the UI through the landing page
 **Acceptance:** the existing browser tests pass at 1440 and 375 px; new tests show the scene draws, the steps
 appear in order as the page scrolls, and the page still reads with WebGL off; no console errors; no sideways
 scroll; screenshots retaken and looked at; the extra download for a landing visit is stated (D-030).
+
+### Phase 10: A cinematic landing page and the app in its style (after phase 9, U-01, U-02)
+
+Asked for after phase 9: the 3D dossier read as clumsy, and the working screens looked the same as before. The
+references were MotionSites' scroll films and walk-in flythroughs.
+
+- **10a, landing:** a scroll-driven film of light fibres, drawn in WebGL2 code (MotionSites' "Energy Fibres" design,
+  the one it gives for software, in our colours and story): a fan of listings ends in a wall of beads (watch), one
+  line splits into a brush of facts (read), the strands twist into an hourglass (score), and a tube flies past the
+  lens into an iris from which the Tender Desk dashboard rises (alert). The four text blocks stay HTML and come and go
+  with the film. No video: there is no tool here to make it, and a film per visit would use the free host's monthly
+  traffic (D-027). three.js is removed.
+- **10b, the app:** every screen changes through the shared pieces: a dark navy frame (sidebar, top bar, bottom tabs)
+  with the film's glow around light work areas, page headers with the landing's ring and a line of light, cards with
+  depth, numbers that count up, score rings that fill, sections that rise in one after another, and lists that light
+  up on hover.
+
+**Acceptance:** the browser suite passes at 1440 and 375 px; tests show the film draws, the blocks come in order
+and only one shows at a time, and the page reads the same without WebGL2 or with reduced motion; no console errors;
+no sideways scroll; screenshots retaken and looked at; the landing's extra download is stated (D-031).

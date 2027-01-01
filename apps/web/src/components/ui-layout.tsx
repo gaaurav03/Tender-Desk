@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { type ReactNode } from 'react';
 import { Icon, type IconName } from './icons';
-import { cx } from './ui-base';
+import { cx, useCountUp } from './ui-base';
 
 // ---------- Surfaces ----------
 
@@ -16,16 +16,7 @@ export function Card({
   className?: string;
   as?: 'section' | 'div' | 'article';
 }) {
-  return (
-    <As
-      className={cx(
-        'rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)]',
-        className,
-      )}
-    >
-      {children}
-    </As>
-  );
+  return <As className={cx('card-surface rounded-[var(--radius-card)] border border-line', className)}>{children}</As>;
 }
 
 export function CardHeader({
@@ -43,7 +34,11 @@ export function CardHeader({
     <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
       <div className="min-w-0">
         <h2 className="flex items-center gap-2 text-[14px] font-semibold text-ink">
-          {icon && <Icon name={icon} size={15} className="text-muted" />}
+          {icon && (
+            <span className="icon-chip h-6 w-6">
+              <Icon name={icon} size={13} />
+            </span>
+          )}
           {title}
         </h2>
         {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
@@ -68,10 +63,13 @@ export function PageHeader({
     <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {eyebrow && (
-          <div className="mb-1 text-[12px] font-medium uppercase tracking-[0.06em] text-faint">{eyebrow}</div>
+          <div className="page-eyebrow mb-1.5 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-muted">
+            {eyebrow}
+          </div>
         )}
-        <h1 className="text-[22px] font-semibold tracking-[-0.015em] text-ink sm:text-[24px]">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-[13.5px] text-muted">{description}</p>}
+        <h1 className="text-[23px] font-semibold tracking-[-0.02em] text-ink sm:text-[27px]">{title}</h1>
+        <span className="page-title-line" aria-hidden="true" />
+        {description && <p className="mt-2.5 max-w-2xl text-[13.5px] text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -102,13 +100,13 @@ export function Stat({
           tone === 'bad' ? 'text-bad' : tone === 'warn' ? 'text-warn' : 'text-ink',
         )}
       >
-        {value}
+        {typeof value === 'number' ? <CountUp to={value} /> : value}
       </div>
       {sub && <div className="mt-1.5 text-[12px] text-faint">{sub}</div>}
     </>
   );
   const cls =
-    'group block rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow,transform] duration-200';
+    'card-surface stat-tile group block rounded-[var(--radius-card)] border border-line p-4 transition-[border-color,box-shadow,transform] duration-200';
   return href ? (
     <Link
       href={href}
@@ -120,6 +118,11 @@ export function Stat({
   ) : (
     <div className={cls}>{inner}</div>
   );
+}
+
+/** A number that counts up to its value when it first shows, and moves to a new value when it changes. */
+function CountUp({ to }: { to: number }) {
+  return <>{useCountUp(to)}</>;
 }
 
 export function DefinitionList({

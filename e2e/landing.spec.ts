@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { expectNoSidewaysScroll, PEOPLE, signInAs, watchForErrors } from './helpers';
 
 // U-01: the public landing page at /, and the dashboard at /home.
@@ -11,7 +11,9 @@ test('U-01 a visitor sees the landing page, not the sign-in page, and it leads t
   await expect(
     page.getByRole('heading', { level: 1, name: 'Find the government software tenders worth bidding on.' }),
   ).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: 'How it works' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'From a portal listing to a decision, in four steps.' }),
+  ).toBeVisible();
   await expectNoSidewaysScroll(page);
   // Public: nothing about the team.
   const text = await page.locator('body').innerText();
@@ -45,25 +47,42 @@ test('U-01 the logo opens the landing page, from the dashboard and from the sign
   await expect(page.getByRole('link', { name: 'Open the dashboard' }).first()).toBeVisible();
 });
 
-// D-030: the 3D story. The scene only illustrates the steps; the page must read the same without it.
+// D-031: the light-fibre film. It only acts the text out; the page must read the same without it.
 
-test('D-030 the 3D scene draws and the four steps come in order as the page scrolls', async ({ page }) => {
+/** Scrolls to where a step of the film rests: the film's top plus its share of the film's scroll length. */
+async function scrollToStep(page: Page, step: string) {
+  await page.locator(`[data-step="${step}"]`).evaluate((el) => {
+    const film = document.getElementById('story')!;
+    const rest = Number((el as HTMLElement).dataset.rest);
+    window.scrollTo(0, film.offsetTop + rest * (film.offsetHeight - window.innerHeight));
+  });
+}
+
+test('D-031 the fibre film draws and the four steps come in order as the page scrolls', async ({ page }) => {
   const errors = watchForErrors(page);
   await page.goto('/');
   await expect(page.locator('html')).toHaveClass(/\bis-3d\b/, { timeout: 45_000 });
   const story = page.locator('#story');
   for (const step of ['watch', 'read', 'score', 'alert']) {
-    await page.locator(`[data-step="${step}"]`).evaluate((el) => window.scrollTo(0, (el as HTMLElement).offsetTop));
+    await scrollToStep(page, step);
     await expect(story).toHaveAttribute('data-active-step', step, { timeout: 30_000 });
+    // Only the step on screen is showing; the others are hidden, so their links cannot be clicked by mistake.
+    await expect(page.locator(`[data-step="${step}"]`)).toHaveClass(/\bis-on\b/);
+    await expect(page.locator('.film-block.is-on')).toHaveCount(1);
   }
+  // The film ends on the dashboard, and its link leads to the demo.
+  await expect(page.getByText('An example. The tenders are made up.')).toBeVisible();
   // Scrolling back plays it in reverse.
-  await page.locator('[data-step="read"]').evaluate((el) => window.scrollTo(0, (el as HTMLElement).offsetTop));
+  await scrollToStep(page, 'read');
   await expect(story).toHaveAttribute('data-active-step', 'read', { timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Every fact comes with its page and its words.' })).toBeVisible();
+  // The blocks that have left are hidden once their words have slid away; the tilted dashboard with them.
+  await expect(page.locator('[data-step="alert"]')).toBeHidden();
   await expectNoSidewaysScroll(page);
   expect(errors).toEqual([]);
 });
 
-test('D-030 without WebGL, or with reduced motion, the landing page reads the same without the scene', async ({
+test('D-031 without WebGL2, or with reduced motion, the landing page reads the same without the film', async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -75,7 +94,7 @@ test('D-030 without WebGL, or with reduced motion, the landing page reads the sa
   await page.goto('/');
   await expect(page.locator('html')).toHaveClass(/\bno-3d\b/);
   await expect(page.locator('html')).toHaveAttribute('data-no3d', 'webgl');
-  await expect(page.locator('.landing-stage')).toBeHidden();
+  await expect(page.locator('.film-canvas')).toBeHidden();
   for (const name of [
     'Find the government software tenders worth bidding on.',
     'Every fact comes with its page and its words.',
@@ -84,12 +103,13 @@ test('D-030 without WebGL, or with reduced motion, the landing page reads the sa
   ]) {
     await expect(page.getByRole('heading', { name })).toBeVisible();
   }
-  await expect(page.getByText('An example alert. The tender is made up.')).toBeVisible();
+  await expect(page.getByText('An example. The tenders are made up.')).toBeVisible();
   await expectNoSidewaysScroll(page);
 
   const calm = await page.context().newPage();
   await calm.emulateMedia({ reducedMotion: 'reduce' });
   await calm.goto('/');
   await expect(calm.locator('html')).toHaveAttribute('data-no3d', 'reduced-motion');
+  await expect(calm.getByRole('heading', { name: 'Good matches reach your team on WhatsApp.' })).toBeVisible();
   await calm.close();
 });

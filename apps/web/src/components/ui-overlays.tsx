@@ -95,7 +95,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="pointer-events-auto flex w-full max-w-sm animate-[var(--animate-slide-up)] items-start gap-3 rounded-xl border border-line bg-ink px-4 py-3 text-white shadow-[var(--shadow-pop)]"
+            className="pointer-events-auto flex w-full max-w-sm animate-[var(--animate-slide-up)] items-start gap-3 rounded-xl border border-white/10 bg-navy px-4 py-3 text-white shadow-[var(--shadow-pop)]"
           >
             <Icon
               name={t.tone === 'bad' ? 'alert' : t.tone === 'ok' ? 'check' : 'info'}

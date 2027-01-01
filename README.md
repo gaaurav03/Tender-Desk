@@ -6,17 +6,17 @@ An internal tool for a software company that bids on government work. It watches
 
 Built from the *Software Tender Finder PRD* (24 Dec 2026). Section numbers like §7 refer to that document. What changed after the review of 28 Dec, and why: [docs/plan/changes-after-review.md](docs/plan/changes-after-review.md).
 
-| Landing page: a 3D tender that opens as you scroll | Its page 4, with the quoted value |
+| Landing page: a film of light fibres that plays as you scroll | One tender opened into its facts |
 |---|---|
-| ![Landing page: the headline beside a 3D tender dossier, with scan rings](docs/screenshots/landing.png) | ![Landing page, step 2: the dossier's pages fan out and page 4 shows the quoted value](docs/screenshots/landing-read.png) |
+| ![Landing page: the headline beside a fan of glowing fibres that ends in a wall of beads](docs/screenshots/landing.png) | ![Landing page, step 2: one line of light splits into a brush, beside the quote from page 4](docs/screenshots/landing-read.png) |
 | **Its score, in plain arithmetic** | **Home** |
-| ![Landing page, step 3: a 100-tick dial filled to 82, beside the same score broken into parts](docs/screenshots/landing-score.png) | ![Home: counters, what needs action, source health](docs/screenshots/home.png) |
+| ![Landing page, step 3: the strands twist into an hourglass above the score broken into parts, 82 of 100](docs/screenshots/landing-score.png) | ![Home: counters, what needs action, source health](docs/screenshots/home.png) |
 | **Tender page** | **Sources** |
 | ![Tender page: score parts, eligibility with evidence, decision panel](docs/screenshots/tender.png) | ![Sources: health, policy review and runs for each portal](docs/screenshots/sources.png) |
 | **WhatsApp simulator** | **On a phone (375 px)** |
 | ![WhatsApp alert with Interested, Skip and Not relevant](docs/screenshots/whatsapp.png) | <img src="docs/screenshots/mobile-tender.png" alt="Tender page at 375 px" width="300"> |
 
-More screens: [the landing page's alert step](docs/screenshots/landing-alert.png), [sign-in](docs/screenshots/login.png), [tenders list](docs/screenshots/tenders.png), [review queue](docs/screenshots/review.png), [reports](docs/screenshots/reports.png), [add a tender](docs/screenshots/add.png), [settings](docs/screenshots/settings.png), [profile](docs/screenshots/profile.png), [not found](docs/screenshots/not-found.png).
+More screens: [the landing page's last step, the dashboard rising out of the film](docs/screenshots/landing-alert.png), [sign-in](docs/screenshots/login.png), [tenders list](docs/screenshots/tenders.png), [review queue](docs/screenshots/review.png), [reports](docs/screenshots/reports.png), [add a tender](docs/screenshots/add.png), [settings](docs/screenshots/settings.png), [profile](docs/screenshots/profile.png), [not found](docs/screenshots/not-found.png).
 
 On a phone: [landing](docs/screenshots/mobile-landing.png), [home](docs/screenshots/mobile-home.png), [tenders](docs/screenshots/mobile-tenders.png), [review queue](docs/screenshots/mobile-review.png), [sources](docs/screenshots/mobile-sources.png), [WhatsApp](docs/screenshots/mobile-whatsapp.png), [sign-in](docs/screenshots/mobile-login.png).
 

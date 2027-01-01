@@ -124,7 +124,7 @@ function TendersInner() {
                 </a>
                 <Link
                   href="/add"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-ink px-3.5 text-sm font-medium text-white hover:bg-ink-2"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-navy px-3.5 text-sm font-medium text-white hover:bg-navy-2"
                 >
                   <Icon name="plus" size={15} />
                   Add tender
@@ -215,7 +215,7 @@ function TendersInner() {
 
         {/* Bulk bar */}
         {selected.size > 0 && canReview && (
-          <div className="sticky top-14 z-20 flex flex-wrap items-center gap-2 border-b border-line bg-ink px-4 py-2 text-white lg:top-0">
+          <div className="sticky top-14 z-20 flex flex-wrap items-center gap-2 border-b border-line bg-navy px-4 py-2 text-white lg:top-0">
             <span className="text-[13px] font-medium">{selected.size} selected</span>
             <div className="ml-auto flex gap-2">
               <Button size="sm" variant="secondary" icon="user" onClick={() => setBulk('assign')}>
@@ -280,12 +280,12 @@ function TendersInner() {
                     <th className="py-2.5 pr-4 font-medium">Source</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line">
+                <tbody className="stagger divide-y divide-line">
                   {items.map((t) => (
                     <tr
                       key={t.id}
                       className={cx(
-                        'group align-top transition-colors hover:bg-[#fbfbf9]',
+                        'group align-top transition-colors row-hover hover:bg-[#f6f7fe]',
                         selected.has(t.id) && 'bg-brand-soft/50',
                       )}
                     >
@@ -363,7 +363,7 @@ function TendersInner() {
             </div>
 
             {/* Mobile cards */}
-            <ul className="divide-y divide-line lg:hidden">
+            <ul className="stagger divide-y divide-line lg:hidden">
               {items.map((t) => (
                 <li key={t.id} className="flex gap-3 px-4 py-3.5">
                   {canReview && (

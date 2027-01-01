@@ -213,7 +213,7 @@ function WhatsAppPageInner() {
                   onClick={() => setUserId(u.id)}
                   className={cx(
                     'flex w-full items-center gap-3 px-4 py-3 text-left max-lg:pr-5',
-                    u.id === userId ? 'bg-sunken' : 'hover:bg-[#fbfbf9]',
+                    u.id === userId ? 'bg-sunken' : 'row-hover hover:bg-[#f6f7fe]',
                   )}
                 >
                   <Avatar name={u.name} size={32} />

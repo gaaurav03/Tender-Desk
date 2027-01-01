@@ -222,7 +222,7 @@ export function Tabs<T extends string>({
         >
           {t.label}
           {t.count ? <span className="num rounded-full bg-sunken px-1.5 text-[11px] text-muted">{t.count}</span> : null}
-          {value === t.value && <span className="absolute inset-x-1.5 bottom-0 h-0.5 rounded-full bg-ink" />}
+          {value === t.value && <span className="tab-bar absolute inset-x-1.5 bottom-0 h-0.5 rounded-full" />}
         </button>
       ))}
     </div>

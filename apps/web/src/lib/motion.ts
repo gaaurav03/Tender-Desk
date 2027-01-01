@@ -1,5 +1,5 @@
 /**
- * Plain functions of one scroll value, for the landing page's 3D story (D-030). No DOM and no three.js here, so
+ * Plain functions of one scroll value, for the landing page's story (D-030, D-031). No DOM and no WebGL here, so
  * they are unit-tested and the scene plays the same forwards and backwards.
  */
 
@@ -85,12 +85,12 @@ export function shown(p: number, a: number, b: number, c: number, d: number): nu
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
 /**
- * The story's four steps and where each rests. The scene and the page's text read the same list, so a headline is
- * on screen exactly while its pose holds.
+ * The story's four steps and where each rests (D-031: the fibre film's beats). The scene and the page's text read
+ * the same list, so a headline is on screen exactly while its part of the film plays.
  */
 export const STEPS = ['watch', 'read', 'score', 'alert'] as const;
 export type Step = (typeof STEPS)[number];
-export const RESTS: Record<Step, number> = { watch: 0, read: 1 / 3, score: 2 / 3, alert: 1 };
+export const RESTS: Record<Step, number> = { watch: 0, read: 0.28, score: 0.67, alert: 1 };
 
 /** The step whose rest is nearest to `p`. */
 export function stepAt(p: number): Step {

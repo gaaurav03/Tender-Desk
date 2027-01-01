@@ -289,3 +289,29 @@ Format: **context** (what forced a choice), **decision**, **consequences** (what
   build), in its own chunk, only when the scene runs.
   Headless browsers draw WebGL in software, so the browser tests check that the scene draws, not how it looks; the
   screenshots are looked at by eye.
+- **Superseded** by D-031 (phase 10): the dossier was replaced by a film of light fibres, and three.js removed.
+
+### D-031: The landing page as a film of light fibres, in WebGL2 code
+- **Context:** phase 10. The phase 9 dossier (D-030) looked clumsy next to the references the team pointed to:
+  MotionSites' scroll films and walk-in flythroughs. Those are made from generated video. There is no image or
+  video generator here, and about 15 MB of film per visit would use up the free host's 5 GB a month (D-027) within a
+  few hundred visits.
+- **Decision:**
+  - **A film made of code:** MotionSites' "Energy Fibres" design, which its skill gives for software and data
+    products, rebuilt for our story and colours. Thousands of glowing strands are instanced ribbons whose paths
+    are worked out on the graphics card; light adds up in a half-float picture, two blurred copies give the glow,
+    and a soft curve keeps bright overlaps from clipping. No images, video or fonts to download.
+  - **Plain WebGL2, no library.** The film needs a handful of draw calls; three.js (D-030) is removed.
+  - **One smoothed scroll value drives everything**, as in D-030: the fibres' keyframe tracks
+    (`components/landing/film/tracks.ts`) and the text blocks' windows (`src/lib/film.ts`, unit-tested) read the same
+    value, so a headline shows exactly while its part plays, and scrolling back plays it in reverse.
+  - **The text never depends on the film.** The four blocks and the closing dashboard are HTML. Without WebGL2, with
+    reduced motion or with data saving on, `<html>` gets `no-3d` and they read as plain sections.
+  - **The app follows in CSS and shared components only** (`app.css`): a dark navy frame around light work areas,
+    so long tender text stays easy to read. Motion explains a change (a page arriving, a number moving, a score
+    filling) and reduced motion turns it all off.
+- **Consequences:** the film's engine loads in its own chunk, only when it runs: 9 KB gzip, measured on the
+  production build, against 144 KB for three.js and the old scene. It draws only while on screen and the tab is
+  visible.
+  Headless browsers draw WebGL in software, so the tests check that the film draws and the blocks move in order,
+  and the screenshots are looked at by eye.

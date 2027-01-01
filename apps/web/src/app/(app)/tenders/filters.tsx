@@ -39,7 +39,7 @@ export function Chip({ on, onClick, children }: { on: boolean; onClick: () => vo
       onClick={onClick}
       className={cx(
         'h-7 rounded-full border px-2.5 text-[12.5px] font-medium transition-colors',
-        on ? 'border-ink bg-ink text-white' : 'border-line-strong bg-surface text-ink-2 hover:border-[#c0beb5]',
+        on ? 'border-navy bg-navy text-white' : 'border-line-strong bg-surface text-ink-2 hover:border-[#c0beb5]',
       )}
     >
       {children}

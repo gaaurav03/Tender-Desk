@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
@@ -26,6 +26,38 @@ export function Kbd({ children }: { children: ReactNode }) {
       {children}
     </kbd>
   );
+}
+
+/**
+ * D-031: a whole number that runs up to `to` over 0.7 s when it first appears, and from the old value to the new one
+ * when it changes. With reduced motion it shows the value at once. Server rendering shows the value itself.
+ */
+export function useCountUp(to: number): number {
+  const [shown, setShown] = useState(to);
+  const from = useRef(0);
+  useEffect(() => {
+    if (!Number.isFinite(to) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      from.current = to;
+      setShown(to);
+      return;
+    }
+    const start = performance.now();
+    const a = from.current;
+    let raf = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / 700);
+      const eased = 1 - (1 - t) ** 3;
+      setShown(Math.round(a + (to - a) * eased));
+      if (t < 1) raf = requestAnimationFrame(tick);
+      else from.current = to;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      from.current = to;
+    };
+  }, [to]);
+  return shown;
 }
 
 // ---------- States ----------

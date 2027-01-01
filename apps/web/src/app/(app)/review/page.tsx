@@ -216,7 +216,7 @@ export default function ReviewPage() {
                       'block w-full px-4 py-3 text-left transition-colors',
                       i.id === current.id
                         ? 'bg-brand-soft/60 shadow-[inset_3px_0_0_var(--color-brand)]'
-                        : 'hover:bg-[#fbfbf9]',
+                        : 'row-hover hover:bg-[#f6f7fe]',
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">

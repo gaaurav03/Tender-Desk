@@ -1,0 +1,298 @@
+/*
+ * D-031, the app: the dashboard screens in the landing page's style. A dark navy frame (sidebar, top bar, bottom tabs)
+ * around light work areas, so long tender text stays easy to read; a faint glow of the film's blue; and motion that
+ * explains a change: pages rise in, sections follow one another, numbers count up and score rings fill. Reduced
+ * motion turns every animation off (globals.css). In the components layer, so a utility class still wins.
+ */
+
+@layer components {
+  /* The frame. */
+  .app-side {
+    background:
+      radial-gradient(120% 40% at 0% 0%, rgb(113 136 255 / 0.24), transparent 62%),
+      radial-gradient(90% 30% at 100% 100%, rgb(113 136 255 / 0.1), transparent 70%),
+      linear-gradient(180deg, #0d1233 0%, #080b20 100%);
+    border-right: 1px solid rgb(255 255 255 / 0.06);
+    color: #fff;
+  }
+  .app-side::after {
+    /* Three fine fibres of light across the top corner, the film's motif at rest. */
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 180px;
+    pointer-events: none;
+    background:
+      linear-gradient(162deg, transparent 46%, rgb(169 184 255 / 0.22) 47%, transparent 48%),
+      linear-gradient(168deg, transparent 56%, rgb(169 184 255 / 0.14) 56.6%, transparent 57.4%),
+      linear-gradient(156deg, transparent 64%, rgb(169 184 255 / 0.1) 64.5%, transparent 65.2%);
+    mask-image: linear-gradient(180deg, #000 30%, transparent);
+  }
+  .app-side-search {
+    border: 1px solid rgb(255 255 255 / 0.1);
+    background: rgb(255 255 255 / 0.06);
+    color: #fff;
+    transition:
+      border-color 0.2s ease,
+      background-color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+  .app-side-search::placeholder {
+    color: rgb(255 255 255 / 0.4);
+  }
+  .app-side-search:focus {
+    border-color: rgb(141 160 255 / 0.7);
+    background: rgb(255 255 255 / 0.09);
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(113 136 255 / 0.25);
+  }
+  .app-nav {
+    color: rgb(255 255 255 / 0.66);
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+  .app-nav:hover {
+    background: rgb(255 255 255 / 0.06);
+    color: #fff;
+  }
+  .app-nav[aria-current='page'] {
+    background: linear-gradient(90deg, rgb(113 136 255 / 0.26), rgb(113 136 255 / 0.06));
+    color: #fff;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+  .app-nav[aria-current='page']::before {
+    content: '';
+    position: absolute;
+    inset: 8px auto 8px -12px;
+    width: 3px;
+    border-radius: 0 999px 999px 0;
+    background: #a9b8ff;
+    box-shadow: 0 0 12px 1px rgb(141 160 255 / 0.9);
+  }
+  .app-nav[aria-current='page'] svg {
+    color: #b4c1ff;
+    filter: drop-shadow(0 0 6px rgb(141 160 255 / 0.7));
+  }
+  .app-bar {
+    background: rgb(10 13 36 / 0.92);
+    border-color: rgb(255 255 255 / 0.08);
+    color: #fff;
+    backdrop-filter: blur(14px) saturate(140%);
+  }
+  .app-tab {
+    color: rgb(255 255 255 / 0.55);
+    transition: color 0.2s ease;
+  }
+  .app-tab[aria-current='page'] {
+    color: #fff;
+  }
+  .app-tab[aria-current='page']::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 30%;
+    right: 30%;
+    height: 2px;
+    border-radius: 0 0 2px 2px;
+    background: #a9b8ff;
+    box-shadow: 0 0 10px rgb(141 160 255 / 0.9);
+  }
+  .app-canvas {
+    background:
+      radial-gradient(60% 320px at 85% -80px, rgb(113 136 255 / 0.16), transparent 70%),
+      radial-gradient(40% 260px at 10% -60px, rgb(120 80 255 / 0.07), transparent 70%), var(--color-canvas);
+    background-repeat: no-repeat;
+  }
+
+  /* Page headers: the landing page's ring before the eyebrow, and a short line of light under the title. */
+  .page-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .page-eyebrow::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border: 2px solid var(--color-brand);
+    border-radius: 999px;
+    box-shadow: 0 0 8px rgb(46 71 201 / 0.45);
+  }
+  .page-title-line {
+    display: block;
+    width: 44px;
+    height: 3px;
+    margin-top: 10px;
+    border-radius: 999px;
+    background: var(--gradient-brand);
+    box-shadow: 0 0 14px rgb(91 116 255 / 0.55);
+    transform-origin: left;
+    animation: line-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+  }
+  @keyframes line-in {
+    from {
+      transform: scaleX(0);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  /* Sections of a page come in one after another; so do the items of a `stagger` list. */
+  .animate-page > *,
+  .stagger > * {
+    animation: rise 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .animate-page > :nth-child(2),
+  .stagger > :nth-child(2) {
+    animation-delay: 50ms;
+  }
+  .animate-page > :nth-child(3),
+  .stagger > :nth-child(3) {
+    animation-delay: 100ms;
+  }
+  .animate-page > :nth-child(4),
+  .stagger > :nth-child(4) {
+    animation-delay: 150ms;
+  }
+  .animate-page > :nth-child(5),
+  .stagger > :nth-child(5) {
+    animation-delay: 200ms;
+  }
+  .animate-page > :nth-child(6),
+  .stagger > :nth-child(6) {
+    animation-delay: 250ms;
+  }
+  .animate-page > :nth-child(n + 7),
+  .stagger > :nth-child(n + 7) {
+    animation-delay: 300ms;
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+      filter: blur(3px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+
+  /* Surfaces. */
+  .card-surface {
+    background: linear-gradient(180deg, #fff 0%, #fdfdfb 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      var(--shadow-card);
+    transition:
+      border-color 0.25s ease,
+      box-shadow 0.25s ease;
+  }
+  .card-surface:hover {
+    border-color: var(--color-line-strong);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      var(--shadow-lift);
+  }
+  .icon-chip {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: linear-gradient(160deg, #eef1fc, #e2e7fb);
+    color: var(--color-brand);
+    box-shadow: inset 0 0 0 1px rgb(46 71 201 / 0.12);
+  }
+  .stat-tile {
+    position: relative;
+    overflow: hidden;
+  }
+  .stat-tile::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    background: var(--gradient-brand);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  .stat-tile:hover::after {
+    opacity: 1;
+  }
+
+  /* A score ring fills to its score once, when it first appears. */
+  .ring-fill {
+    animation: ring-fill 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+  }
+  @keyframes ring-fill {
+    from {
+      stroke-dashoffset: var(--ring-c);
+    }
+  }
+
+  /* The active tab's bar grows in from the middle. */
+  .tab-bar {
+    background: var(--gradient-brand);
+    box-shadow: 0 0 10px rgb(91 116 255 / 0.5);
+    animation: tab-in 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes tab-in {
+    from {
+      transform: scaleX(0.2);
+      opacity: 0;
+    }
+  }
+
+  /* An empty state's icon sits in a soft glow that breathes. */
+  .empty-chip {
+    position: relative;
+  }
+  .empty-chip::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border-radius: 16px;
+    background: radial-gradient(closest-side, rgb(113 136 255 / 0.22), transparent);
+    animation: breathe 3.2s ease-in-out infinite;
+  }
+  @keyframes breathe {
+    0%,
+    100% {
+      opacity: 0.5;
+      transform: scale(0.92);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.05);
+    }
+  }
+
+  /* Rows of a list light up on hover with an edge of the brand colour. */
+  .row-hover {
+    position: relative;
+    transition: background-color 0.18s ease;
+  }
+  .row-hover::before {
+    content: '';
+    position: absolute;
+    inset: 6px auto 6px 0;
+    width: 2px;
+    border-radius: 999px;
+    background: var(--color-brand);
+    opacity: 0;
+    transform: scaleY(0.4);
+    transition:
+      opacity 0.18s ease,
+      transform 0.18s ease;
+  }
+  .row-hover:hover::before {
+    opacity: 1;
+    transform: none;
+  }
+}
