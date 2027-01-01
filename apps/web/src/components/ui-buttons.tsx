@@ -11,7 +11,7 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'brand';
 
 const VARIANT: Record<Variant, string> = {
   primary:
-    'bg-ink text-white hover:bg-ink-2 shadow-[0_1px_0_rgb(255_255_255/0.1)_inset,0_6px_14px_-8px_rgb(26_26_23/0.7)]',
+    'bg-[image:linear-gradient(180deg,var(--color-navy-2),var(--color-navy))] text-white hover:brightness-125 shadow-[0_1px_0_rgb(255_255_255/0.12)_inset,0_8px_18px_-8px_rgb(17_21_58/0.8)]',
   brand:
     'bg-[image:var(--gradient-brand)] text-white hover:brightness-110 shadow-[0_1px_0_rgb(255_255_255/0.18)_inset,0_8px_20px_-8px_rgb(46_71_201/0.7)]',
   secondary: 'bg-surface text-ink border border-line-strong hover:bg-sunken hover:border-[#c8c6bd]',

@@ -140,7 +140,7 @@ export function DocumentsPanel({ d, onChanged }: { d: TenderDetail; onChanged: (
               ) : null}
               {canAct && ['failed', 'needs_manual'].includes(doc.read_status) && (
                 <label
-                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-ink px-2.5 text-[13px] font-medium text-white hover:bg-ink-2"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-navy px-2.5 text-[13px] font-medium text-white hover:bg-navy-2"
                   onClick={() => setReplaces(doc.id)}
                 >
                   <Icon name="upload" size={14} />

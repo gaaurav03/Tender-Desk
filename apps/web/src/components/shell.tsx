@@ -71,45 +71,45 @@ export function Shell({ children }: { children: ReactNode }) {
         >
           Skip to content
         </a>
-        <div className="min-h-dvh lg:pl-[232px]">
+        <div className="app-canvas min-h-dvh lg:pl-[232px]">
           {/* Sidebar (desktop) */}
-          <aside className="fixed inset-y-0 left-0 z-30 hidden w-[232px] flex-col border-r border-line bg-[linear-gradient(180deg,#fcfcfa,#f7f7f3)] lg:flex">
+          <aside className="app-side fixed inset-y-0 left-0 z-30 hidden w-[232px] flex-col lg:flex">
             <Brand />
             <div className="px-3 pb-2">
               <QuickSearch />
             </div>
-            <nav className="flex-1 space-y-0.5 px-3 py-2" aria-label="Main">
+            <nav className="relative flex-1 space-y-0.5 px-3 py-2" aria-label="Main">
               {visible.map((n) => (
                 <NavLink key={n.href} item={n} active={active(n.href)} />
               ))}
             </nav>
-            <div className="border-t border-line p-3">
+            <div className="relative border-t border-white/10 p-3">
               {workerStale && (
                 <div
-                  className="mb-2 flex items-center gap-2 rounded-md bg-bad-soft px-2.5 py-1.5 text-[12px] font-medium text-bad"
+                  className="mb-2 flex items-center gap-2 rounded-md bg-[#b42318]/25 px-2.5 py-1.5 text-[12px] font-medium text-[#ffb4ab] ring-1 ring-[#ff8a7a]/30"
                   role="alert"
                 >
                   <Icon name="alert" size={13} /> Worker not running
                 </div>
               )}
-              <UserMenu me={me.data} />
+              <UserMenu me={me.data} dark />
             </div>
           </aside>
 
           {/* Top bar (mobile) */}
-          <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-canvas/90 px-4 backdrop-blur lg:hidden">
+          <header className="app-bar sticky top-0 z-30 flex h-14 items-center justify-between border-b px-4 lg:hidden">
             <Brand compact />
             <div className="flex items-center gap-1">
               <Link
                 href="/tenders?focus=search"
-                className="rounded-lg p-2 text-ink-2 hover:bg-sunken"
+                className="rounded-lg p-2 text-white/80 hover:bg-white/10 hover:text-white"
                 aria-label="Search tenders"
               >
                 <Icon name="search" size={18} />
               </Link>
               <button
                 onClick={() => setMenu((v) => !v)}
-                className="rounded-lg p-2 text-ink-2 hover:bg-sunken"
+                className="rounded-lg p-2 text-white/80 hover:bg-white/10 hover:text-white"
                 aria-label="Menu"
                 aria-expanded={menu}
               >
@@ -118,14 +118,14 @@ export function Shell({ children }: { children: ReactNode }) {
             </div>
           </header>
           {menu && (
-            <div className="fixed inset-x-0 top-14 z-30 animate-[var(--animate-fade-in)] border-b border-line bg-surface p-3 shadow-[var(--shadow-pop)] lg:hidden">
+            <div className="app-side fixed inset-x-0 top-14 z-30 animate-[var(--animate-slide-up)] border-b border-white/10 p-3 shadow-[var(--shadow-pop)] lg:hidden">
               <nav className="grid gap-0.5" aria-label="Main">
                 {visible.map((n) => (
                   <NavLink key={n.href} item={n} active={active(n.href)} />
                 ))}
               </nav>
-              <div className="mt-2 border-t border-line pt-2">
-                <UserMenu me={me.data} />
+              <div className="relative mt-2 border-t border-white/10 pt-2">
+                <UserMenu me={me.data} dark />
               </div>
             </div>
           )}
@@ -149,7 +149,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
           {/* Bottom tabs (mobile) */}
           <nav
-            className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+            className="app-bar fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] lg:hidden"
             aria-label="Quick"
           >
             {visible
@@ -159,10 +159,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 <Link
                   key={n.href}
                   href={n.href}
-                  className={cx(
-                    'relative flex flex-col items-center gap-0.5 py-2 text-[10.5px] font-medium',
-                    active(n.href) ? 'text-ink' : 'text-muted',
-                  )}
+                  className="app-tab relative flex flex-col items-center gap-0.5 py-2 text-[10.5px] font-medium"
                   aria-current={active(n.href) ? 'page' : undefined}
                 >
                   <Icon name={n.icon} size={19} />
@@ -171,7 +168,7 @@ export function Shell({ children }: { children: ReactNode }) {
                     <span
                       className={cx(
                         'num absolute right-[22%] top-1 min-w-4 rounded-full px-1 text-[10px] leading-4 text-white',
-                        n.tone === 'bad' ? 'bg-bad' : 'bg-ink',
+                        n.tone === 'bad' ? 'bg-bad' : 'bg-brand',
                       )}
                     >
                       {n.badge}
@@ -189,11 +186,11 @@ export function Shell({ children }: { children: ReactNode }) {
 /** The logo opens the landing page; "Home" in the menu is the dashboard. */
 function Brand({ compact }: { compact?: boolean }) {
   return (
-    <Link href="/" className={cx('flex items-center gap-2.5', compact ? '' : 'px-5 pb-4 pt-5')}>
+    <Link href="/" className={cx('relative flex items-center gap-2.5 text-white', compact ? '' : 'px-5 pb-4 pt-5')}>
       <BrandMark size={28} />
       <span className="leading-tight">
         <span className="block text-[14px] font-semibold tracking-[-0.01em]">Tender Desk</span>
-        {!compact && <span className="block text-[11.5px] text-muted">Northwind Digital</span>}
+        {!compact && <span className="block text-[11.5px] text-white/50">Northwind Digital</span>}
       </span>
     </Link>
   );
@@ -204,20 +201,15 @@ function NavLink({ item, active }: { item: NavItem; active: boolean }) {
     <Link
       href={item.href}
       aria-current={active ? 'page' : undefined}
-      className={cx(
-        'relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] font-medium transition-colors',
-        active
-          ? 'bg-surface text-ink shadow-[var(--shadow-card)] ring-1 ring-line before:absolute before:inset-y-2 before:-left-3 before:w-[3px] before:rounded-r-full before:bg-brand'
-          : 'text-ink-2 hover:bg-sunken hover:text-ink',
-      )}
+      className="app-nav relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] font-medium"
     >
-      <Icon name={item.icon} size={16} className={active ? 'text-brand' : 'text-muted'} />
+      <Icon name={item.icon} size={16} className={active ? undefined : 'text-white/45'} />
       <span className="flex-1">{item.label}</span>
       {!!item.badge && (
         <span
           className={cx(
             'num min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold leading-5',
-            item.tone === 'bad' ? 'bg-bad text-white' : 'bg-sunken text-ink-2 ring-1 ring-line',
+            item.tone === 'bad' ? 'bg-bad text-white' : 'bg-white/12 text-white ring-1 ring-white/15',
           )}
         >
           {item.badge}
@@ -256,27 +248,27 @@ function QuickSearch() {
       <Icon
         name="search"
         size={14}
-        className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint"
+        className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-white/40"
       />
       <input
         ref={ref}
         type="search"
         placeholder="Search tenders"
         aria-label="Search tenders"
-        className="h-8 w-full rounded-lg border border-line bg-surface pl-8 pr-8 text-[13px] placeholder:text-faint focus:border-brand focus:outline-none focus:ring-3 focus:ring-brand/15"
+        className="app-side-search h-8 w-full rounded-lg pl-8 pr-8 text-[13px]"
       />
-      <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2">
+      <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 opacity-60 invert">
         <Kbd>/</Kbd>
       </span>
     </form>
   );
 }
 
-function UserMenu({ me }: { me: Me | undefined }) {
+function UserMenu({ me, dark }: { me: Me | undefined; dark?: boolean }) {
   const [open, setOpen] = useState(false);
   if (!me)
     return (
-      <div className="flex items-center gap-2.5 px-1">
+      <div className={cx('flex items-center gap-2.5 px-1', dark && 'opacity-25')}>
         <Skeleton className="h-7 w-7 rounded-full" />
         <Skeleton className="w-24" />
       </div>
@@ -285,18 +277,23 @@ function UserMenu({ me }: { me: Me | undefined }) {
     <div className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left hover:bg-sunken"
+        className={cx(
+          'flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left',
+          dark ? 'text-white hover:bg-white/8' : 'hover:bg-sunken',
+        )}
         aria-expanded={open}
       >
         <Avatar name={me.user.name} size={28} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-medium">{me.user.name}</span>
-          <span className="block text-[11.5px] capitalize text-muted">{me.user.role}</span>
+          <span className={cx('block text-[11.5px] capitalize', dark ? 'text-white/50' : 'text-muted')}>
+            {me.user.role}
+          </span>
         </span>
-        <Icon name="chevronDown" size={14} className="text-muted" />
+        <Icon name="chevronDown" size={14} className={dark ? 'text-white/50' : 'text-muted'} />
       </button>
       {open && (
-        <div className="absolute bottom-full left-0 right-0 z-40 mb-1 animate-[var(--animate-fade-in)] rounded-xl border border-line bg-surface p-1 shadow-[var(--shadow-pop)] max-lg:bottom-auto max-lg:top-full max-lg:mt-1">
+        <div className="absolute bottom-full left-0 right-0 z-40 mb-1 animate-[var(--animate-slide-up)] rounded-xl border border-line bg-surface p-1 text-ink shadow-[var(--shadow-pop)] max-lg:bottom-auto max-lg:top-full max-lg:mt-1">
           {me.user.email && <div className="px-2.5 py-2 text-[12px] text-muted">{me.user.email}</div>}
           {me.user.role !== 'guest' && (
             <Link

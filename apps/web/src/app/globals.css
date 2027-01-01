@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './landing.css';
+@import './app.css';
 
 /* Design tokens. Status colours carry meaning only and always appear with text. */
 @theme {
@@ -21,6 +22,9 @@
   --color-brand: #2e47c9;
   --color-brand-ink: #2238a8;
   --color-brand-soft: #eef1fc;
+  /* D-031: the navy of the app frame, for dark buttons and bars. */
+  --color-navy: #11153a;
+  --color-navy-2: #1b2050;
 
   --color-ok: #137447;
   --color-ok-soft: #e7f4ec;
@@ -64,7 +68,8 @@
   @keyframes page-in {
     from {
       opacity: 0;
-      transform: translateY(8px);
+      transform: translateY(10px);
+      filter: blur(4px);
     }
     to {
       opacity: 1;
@@ -116,7 +121,7 @@
     font-variant-numeric: tabular-nums;
   }
   .skeleton {
-    background: linear-gradient(90deg, #ecebe6 25%, #f5f4f0 50%, #ecebe6 75%);
+    background: linear-gradient(90deg, #ecebe8 25%, #f1f2fb 50%, #ecebe8 75%);
     background-size: 200% 100%;
     animation: var(--animate-shimmer);
     border-radius: 6px;

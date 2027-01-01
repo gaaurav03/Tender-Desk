@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import {
   endedReason,
   formatINR,
@@ -146,6 +146,7 @@ export function ScoreRing({
     >
       <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#ecebe6" strokeWidth="3" />
+        {/* D-031: the ring fills to the score when it first shows. */}
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -154,7 +155,10 @@ export function ScoreRing({
           stroke={t.ring}
           strokeWidth="3"
           strokeLinecap="round"
-          strokeDasharray={`${(score / 100) * c} ${c}`}
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - score / 100)}
+          className="ring-fill"
+          style={{ '--ring-c': c } as CSSProperties}
         />
       </svg>
       <span className={cx('num absolute font-semibold', t.text)} style={{ fontSize: size * 0.33 }}>
