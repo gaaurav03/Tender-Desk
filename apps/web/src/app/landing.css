@@ -250,7 +250,7 @@ html:has(.landing) body {
   font-weight: 500;
   letter-spacing: 0.22em;
   color: rgb(229 233 255 / 0.78);
-  white-space: pre;
+  white-space: pre-wrap;
 }
 .film-eyebrow::before {
   content: '';
@@ -473,6 +473,10 @@ html:has(.landing) body {
   }
   .film-h1 {
     font-size: 38px;
+  }
+  .film-eyebrow {
+    font-size: 10.5px;
+    letter-spacing: 0.16em;
   }
   .film-copy {
     font-size: 15px;

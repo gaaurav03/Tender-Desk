@@ -175,13 +175,13 @@ export function frame(p: number, time: number, v: View): Draw[] {
     const dir: [number, number] = [Math.cos(alpha), Math.sin(alpha)];
     const anchor: [number, number] = [wx(T.anchorX(p)), wy(midY)];
     const hornHalf = 0.55 * hw * (v.portrait ? 1.3 : 1);
-    const glassHalf = 0.34 * hh * (v.portrait ? 0.56 : 1);
+    const glassHalf = 0.34 * hh * (v.portrait ? 0.68 : 1);
     const half = hornHalf + (glassHalf - hornHalf) * ruled;
     const hornMid: [number, number] = [anchor[0] + dir[0] * hornHalf, anchor[1] + dir[1] * hornHalf];
-    const glassMid: [number, number] = [wx(0.5), wy(v.portrait ? 0.21 : 0.29)];
+    const glassMid: [number, number] = [wx(0.5), wy(v.portrait ? 0.2 : 0.29)];
     const mid = [0, 1].map((i) => hornMid[i]! + (glassMid[i]! - hornMid[i]!) * ruled) as [number, number];
     const lean = 0.35 * ruled;
-    const ringR = 0.3 * hh * (v.portrait ? 0.75 : 1) * (T.ring(p) / 1.35);
+    const ringR = 0.3 * hh * (v.portrait ? 0.62 : 1) * (T.ring(p) / 1.35);
     const thinR = 0.03 * s;
     const end = (r: number) => r + (thinR - r) * collapse;
     const route = new Float32Array(48);
