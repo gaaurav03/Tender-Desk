@@ -19,7 +19,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
       reference={error.digest ?? null}
       actions={
         <>
-          <Button variant="primary" icon="refresh" onClick={reset}>
+          <Button variant="brand" icon="refresh" onClick={reset}>
             Try again
           </Button>
           <ButtonLink href="/home" icon="home">

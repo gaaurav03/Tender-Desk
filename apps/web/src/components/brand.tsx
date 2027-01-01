@@ -4,8 +4,8 @@
 export function BrandMark({ size = 28 }: { size?: number }) {
   return (
     <span
-      className="flex shrink-0 items-center justify-center rounded-lg bg-ink text-white"
-      style={{ width: size, height: size }}
+      className="flex shrink-0 items-center justify-center rounded-lg text-white shadow-[0_1px_0_rgb(255_255_255/0.2)_inset,0_4px_12px_-4px_rgb(46_71_201/0.6)]"
+      style={{ width: size, height: size, background: 'var(--gradient-brand)' }}
     >
       <svg
         width={Math.round(size * 0.55)}

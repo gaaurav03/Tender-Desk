@@ -108,9 +108,12 @@ export function Stat({
     </>
   );
   const cls =
-    'group block rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-card)] transition-colors';
+    'group block rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow,transform] duration-200';
   return href ? (
-    <Link href={href} className={cx(cls, 'hover:border-line-strong hover:bg-[#fdfdfb]')}>
+    <Link
+      href={href}
+      className={cx(cls, 'hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[var(--shadow-lift)]')}
+    >
       {inner}
       <span className="sr-only">Open filtered list</span>
     </Link>

@@ -17,14 +17,14 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
               <button
                 type="button"
                 onClick={reset}
-                className="inline-flex h-9 items-center rounded-lg bg-ink px-3.5 text-sm font-medium text-white hover:bg-ink-2"
+                className="inline-flex h-9 items-center rounded-lg bg-[image:var(--gradient-brand)] px-3.5 text-sm font-medium text-white hover:brightness-110"
               >
                 Try again
               </button>
               {/* A full page load, not a client navigation: the app around this page has failed. */}
               <a
                 href="/home"
-                className="inline-flex h-9 items-center rounded-lg border border-line-strong bg-surface px-3.5 text-sm font-medium hover:bg-sunken"
+                className="inline-flex h-9 items-center rounded-lg border border-line-strong bg-surface px-3.5 text-sm font-medium text-ink hover:bg-sunken"
               >
                 Reload the dashboard
               </a>

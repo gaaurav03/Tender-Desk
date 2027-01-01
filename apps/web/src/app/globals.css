@@ -31,12 +31,16 @@
   --color-violet-soft: #f2edfb;
 
   --radius-card: 12px;
-  --shadow-card: 0 1px 2px rgb(26 26 23 / 0.04), 0 0 0 1px rgb(26 26 23 / 0.02);
-  --shadow-pop: 0 10px 30px -10px rgb(26 26 23 / 0.25), 0 2px 6px rgb(26 26 23 / 0.06);
+  /* Depth (phase 9b): a soft contact shadow plus a wide, faint one, so cards sit on the page instead of on a line. */
+  --shadow-card: 0 1px 2px rgb(26 26 23 / 0.05), 0 8px 20px -14px rgb(26 26 23 / 0.16), 0 0 0 1px rgb(26 26 23 / 0.02);
+  --shadow-lift: 0 2px 4px rgb(26 26 23 / 0.05), 0 18px 36px -18px rgb(26 26 23 / 0.28), 0 0 0 1px rgb(26 26 23 / 0.03);
+  --shadow-pop: 0 18px 40px -14px rgb(26 26 23 / 0.3), 0 2px 6px rgb(26 26 23 / 0.06);
+  --gradient-brand: linear-gradient(140deg, #1f2b7a 0%, #2e47c9 55%, #5b74ff 100%);
 
   --animate-fade-in: fade-in 160ms ease-out;
   --animate-slide-up: slide-up 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-shimmer: shimmer 1.4s linear infinite;
+  --animate-page: page-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
 
   @keyframes fade-in {
     from {
@@ -54,6 +58,16 @@
     to {
       opacity: 1;
       transform: translateY(0);
+    }
+  }
+  @keyframes page-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
     }
   }
   @keyframes shimmer {
@@ -273,4 +287,141 @@ html:has(.landing-story) main {
 }
 .landing-pin[data-side='left'] .landing-pin-label {
   right: 14px;
+}
+
+/* Phase 9b: the 404 and error pages' stack of pages, drawn in CSS 3D. */
+.paper-stack {
+  perspective: 900px;
+}
+.paper-stack-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(16deg) rotateY(-30deg) rotateZ(3deg);
+  animation: paper-float 7s ease-in-out infinite;
+}
+@keyframes paper-float {
+  0%,
+  100% {
+    transform: rotateX(16deg) rotateY(-30deg) rotateZ(3deg) translateY(0);
+  }
+  50% {
+    transform: rotateX(12deg) rotateY(-22deg) rotateZ(2deg) translateY(-10px);
+  }
+}
+.paper {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #fbfaf6, #e9e6dd);
+  box-shadow:
+    0 30px 60px -20px rgb(0 0 0 / 0.7),
+    0 0 0 1px rgb(255 255 255 / 0.4) inset;
+}
+.paper-back {
+  transform: translate3d(26px, 18px, -60px);
+  opacity: 0.55;
+}
+.paper-mid {
+  transform: translate3d(13px, 9px, -30px);
+  opacity: 0.8;
+}
+.paper-front {
+  overflow: hidden;
+  padding: 26px 22px;
+}
+.paper-lines {
+  position: absolute;
+  inset: 70px 22px 90px;
+  background: repeating-linear-gradient(180deg, #cfccc2 0 7px, transparent 7px 20px);
+  opacity: 0.8;
+}
+.paper-code {
+  position: relative;
+  display: inline-block;
+  border-radius: 6px;
+  background: rgb(247 201 72 / 0.55);
+  padding: 2px 8px;
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 600;
+  color: #1c1d24;
+}
+.paper-mark {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: var(--gradient-brand);
+  box-shadow: 0 8px 20px -6px rgb(46 71 201 / 0.7);
+}
+
+/* Phase 9b: the sign-in panel's dossier, the landing page's object in CSS 3D. */
+.login-dossier {
+  position: absolute;
+  right: 7%;
+  top: 50%;
+  width: 190px;
+  height: 266px;
+  margin-top: -120px;
+  perspective: 1000px;
+}
+@media (max-width: 1279px) {
+  .login-dossier {
+    display: none;
+  }
+}
+.login-dossier-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(14deg) rotateY(-32deg) rotateZ(4deg);
+  animation: paper-float 7s ease-in-out infinite;
+}
+.login-dossier-page,
+.login-dossier-cover {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+}
+.login-dossier-page {
+  background: linear-gradient(160deg, #fbfaf6, #e6e3da);
+  transform: translate3d(14px, 6px, -26px);
+}
+.login-dossier-page + .login-dossier-page {
+  transform: translate3d(7px, 3px, -13px);
+}
+.login-dossier-cover {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px 18px;
+  background: linear-gradient(160deg, #22328a, #18225e);
+  box-shadow:
+    0 30px 60px -20px rgb(0 0 0 / 0.75),
+    0 0 0 1px rgb(226 200 140 / 0.5) inset;
+}
+.login-dossier-kicker {
+  font-size: 9px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #e2c88c;
+}
+.login-dossier-title {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.login-dossier-score {
+  margin-top: auto;
+  align-self: flex-start;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  padding: 3px 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
 }

@@ -10,8 +10,10 @@ import { cx, Spinner } from './ui-base';
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'brand';
 
 const VARIANT: Record<Variant, string> = {
-  primary: 'bg-ink text-white hover:bg-ink-2 shadow-[0_1px_0_rgb(255_255_255/0.08)_inset]',
-  brand: 'bg-brand text-white hover:bg-brand-ink',
+  primary:
+    'bg-ink text-white hover:bg-ink-2 shadow-[0_1px_0_rgb(255_255_255/0.1)_inset,0_6px_14px_-8px_rgb(26_26_23/0.7)]',
+  brand:
+    'bg-[image:var(--gradient-brand)] text-white hover:brightness-110 shadow-[0_1px_0_rgb(255_255_255/0.18)_inset,0_8px_20px_-8px_rgb(46_71_201/0.7)]',
   secondary: 'bg-surface text-ink border border-line-strong hover:bg-sunken hover:border-[#c8c6bd]',
   ghost: 'text-ink-2 hover:bg-sunken hover:text-ink',
   danger: 'bg-surface text-bad border border-[#efc7c2] hover:bg-bad-soft',
@@ -33,7 +35,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={cx(
-        'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition-colors duration-100 select-none',
+        'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium select-none',
+        'transition-[color,background-color,border-color,filter,transform] duration-100 active:translate-y-px',
         'disabled:cursor-not-allowed disabled:opacity-50',
         size === 'sm' ? 'h-8 px-2.5 text-[13px]' : 'h-9 px-3.5 text-sm',
         VARIANT[variant],
@@ -66,7 +69,8 @@ export function ButtonLink({
     <Link
       href={href}
       className={cx(
-        'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition-colors',
+        'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium',
+        'transition-[color,background-color,border-color,filter,transform] duration-100 active:translate-y-px',
         size === 'sm' ? 'h-8 px-2.5 text-[13px]' : 'h-9 px-3.5 text-sm',
         VARIANT[variant],
         className,
