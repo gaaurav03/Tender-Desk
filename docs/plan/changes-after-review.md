@@ -21,6 +21,8 @@ The review said there was no plan, no context file, no branches or CI, and commi
 - Commits are one topic each, in Conventional Commits form, and name the review item they fix.
 - Security alerts were fixed in code, never dismissed. The one exception is CodeQL #22, which is still open; see
   "Still waiting".
+- The live demo runs the latest `main` and passed the smoke test on 1 Jan 2027: 18 of 18 checks, plus the two steps by
+  hand (see PROGRESS.md).
 
 ## What changed, by group
 
@@ -44,8 +46,6 @@ free traffic allowance, so it was made quiet (#23, D-027): from about 86 MB an h
 
 ## Still waiting
 
-- **The live check.** Render suspended the free demo on 29 Dec when its monthly traffic ran out. The allowance resets on 1 January. Then the latest `main` deploys and the smoke test runs against
-  it; the result goes in PROGRESS.md.
 - **CodeQL alert #22** (a URL built from settings in the S3 store) is the intended behaviour and is left open for the
   owner to decide.
 - **Outside the code**, these need permissions, accounts or real data:

@@ -26,8 +26,9 @@ Retake them with `SHOTS=1 npm run e2e -- e2e/screenshots.spec.ts`.
 
 Open **[tender-finder-xrgj.onrender.com](https://tender-finder-xrgj.onrender.com)**: the landing page says what the tool does. Press **Try the demo**, then **Look around as a guest**. The guest view is read-only: every tender, score, piece of evidence, source and report is open, while team members' names, phone numbers and messages stay hidden. Invited people sign in with Google and get their own role. The site runs on free hosting: if nobody has used it for a while, the first page can take up to a minute to load. Everyone shares one demo, so you may see other visitors' changes.
 
-> **If the link says the service is suspended:** the free host's monthly traffic allowance ran out on 29 Dec 2026 (the
-> cause is fixed; see D-027) and it resets on 1 January. Until then, [run it locally](#run-it).
+> **If the link says the service is suspended:** the free host's monthly traffic allowance has run out (this happened
+> once, on 29 Dec 2026; the cause is fixed, see D-027). It resets at the start of the month. Until then,
+> [run it locally](#run-it).
 
 A guest can publish sample tenders and watch them come through. The other drills below change the demo for everyone, so they need a signed-in admin, or run the app locally (two commands, under [Run it](#run-it)) where the development sign-in lets you be anyone.
 
@@ -137,7 +138,7 @@ the landing and sign-in pages, `/api/health` (database and worker), HTTPS header
 off and that pages and the API need a session. Then, as a guest: home and tenders load, no tender links to a private
 or local address, unknown addresses give a readable 404, and a guest cannot list the team. Then by hand: open
 **GEM/2026/B/7704518** (score 78, each check linked to its quote), and **Sources → Publish next GeM bid**, which should
-reach Home and the WhatsApp screen within about a minute.
+reach Home within about a minute, and the WhatsApp screen for a signed-in person (guests cannot read messages).
 
 Test the image locally against an empty database with `docker build -t tender-finder .`, then `docker run -p 3000:3000 -e DATABASE_URL=... -e SESSION_SECRET=<32+ characters> -e WEB_URL=https://... -e GUEST_ACCESS=true tender-finder`.
 

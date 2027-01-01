@@ -4,6 +4,31 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 1 Jan 2027: Live check (phase 8, T-06)
+
+Branch `phase-8/live-check`.
+
+**Done:**
+- Render's monthly allowance reset and the service answered again, but it was still running PR #22 (29 Dec): the
+  pushes of PRs #23–#33 came while it was suspended, so none of them had deployed, D-027's quiet worker included.
+  Deployed `main` at f31ed69 by hand from Render (live at 04:59 UTC).
+- `npm run smoke -- https://tender-finder-xrgj.onrender.com`: 18 of 18 checks passed (guest access is on there, so the
+  guest checks ran too).
+- The two steps by hand, done through the API as a guest:
+  - GEM/2026/B/7704518 shows score 78 and 37 facts, each with its page and quote;
+  - "Publish next GeM bid" published GEM/2026/B/7746388, and it was in the tender list about 30 seconds later.
+  - The WhatsApp screen refuses a guest (403, by design: messages are personal data), so the alert there needs a
+    signed-in person to see. The README step now says so.
+- README: the suspension note no longer names a date that has passed. changes-after-review.md: the live check moved
+  out of "Still waiting".
+
+**Lesson:** after a suspension, check which commit is live before testing; Render does not deploy the pushes it missed.
+
+**Next:** watch the outbound traffic on Render's usage page over the first days. D-027 measured about 2.6 GB a month
+locally, under the 5 GB allowance.
+
+---
+
 ## 30 Dec 2026: Docs and release (phase 8, T-06)
 
 Branch `phase-8/release`.
@@ -29,7 +54,7 @@ Branch `phase-8/release`.
 
 **Waiting:** Render suspended the demo on 29 Dec (monthly traffic). On 1 Jan, when the allowance resets: resume it,
 deploy the latest `main`, run `npm run smoke -- https://tender-finder-xrgj.onrender.com`, and record the result here.
-That is the last part of phase 8's acceptance.
+That is the last part of phase 8's acceptance. Done on 1 Jan; see the entry above.
 
 ---
 
