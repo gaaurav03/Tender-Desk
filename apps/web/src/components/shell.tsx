@@ -183,9 +183,10 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
+/** The logo opens the landing page; "Home" in the menu is the dashboard. */
 function Brand({ compact }: { compact?: boolean }) {
   return (
-    <Link href="/home" className={cx('flex items-center gap-2.5', compact ? '' : 'px-5 pb-4 pt-5')}>
+    <Link href="/" className={cx('flex items-center gap-2.5', compact ? '' : 'px-5 pb-4 pt-5')}>
       <BrandMark size={28} />
       <span className="leading-tight">
         <span className="block text-[14px] font-semibold tracking-[-0.01em]">Tender Desk</span>
