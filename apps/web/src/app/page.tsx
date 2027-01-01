@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import { Logo } from '@/components/brand';
+import { StorySteps } from '@/components/landing/steps';
+import { Story } from '@/components/landing/story';
 import { Icon, type IconName } from '@/components/icons';
 import { ButtonLink } from '@/components/ui-buttons';
 
@@ -19,47 +21,19 @@ export default async function Landing() {
   const signedIn = (await cookies()).has('tf_session');
   return (
     <div className="min-h-dvh bg-canvas text-ink">
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
-        <Logo />
-        <ButtonLink href={signedIn ? '/home' : '/login'} size="sm">
-          {signedIn ? 'Open the dashboard' : 'Sign in'}
-        </ButtonLink>
+      <header className="absolute inset-x-0 top-0 z-20">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5 text-white sm:px-8">
+          <Logo className="[&>span:first-child]:ring-1 [&>span:first-child]:ring-white/25" />
+          <ButtonLink href={signedIn ? '/home' : '/login'} size="sm">
+            {signedIn ? 'Open the dashboard' : 'Sign in'}
+          </ButtonLink>
+        </div>
       </header>
 
       <main>
-        <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-8 sm:px-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-14 lg:pb-24 lg:pt-14">
-          <div className="min-w-0">
-            <p className="text-[12.5px] font-semibold uppercase tracking-[0.08em] text-brand">
-              For bid teams at software companies
-            </p>
-            <h1 className="mt-3 text-[34px] font-semibold leading-[1.1] tracking-[-0.025em] sm:text-[46px]">
-              Find the government software tenders worth bidding on.
-            </h1>
-            <p className="mt-5 max-w-[560px] text-[16px] leading-relaxed text-ink-2 sm:text-[17px]">
-              Tender Desk watches GeM and state portals, reads each tender&apos;s documents, scores how well it fits
-              your company, and alerts your bid team on WhatsApp. Every fact shows the page and the words it came from.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              {signedIn ? (
-                <ButtonLink href="/home" variant="primary" icon="home">
-                  Open the dashboard
-                </ButtonLink>
-              ) : (
-                <>
-                  {/* The sign-in page offers what this deployment has switched on: Google, guest access, or both. */}
-                  <ButtonLink href="/login" variant="primary" icon="eye">
-                    Try the demo
-                  </ButtonLink>
-                  <ButtonLink href="#how-it-works">How it works</ButtonLink>
-                </>
-              )}
-            </div>
-            <p className="mt-4 text-[13px] text-muted">
-              The demo runs on stand-in portals with sample tenders. Guests can read everything and change nothing.
-            </p>
-          </div>
-          <AlertPreview />
-        </section>
+        <Story>
+          <StorySteps signedIn={signedIn} />
+        </Story>
 
         <section className="border-y border-line bg-surface">
           <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-20">
@@ -148,48 +122,5 @@ function Promise({ icon, title, children }: { icon: IconName; title: string; chi
         <p className="mt-1 text-[14px] leading-relaxed text-ink-2">{children}</p>
       </div>
     </li>
-  );
-}
-
-/** An example alert, in the shape the bid team gets on WhatsApp. The tender is made up and says so. */
-function AlertPreview() {
-  const rows: [string, string][] = [
-    ['Buyer', 'Directorate of Health Services'],
-    ['Value', '₹45,00,000 (incl. GST)'],
-    ['Deposit', '₹90,000'],
-    ['Closes', '21 Aug 2026, 3:00 PM'],
-    ['Eligibility', 'Likely eligible'],
-  ];
-  return (
-    <figure className="min-w-0">
-      <div className="mx-auto max-w-[420px] rounded-[20px] border border-line bg-[#e9e4da] p-3 shadow-[var(--shadow-pop)] sm:p-4">
-        <div className="rounded-2xl rounded-tl-sm bg-surface p-4 text-[14px] leading-relaxed">
-          <p className="font-semibold">New software tender · 82/100</p>
-          <p className="mt-1 text-ink-2">Development and maintenance of hospital management web application</p>
-          <dl className="mt-3 space-y-0.5">
-            {rows.map(([k, v]) => (
-              <div key={k} className="flex flex-wrap gap-x-1.5">
-                <dt className="font-semibold">{k}:</dt>
-                <dd className="min-w-0 text-ink-2">{v}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-3 text-[12px] text-muted">On the dashboard, every figure shows the page it was read from.</p>
-        </div>
-        <div className="mt-2 grid grid-cols-3 gap-2" aria-hidden="true">
-          {['Interested', 'Skip', 'Not relevant'].map((b) => (
-            <span
-              key={b}
-              className="rounded-xl bg-surface px-2 py-2 text-center text-[13px] font-medium text-[#1f7a5c] shadow-[var(--shadow-card)]"
-            >
-              {b}
-            </span>
-          ))}
-        </div>
-      </div>
-      <figcaption className="mt-3 text-center text-[12.5px] text-muted">
-        An example alert. The tender is made up.
-      </figcaption>
-    </figure>
   );
 }

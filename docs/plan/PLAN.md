@@ -133,3 +133,17 @@ screenshots committed; no message contains `localhost` when `WEB_URL` is set.
 - Deploy, check the live site, and write down what changed and why.
 
 **Acceptance:** README links checked; the live site passes the smoke test in the README.
+
+### Phase 9: A 3D landing page and a polished dashboard (after the review, U-01, U-02)
+
+Asked for after the release: the reviewers judge the UI through the landing page.
+
+- **9a, landing:** a live 3D scene built in code (no model files): the tender dossier opens as the visitor scrolls,
+  in four steps (watch, read, score, alert). Headlines, buttons and labels stay HTML. It loads after the page's
+  text, and without WebGL, with reduced motion or on a slow connection the page reads the same without it.
+- **9b, dashboard:** depth and motion in the existing screens (surfaces, cards, the score, page entry), no 3D inside
+  the working screens, and nothing that slows them down.
+
+**Acceptance:** the existing browser tests pass at 1440 and 375 px; new tests show the scene draws, the steps
+appear in order as the page scrolls, and the page still reads with WebGL off; no console errors; no sideways
+scroll; screenshots retaken and looked at; the extra download for a landing visit is stated (D-030).

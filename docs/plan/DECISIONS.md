@@ -269,3 +269,23 @@ Format: **context** (what forced a choice), **decision**, **consequences** (what
   - Both start off. The mailbox's review is recorded as allowed (our inbox); the feed's waits for a signed licence.
 - **Consequences:** alert tenders have no value or documents until an allowed portal connector reads the same
   tender. The alert formats follow the PRD's description, not real emails; the trial run checks real ones.
+
+### D-030: A 3D landing page with three.js
+- **Context:** phase 9a. The landing page should show what the tool does, in a way people remember, without
+  making the dashboard slower or the free host's monthly traffic (D-027) run out.
+- **Decision:**
+  - **three.js** (MIT), pinned to one version, used only on the landing page. It is loaded with a dynamic import
+    after the page has drawn, so the dashboard's bundle does not change.
+  - **Everything is built in code**: the dossier, its pages, the score dial, the light. No model files, images or
+    videos, so nothing new to host and nothing from another origin (the CSP stays as it is).
+  - **One smoothed scroll value drives the scene.** The scene's moves are plain functions of that value in
+    `src/lib/motion.ts`, with unit tests, so scrolling back plays it in reverse.
+  - **The text never depends on the scene.** Headlines, buttons and the quote and score labels are HTML. The scene
+    is not loaded when WebGL is missing, the visitor asks for reduced motion or data saving is on; the page then
+    shows the same steps as plain sections.
+  - The structure follows the "Auvane" design from the MotionSites 3D skill (a product that opens on scroll); the
+    object, copy and colours are ours.
+- **Consequences:** a landing visit downloads 144 KB more (three.js and the scene, gzip, measured on the production
+  build), in its own chunk, only when the scene runs.
+  Headless browsers draw WebGL in software, so the browser tests check that the scene draws, not how it looks; the
+  screenshots are looked at by eye.

@@ -4,6 +4,43 @@ Newest first. One entry per working session or pull request: what was done, what
 
 ---
 
+## 1 Jan 2027: A 3D landing page (phase 9a, U-01)
+
+Branch `phase-9/landing-3d`.
+
+**Done:**
+- The landing page opens with a pinned 3D stage behind four steps of HTML: **watch, read, score, alert**
+  (`components/landing/`, D-030). The scene, built in code with three.js:
+  - a navy tender dossier;
+  - its cover swings open and six printed pages fan out;
+  - page 4 comes forward with the quoted value lit, and an HTML pin reads "Page 4 · ₹45,00,000";
+  - a 100-tick dial fills to 82, coloured by score part (40 + 15 + 8 + 10 + 7 + 2, the starter rules);
+  - the dossier shrinks above the example WhatsApp alert while a green ring sends it.
+- One smoothed scroll value drives every pose. The curves are in `src/lib/motion.ts`, with unit tests, so scrolling
+  back plays it in reverse.
+- The page's text never depends on the scene. Without WebGL, with reduced motion or with data saving on, `<html>`
+  gets `no-3d` and the steps read as plain sections.
+- The structure follows the "Auvane" design from the MotionSites 3D skill (installed for this); the object, copy
+  and colours are ours.
+
+**Checked:**
+- Screenshots of every step at 1440 and 390 px, looked at by eye. Fixed from them:
+  - page 4 was hidden behind page 1, then covered the text;
+  - the glow washed out the quote;
+  - the alert step had a gap under its headline and its object ran off the top.
+- Browser tests (10 passed at both widths):
+  - the scene draws and the steps change in order, forwards and back;
+  - without WebGL and with reduced motion the page reads the same;
+  - no console errors and no sideways scroll.
+- three.js is one chunk of 144 KB gzip, fetched only when the scene starts.
+- Lint, format, typecheck and the new motion tests pass.
+- Unit tests: the two S-12 timing tests (500 ms limit) failed locally at 550–580 ms. The same happened with this
+  change set aside, and they passed when run alone, so this is load on this machine; CI runs them.
+
+**Next:** 9b, the dashboard polish, then retake every screenshot.
+
+---
+
 ## 1 Jan 2027: Live check (phase 8, T-06)
 
 Branch `phase-8/live-check`.

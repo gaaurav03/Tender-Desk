@@ -19,9 +19,17 @@ async function shot(page: Page, name: string) {
 }
 
 test('U-02 public pages', async ({ page }) => {
+  test.setTimeout(180_000);
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await shot(page, 'landing');
+  // D-030: wait for the 3D scene, then photograph each step once its pose has settled.
+  await expect(page.locator('html')).toHaveClass(/\bis-3d\b/, { timeout: 45_000 });
+  for (const step of ['watch', 'read', 'score', 'alert']) {
+    await page.locator(`[data-step="${step}"]`).evaluate((el) => window.scrollTo(0, (el as HTMLElement).offsetTop));
+    await expect(page.locator('#story')).toHaveAttribute('data-active-step', step, { timeout: 30_000 });
+    await page.waitForTimeout(5000);
+    await shot(page, step === 'watch' ? 'landing' : `landing-${step}`);
+  }
   await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Sign in to Tender Desk' })).toBeVisible();
   await shot(page, 'login');
