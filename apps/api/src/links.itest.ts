@@ -28,6 +28,11 @@ beforeAll(async () => {
       ($1, 'itest-links', $3, 'https://bidplus.gem.gov.in/showbidDocument/1')`,
     [id, `a-${id}`, `b-${id}`],
   );
+  await db().query(
+    `insert into documents (tender_id, kind, file_name, url) values
+      ($1, 'bid', 'bid.pdf', 'http://localhost:4100/showbidDocument/1')`,
+    [id],
+  );
 });
 afterAll(async () => {
   setEnv({ WEB_URL: before });
@@ -50,10 +55,18 @@ describe('U-03 portal links', () => {
     expect(d.sightings).toHaveLength(2);
   });
 
+  it("U-03 on a public site a document's download address inside the server is not sent to the browser", async () => {
+    setEnv({ WEB_URL: 'https://desk.example.com' });
+    const d = (await tenderDetail(id, viewer))!;
+    expect(d.documents.map((x) => [x.url, x.url_withheld])).toEqual([[null, true]]);
+    expect(JSON.stringify(d)).not.toContain('localhost');
+  });
+
   it('U-03 in development, where the sample portal opens in the same browser, the link is kept', async () => {
     setEnv({ WEB_URL: 'http://localhost:3000' });
     const d = (await tenderDetail(id, viewer))!;
     expect(d.tender.portal_url).toBe('http://localhost:4100/showbidDocument/1');
     expect(d.tender.portal_url_withheld).toBe(false);
+    expect(d.documents.map((x) => x.url)).toEqual(['http://localhost:4100/showbidDocument/1']);
   });
 });
