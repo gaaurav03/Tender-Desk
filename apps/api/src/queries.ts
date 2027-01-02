@@ -185,7 +185,7 @@ export async function tenderDetail(id: string, user: Viewer) {
     rawSightings,
     assessment,
     facts,
-    documents,
+    rawDocuments,
     checklist,
     comments,
     versions,
@@ -294,10 +294,13 @@ export async function tenderDetail(id: string, user: Viewer) {
       [id],
     ),
   ]);
-  const sightings = rawSightings.map((s) => {
-    const url = browserLink(s.url as string | null, webUrl);
-    return { ...s, url, url_withheld: !!s.url && !url };
-  });
+  const withheld = <T extends { url?: unknown }>(row: T) => {
+    const url = browserLink(row.url as string | null, webUrl);
+    return { ...row, url, url_withheld: !!row.url && !url };
+  };
+  const sightings = rawSightings.map(withheld);
+  // A document's source address is where the worker downloaded it. People open documents through /api/files.
+  const documents = rawDocuments.map(withheld);
   const openRequired = (checklist as { required: boolean; state: string }[]).filter(
     (x) => x.required && x.state === 'todo',
   ).length;
